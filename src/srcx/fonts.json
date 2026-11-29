@@ -10,6 +10,8 @@
     "src/srcx/judge/**/*.css",
     "src/srcx/sounds/**/*.ts",
     "src/srcx/sounds/**/*.css",
+    "src/srcx/tour/**/*.ts",
+    "src/srcx/tour/**/*.css",
     "src/srcx/shared/**/*.ts",
     "src/srcx/transport/**/*.ts",
     "src/srcx/room/**/*.ts",

@@ -1,0 +1,397 @@
+/* 全流程导览：舱外浅灰的墙上挂着四块「显示器」（大屏、主控台、两台手机），右边一块说明面板。零件来自 ../control/parts.css。 */
+
+html,
+body {
+  height: 100%;
+}
+body {
+  overflow: hidden;
+  background: var(--outside);
+  color: var(--ink);
+  font-family: var(--cn);
+}
+
+.tr {
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 26vw, 380px);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px;
+}
+
+/* ---- 顶栏 ---- */
+.tr-top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 8px 18px;
+}
+.tr-h1 {
+  margin: 0;
+}
+.tr-prog {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--lbl);
+}
+.tr-sp {
+  flex: 1;
+}
+.tr-top .key .cap {
+  min-height: 30px;
+  font-size: 12px;
+}
+.key:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---- 画面区 ---- */
+.tr-area {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+}
+.tf {
+  position: absolute;
+  transition:
+    left 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    top 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tf-lbl {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tf-tip {
+  display: none;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--lbl);
+}
+.tf.is-main .tf-tip {
+  display: inline;
+}
+.tf-view {
+  position: absolute;
+  top: 26px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--seam),
+    0 3px 10px rgba(40, 52, 60, 0.14);
+  transition:
+    left 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.2s;
+}
+.tf-j1 .tf-view,
+.tf-j2 .tf-view {
+  border-radius: 12px;
+}
+.tf iframe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  border: 0;
+  background: #fff;
+  transform-origin: 0 0;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* 缩略图整块是一个按钮：点了换成大画面 */
+.tf-hit {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.tf-hit:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.tf.is-main .tf-hit {
+  display: none;
+}
+/* 这一步是谁在动：画面外圈一道琥珀色 */
+.tf.is-acting .tf-view {
+  box-shadow:
+    0 0 0 2px var(--amber),
+    0 3px 10px rgba(40, 52, 60, 0.14);
+}
+.tf.is-pulse .tf-view {
+  animation: tf-pulse 0.7s ease-out;
+}
+@keyframes tf-pulse {
+  0% {
+    box-shadow:
+      0 0 0 2px var(--amber),
+      0 0 0 10px rgba(255, 177, 59, 0.45);
+  }
+  100% {
+    box-shadow:
+      0 0 0 2px var(--amber),
+      0 0 0 0 rgba(255, 177, 59, 0);
+  }
+}
+
+/* ---- 说明面板 ---- */
+.tr-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+  padding: 16px 18px;
+}
+.tg-now {
+  flex: none;
+}
+.tg-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  /* 右上角有一颗紧固件 */
+  padding-right: 16px;
+}
+.tg-part {
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: var(--engrave);
+}
+.tg-num {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--lbl);
+}
+.tg-title {
+  margin: 8px 0 10px;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.06em;
+  line-height: 1.25;
+}
+.tg-act {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 22px;
+}
+.tg-keys kbd {
+  min-width: 22px;
+  height: 22px;
+  font-size: 11px;
+  padding: 0 6px;
+}
+.tg-keys.is-press kbd {
+  animation: tg-press 0.45s ease-out;
+}
+@keyframes tg-press {
+  0% {
+    background: var(--amber);
+    color: var(--amber-ink);
+    transform: translateY(1px);
+  }
+  100% {
+    background: var(--ink);
+    color: var(--pnl);
+    transform: none;
+  }
+}
+.tg-say {
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.75;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+}
+.tg-watch {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--engrave);
+}
+.tg-watch:empty {
+  display: none;
+}
+.tg-look {
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+.tg-watch a {
+  color: var(--engrave);
+  text-underline-offset: 3px;
+}
+.tg-status {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--lbl);
+}
+.tg-status:empty {
+  display: none;
+}
+.tg-status.is-bad {
+  color: #a3261b;
+}
+
+.tg-all {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--seam);
+  padding-top: 10px;
+}
+.tg-all summary {
+  cursor: pointer;
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: var(--engrave);
+}
+.tg-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.tg-li-part {
+  margin: 8px 0 2px;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: var(--lbl);
+}
+.tg-li {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  align-items: center;
+  padding: 3px 6px;
+  border-radius: 3px;
+  font-size: 13px;
+  color: var(--lbl);
+}
+.tg-li-n {
+  font-family: var(--mono);
+  font-size: 10px;
+}
+.tg-li.is-done {
+  color: var(--engrave);
+}
+.tg-li.is-done .tg-li-n::after {
+  content: ' ✓';
+}
+.tg-li.is-now {
+  background: rgba(255, 177, 59, 0.18);
+  box-shadow: inset 2px 0 0 var(--amber);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* ---- 开场 ---- */
+.tr-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(227, 230, 232, 0.9);
+}
+.tr-card {
+  max-width: 560px;
+  padding: 20px 24px 22px;
+}
+.tr-card .pn-h {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.tr-card h2 {
+  margin: 0;
+}
+.tr-card p,
+.tr-card li {
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--ink);
+}
+.tr-card ul {
+  margin: 8px 0 0;
+  padding-left: 1.2em;
+}
+.tr-card li {
+  color: var(--engrave);
+  font-size: 13px;
+}
+.tr-card-act {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+.tr-start-key .cap {
+  min-width: 140px;
+  min-height: 40px;
+  font-size: 15px;
+}
+
+/* ---- 窄屏（手机）：说明在上、画面在下，整页可以滚 ---- */
+@media (max-width: 860px) {
+  body {
+    overflow: auto;
+  }
+  .tr {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    padding: 8px;
+    gap: 8px;
+  }
+  .tr-top {
+    padding: 8px 12px;
+  }
+  .tr-prog {
+    order: 9;
+    flex-basis: 100%;
+  }
+  .tr-sp {
+    display: none;
+  }
+  .tr-guide {
+    order: 2;
+    overflow: visible;
+    padding: 12px 14px;
+  }
+  .tr-area {
+    order: 3;
+    height: 78vh;
+    height: 78svh;
+  }
+  .tg-title {
+    font-size: 19px;
+  }
+  .tg-all {
+    max-height: 50vh;
+  }
+  .tg-say {
+    font-size: 14px;
+  }
+}

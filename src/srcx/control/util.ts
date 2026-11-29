@@ -19,6 +19,27 @@ export interface RemoteCreds {
   colo?: string;
 }
 
+/**
+ * 嵌在「全流程导览」（tour.html）里的主控台：control.html?embed#<凭据 JSON>。
+ * 房间从网址来，什么都不往本机存：导览和站主自己用的主控台在同一个网站下，不能盖掉站主记着的房间。
+ */
+export const EMBED = (() => {
+  try {
+    return new URLSearchParams(location.search).has('embed');
+  } catch {
+    return false;
+  }
+})();
+export function embedCreds(): RemoteCreds | null {
+  if (!EMBED) return null;
+  try {
+    const c = JSON.parse(decodeURIComponent(location.hash.slice(1))) as RemoteCreds;
+    return c && typeof c.roomId === 'string' && typeof c.controlKey === 'string' ? c : null;
+  } catch {
+    return null;
+  }
+}
+
 function get(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -27,6 +48,7 @@ function get(key: string): string | null {
   }
 }
 function set(key: string, value: string | null) {
+  if (EMBED) return;
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);

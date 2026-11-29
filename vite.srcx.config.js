@@ -21,6 +21,7 @@ export default defineConfig(() => {
           srcxJudge: 'srcx/judge.html',
           // 音效候选的试听页（站主挑一套给大屏用）
           srcxSounds: 'srcx/sounds.html',
+          srcxTour: 'srcx/tour.html',
         },
       },
     },

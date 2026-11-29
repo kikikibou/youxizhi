@@ -16,7 +16,7 @@ import { RoomView } from './room.tsx';
 import { defaultDraft, draftError, fromDraft, ParamsPanel, TopicsPanel, type Draft } from './setup.tsx';
 import { PHASE_NAME } from './text.ts';
 import { Eng, Key, Lamp, Modal, Panel, Stk } from './ui.tsx';
-import { pickText, randomSeed, saveCreds, savedCreds, savedMode, saveMode, useFitZoom, type Mode, type RemoteCreds } from './util.ts';
+import { embedCreds, pickText, randomSeed, saveCreds, savedCreds, savedMode, saveMode, useFitZoom, type Mode, type RemoteCreds } from './util.ts';
 
 type View = { k: 'mode' } | { k: 'create'; mode: Mode } | { k: 'join' } | { k: 'room' };
 
@@ -34,6 +34,13 @@ export function restoredNotice(doc: RoomDoc, how = '已从存盘恢复'): string
 }
 
 export function boot(): Boot {
+  // 导览里嵌着的主控台：直接进网址给的房间、拿操作权；把 host 挂在 window 上，导览页（同一个网站）借它读状态、改时间
+  const e = embedCreds();
+  if (e) {
+    const host = new RemoteHost(e.roomId, e.controlKey, { takeover: true });
+    (window as unknown as { __srcxCtl?: { host: Host } }).__srcxCtl = { host };
+    return { host, creds: e, view: { k: 'room' }, notice: null };
+  }
   const mode = savedMode();
   if (mode === 'remote') {
     const c = savedCreds();
