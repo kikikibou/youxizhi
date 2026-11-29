@@ -5,8 +5,10 @@ import { gridCanvas, nameBoard, paintDots } from './ledboard.js';
  * 大辩题库's way in (board() in app.js, takeoff kind 'led'): the camera has
  * dived into the street bin's opening, and the black inside turns into a
  * quote board. Its dots come up dim over the whole screen, a flash of news
- * runs across it (快讯 大辩题库开盘), and as it passes, the page's name lights
- * up in yellow dots from the middle outwards, each dot flaring white first.
+ * runs across it (快讯 好奇心杀死猫/成就猫: a motion of the kind the page
+ * deals in, too fast to read but for a screenshot), and as it passes, the
+ * page's name lights up in yellow dots from the middle outwards, each dot
+ * flaring white first.
  * The board then stays lit under the motto (CSS, .takeoff[data-kind='led']);
  * the motto goes, and the page opens on this same board (src/dbtk/arrive.js)
  * and unfolds from it.
@@ -44,8 +46,8 @@ export function ledVeil(host) {
   const name = b.name.map((n) => ({ ...n, at: NAME[0] + (NAME[1] - NAME[0] - FLARE) * (n.d / b.far) ** 0.8 }));
 
   // The news: 16 rows high, through the middle of the name's band.
-  const news = [textDots('快讯 ', 16, 400), textDots('大辩题库开盘   快讯 ', 16, 400), textDots('大辩题库开盘', 16, 400)];
-  const newsColors = [LED.yellow, LED.white, LED.white];
+  const news = [textDots('快讯 ', 16, 400), textDots('好奇心杀死猫/成就猫', 16, 400)];
+  const newsColors = [LED.yellow, LED.white];
   const newsCols = news.reduce((a, n) => a + n.cols, 0);
   const newsTop = Math.round(b.mid[1] - 8);
 

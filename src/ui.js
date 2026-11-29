@@ -204,7 +204,7 @@ function sealStubHtml(c, p) {
  */
 function ledStubHtml() {
   // (the takeoff's news line too, so its font is in by then: ledveil.js)
-  document.fonts?.load('400 16px "Noto Sans SC Variable"', '快讯大辩题库开盘').catch(() => {});
+  document.fonts?.load('400 16px "Noto Sans SC Variable"', '快讯好奇心杀死猫/成就猫').catch(() => {});
   const name = dotsImage(['大辩', '题库'], { rows: 22, gap: 3, pitch: 6 });
   // (seven days rising: candle heights, and the day's 看正 / 看反 under each)
   const days = [[5, 3, 2], [8, 2, 3], [6, 3, 1], [11, 2, 2], [9, 1, 3], [15, 3, 2], [21, 2, 1]];
