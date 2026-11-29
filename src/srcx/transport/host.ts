@@ -5,6 +5,7 @@
 
 import type { Emitted, Event, State } from '../engine/index.ts';
 import type { RoomDoc, Roster, Stances } from '../room/doc.ts';
+import type { AudienceLive } from '../shared/protocol.ts';
 
 /** 处理一个意图的结果。联网时要等服务器回话，所以一律是 Promise。 */
 export interface DispatchResult {
@@ -33,6 +34,8 @@ export interface NetInfo {
   restored: boolean;
   /** 大屏口令（服务器在 hello 里发给主控台） */
   screenKey?: string;
+  /** 观众投票实况（开了观众投票的房间才有） */
+  aud?: AudienceLive | null;
 }
 
 export interface Host {
@@ -64,4 +67,6 @@ export interface Feed {
   full: boolean;
   /** 服务器时间 − 本机时间；单机模式是 0 */
   offset: number;
+  /** 观众投票实况（联网、开了观众投票的房间才有） */
+  aud?: AudienceLive | null;
 }

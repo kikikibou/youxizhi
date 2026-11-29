@@ -5,13 +5,23 @@
 
 import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
-import { checkParams, DEFAULT_PARAMS, threshold, type Params, type State } from '../engine/index.ts';
+import { audienceNeeds, checkParams, DEFAULT_PARAMS, threshold, topicThreshold, type AudienceScope, type Params, type State } from '../engine/index.ts';
 import { parseTopics, type Stances } from '../room/doc.ts';
 import { parseClock, secondsText } from './keys.ts';
 import { Eng, Lamp, Panel } from './ui.tsx';
 
-type NumKey = Exclude<keyof Params, 'judgePanel' | 'judgingMode'>;
-export type Draft = Record<NumKey, string> & { judgePanel: Params['judgePanel'] };
+type NumKey = Exclude<keyof Params, 'judgePanel' | 'judgingMode' | 'audienceVotes' | 'audienceRatios' | 'audienceMinReady' | 'audienceScope'>;
+/** 观众投票（方案第 11 节）的表单：比例按百分数填，一张一格 */
+export interface AudDraft {
+  on: boolean;
+  votes: string;
+  ratios: string[];
+  min: string;
+  scope: AudienceScope;
+}
+export type Draft = Record<NumKey, string> & { judgePanel: Params['judgePanel']; aud: AudDraft };
+/** 表单里填得不对的格子：参数名，或者观众投票的 aud.votes / aud.min / aud.r0、aud.r1…… */
+type BadKey = NumKey | `aud.${string}`;
 
 const FIELDS: { k: NumKey; cn: string; unit: string; kind: 'clock' | 'int' | 'num' }[] = [
   { k: 'initialTime', cn: '每方时间', unit: '分:秒', kind: 'clock' },
@@ -27,17 +37,43 @@ const FIELDS: { k: NumKey; cn: string; unit: string; kind: 'clock' | 'int' | 'nu
   { k: 'lowTimeSeconds', cn: '告急阈值', unit: '秒', kind: 'num' },
 ];
 
+export const SCOPE_NAME: Record<AudienceScope, string> = {
+  both: '和评委票一样（默认）',
+  fuse: '只续引信',
+  cross: '只帮过线',
+};
+
+const pct = (r: number) => String(Math.round(r * 1000) / 10);
+
 export function toDraft(p: Params): Draft {
   const d = { judgePanel: p.judgePanel } as Draft;
   for (const f of FIELDS) d[f.k] = f.kind === 'clock' ? secondsText(p[f.k]) : String(p[f.k]);
+  const votes = p.audienceVotes ?? DEFAULT_PARAMS.audienceVotes;
+  d.aud = {
+    on: p.judgingMode === 'judges_plus_audience',
+    votes: String(votes),
+    ratios: (p.audienceRatios ?? DEFAULT_PARAMS.audienceRatios).slice(0, votes).map(pct),
+    min: String(p.audienceMinReady ?? DEFAULT_PARAMS.audienceMinReady),
+    scope: p.audienceScope ?? DEFAULT_PARAMS.audienceScope,
+  };
   return d;
 }
 
 export const defaultDraft = () => toDraft(DEFAULT_PARAMS);
 
+/** 观众票张数改了：比例格子跟着加减。新加的接在最后一格后面，每张高 20%（到 100% 为止） */
+export function resizeRatios(ratios: string[], n: number): string[] {
+  const out = ratios.slice(0, n);
+  while (out.length < n) {
+    const last = Number(out[out.length - 1] ?? 0);
+    out.push(String(Math.min(100, (Number.isFinite(last) ? last : 0) + 20)));
+  }
+  return out;
+}
+
 /** 表单 → 参数。填得不对的格子记在 bad 里。 */
-export function fromDraft(d: Draft): { params: Params | null; bad: Set<NumKey> } {
-  const bad = new Set<NumKey>();
+export function fromDraft(d: Draft): { params: Params | null; bad: Set<BadKey> } {
+  const bad = new Set<BadKey>();
   const p: Params = { ...DEFAULT_PARAMS, judgePanel: d.judgePanel };
   for (const f of FIELDS) {
     const raw = d[f.k].trim();
@@ -50,13 +86,32 @@ export function fromDraft(d: Draft): { params: Params | null; bad: Set<NumKey> }
     if (v === null) bad.add(f.k);
     else p[f.k] = v;
   }
+  // 观众投票：关着的时候也照样记下表单里的数（再打开时还在），但不校验
+  const a = d.aud;
+  p.judgingMode = a.on ? 'judges_plus_audience' : 'judges_only';
+  p.audienceScope = a.scope;
+  const votes = /^\d+$/.test(a.votes.trim()) ? Number(a.votes.trim()) : null;
+  const min = /^\d+$/.test(a.min.trim()) ? Number(a.min.trim()) : null;
+  const ratios = a.ratios.map((r) => {
+    const t = r.trim().replace(/[%％]$/, '');
+    return /^\d+(\.\d+)?$/.test(t) ? Number(t) / 100 : null;
+  });
+  if (a.on) {
+    if (votes === null || votes < 1 || votes > 9) bad.add('aud.votes');
+    if (min === null || min < 1) bad.add('aud.min');
+    ratios.forEach((r, i) => {
+      if (r === null || r <= 0 || r > 1) bad.add(`aud.r${i}`);
+    });
+  }
+  p.audienceVotes = votes ?? DEFAULT_PARAMS.audienceVotes;
+  p.audienceMinReady = min ?? DEFAULT_PARAMS.audienceMinReady;
+  p.audienceRatios = ratios.map((r, i) => r ?? DEFAULT_PARAMS.audienceRatios[i] ?? 1);
   return { params: bad.size ? null : p, bad };
 }
 
 export function sameParams(a: Params, b: Params): boolean {
-  return (Object.keys(a) as (keyof Params)[]).every((k) => a[k] === b[k]);
+  return (Object.keys(a) as (keyof Params)[]).every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
 }
-
 /** 题库（引擎里的 pool + 立场字）→ 文本，入场阶段把表单填回去用 */
 export function poolText(s: State, stances: Stances): string {
   return s.pool.map((t) => (stances[t.id] ? `${t.text}｜${stances[t.id][0]}｜${stances[t.id][1]}` : t.text)).join('\n');
@@ -64,9 +119,25 @@ export function poolText(s: State, stances: Stances): string {
 
 /* ------------------------------------------------------------------ 参数表 */
 
-export function ParamsPanel({ draft, setDraft, locked, foot }: { draft: Draft; setDraft: (d: Draft) => void; locked?: boolean; foot?: ComponentChildren }) {
+export function ParamsPanel({
+  draft,
+  setDraft,
+  locked,
+  foot,
+  mode,
+}: {
+  draft: Draft;
+  setDraft: (d: Draft) => void;
+  locked?: boolean;
+  foot?: ComponentChildren;
+  /** 单机房间不能开观众投票（观众要连服务器） */
+  mode?: 'local' | 'remote';
+}) {
   const { params, bad } = useMemo(() => fromDraft(draft), [draft]);
   const check = params ? checkParams(params) : null;
+  const a = draft.aud;
+  const setAud = (x: Partial<AudDraft>) => setDraft({ ...draft, aud: { ...a, ...x } });
+  const audLocked = locked || mode === 'local';
   return (
     <Panel class="sp sp-params" label={<Eng cn="参数" en="PARAMETERS · §3" />}>
       <div class="pf">
@@ -93,12 +164,105 @@ export function ParamsPanel({ draft, setDraft, locked, foot }: { draft: Draft; s
           <span class="pf-u" />
         </label>
       </div>
+
+      <div class={`pf-aud ${a.on && mode !== 'local' ? 'is-on' : ''}`}>
+        <div class="pf-aud-h">
+          <Eng cn="观众投票" en="AUDIENCE" />
+          <select
+            class="inp"
+            value={a.on && mode !== 'local' ? 'on' : 'off'}
+            disabled={audLocked}
+            onChange={(e) => setAud({ on: (e.target as HTMLSelectElement).value === 'on' })}
+          >
+            <option value="off">不开：只有评委投票</option>
+            <option value="on">开：评委 + 观众扫码投票</option>
+          </select>
+        </div>
+        {mode === 'local' ? (
+          <p class="note pf-aud-note">单机房间不能开观众投票：观众的手机要连房间服务器。要开请新建联网房间。</p>
+        ) : a.on ? (
+          <>
+            <div class="pf">
+              <label class="pf-row">
+                <span class="pf-l">观众票</span>
+                <input
+                  class={`inp num ${bad.has('aud.votes') ? 'bad' : ''}`}
+                  value={a.votes}
+                  disabled={locked}
+                  inputMode="numeric"
+                  onInput={(e) => {
+                    const v = (e.target as HTMLInputElement).value;
+                    const n = Number(v);
+                    setAud({ votes: v, ratios: /^\d+$/.test(v.trim()) && n >= 1 && n <= 9 ? resizeRatios(a.ratios, n) : a.ratios });
+                  }}
+                />
+                <span class="pf-u">张（每道题，1–9）</span>
+              </label>
+              <div class="pf-row pf-ratios">
+                <span class="pf-l">每张的比例</span>
+                <span class="pf-rs">
+                  {a.ratios.map((r, i) => (
+                    <label key={i} class="pf-r">
+                      <span class="pf-rk">{i + 1}</span>
+                      <input
+                        class={`inp num ${bad.has(`aud.r${i}`) ? 'bad' : ''}`}
+                        value={r}
+                        disabled={locked}
+                        inputMode="decimal"
+                        onInput={(e) => setAud({ ratios: a.ratios.map((x, j) => (j === i ? (e.target as HTMLInputElement).value : x)) })}
+                      />
+                      <span class="pf-u">%</span>
+                    </label>
+                  ))}
+                </span>
+              </div>
+              <label class="pf-row">
+                <span class="pf-l">最少人数</span>
+                <input
+                  class={`inp num ${bad.has('aud.min') ? 'bad' : ''}`}
+                  value={a.min}
+                  disabled={locked}
+                  inputMode="numeric"
+                  onInput={(e) => setAud({ min: (e.target as HTMLInputElement).value })}
+                />
+                <span class="pf-u">人（准备的人少于这个数，这道题不开观众票）</span>
+              </label>
+              <label class="pf-row">
+                <span class="pf-l">观众票算在</span>
+                <select class="inp" value={a.scope} disabled={locked} onChange={(e) => setAud({ scope: (e.target as HTMLSelectElement).value as AudienceScope })}>
+                  {(Object.keys(SCOPE_NAME) as AudienceScope[]).map((k) => (
+                    <option key={k} value={k}>
+                      {SCOPE_NAME[k]}
+                    </option>
+                  ))}
+                </select>
+                <span class="pf-u" />
+              </label>
+            </div>
+            <p class="note pf-aud-note">
+              观众每道题开始前按「准备投票」，没按的不算进比例；每人每题投 1 次。第 k 张观众票 = 准备的人里投了的到第 k 格的比例。
+              {a.scope === 'both' ? '和评委的一票一样：闯关时推票数过线，奖励时间里续一格引信。' : a.scope === 'fuse' ? '只在奖励时间里续引信，不帮过线。' : '只在闯关阶段（含读秒）算进票数，过线以后不再计。'}
+            </p>
+          </>
+        ) : null}
+      </div>
+
       <div class="pf-derived">
         {params ? (
           <>
             <span>
               过线 <b>{threshold(params)}</b> 票
+              {params.judgingMode === 'judges_plus_audience' && mode !== 'local' && params.audienceScope !== 'fuse' ? (
+                <>
+                  ，开了观众票的题 <b>{topicThreshold(params, true)}</b> 票（评委 {params.judgeCount * params.maxVotes} + 观众 {params.audienceVotes} 一起算过半）
+                </>
+              ) : null}
             </span>
+            {params.judgingMode === 'judges_plus_audience' && mode !== 'local' ? (
+              <span>
+                比如 20 人准备：第 1–{params.audienceVotes} 张分别要 <b>{audienceNeeds(params, 20).join(' / ')}</b> 人投
+              </span>
+            ) : null}
             <span>
               单题奖励最长 <b>{params.maxCells * params.cellSeconds}</b> 秒
             </span>
@@ -108,7 +272,7 @@ export function ParamsPanel({ draft, setDraft, locked, foot }: { draft: Draft; s
           </>
         ) : null}
       </div>
-      <CheckLine bad={bad.size > 0} check={check} />
+      <CheckLine bad={bad.size > 0} check={mode === 'local' && params ? checkParams({ ...params, judgingMode: 'judges_only' }) : check} />
       {foot}
     </Panel>
   );

@@ -10,6 +10,8 @@ import { fuseRemaining, inGrace, isDown, type Event, type Side, type Speaker, ty
 export type Action =
   | { kind: 'primary' }
   | { kind: 'speaker'; speaker: Speaker }
+  /** 换人：正方在说就换反方，反方在说就换正方；没人在说时，让上一位发言人的对方开始 */
+  | { kind: 'swap' }
   | { kind: 'pause' }
   | { kind: 'proxy'; seat: number }
   | { kind: 'manualVote' }
@@ -50,12 +52,18 @@ export function keyToAction(e: KeyLike): Action | null {
     case 'Enter':
     case 'NumpadEnter':
       return sh ? null : { kind: 'primary' };
+    // 发言键照常用计时器的习惯（站主定的）：逗号正方、句号反方、空格换人、P 暂停。
+    // 早先排练用过的 A / L 留着当别名，键帽和热键表上只印新的。
     case 'Space':
-      return sh ? null : { kind: 'speaker', speaker: 'none' };
+      return sh ? null : { kind: 'swap' };
+    case 'Comma':
     case 'KeyA':
       return sh ? { kind: 'skip', side: 'pro' } : { kind: 'speaker', speaker: 'pro' };
+    case 'Period':
     case 'KeyL':
       return sh ? { kind: 'skip', side: 'con' } : { kind: 'speaker', speaker: 'con' };
+    case 'KeyN':
+      return sh ? null : { kind: 'speaker', speaker: 'none' };
     case 'KeyP':
       return sh ? null : { kind: 'pause' };
     case 'KeyM':
@@ -88,7 +96,9 @@ export function hotkeyLabel(a: Action): string {
     case 'primary':
       return 'Enter';
     case 'speaker':
-      return a.speaker === 'pro' ? 'A' : a.speaker === 'con' ? 'L' : 'Space';
+      return a.speaker === 'pro' ? ',' : a.speaker === 'con' ? '.' : 'N';
+    case 'swap':
+      return 'Space';
     case 'pause':
       return 'P';
     case 'proxy':
@@ -98,11 +108,11 @@ export function hotkeyLabel(a: Action): string {
     case 'reduce':
       return a.seat === null ? '⇧M' : `⇧${a.seat}`;
     case 'skip':
-      return a.side === 'pro' ? '⇧A' : '⇧L';
+      return a.side === 'pro' ? '⇧ ,' : '⇧ .';
     case 'forceClear':
       return 'G';
     case 'setTime':
-      return a.side === 'pro' ? 'T A' : a.side === 'con' ? 'T L' : 'T';
+      return a.side === 'pro' ? 'T ,' : a.side === 'con' ? 'T .' : 'T';
     case 'redraw':
       return 'R';
     case 'topic':
@@ -127,7 +137,7 @@ export const CONFIRM_MS = 2000;
 export interface Armed {
   id: string;
   until: number;
-  /** 告示条上的提示（「再按一次 ⇧A 确认正方跳题」） */
+  /** 告示条上的提示（「再按一次 ⇧, 确认正方跳题」） */
   text?: string;
 }
 
@@ -159,8 +169,18 @@ export type Intent =
   | { to: 'escape' }
   | { to: 'hint'; message: string };
 
-/** 一个操作在当前状态下变成什么。voteId 由调用方生成（代投和手动票要一个唯一编号，spec §6.1）。 */
-export function intentFor(a: Action, s: State, voteId: string): Intent {
+/** 换人键这一下该让谁说：正方 ↔ 反方；没人在说时，让上一位发言人（本题内）的对方开始。不知道上一位时返回 null。 */
+export function swapTarget(s: State, last: Side | null): Side | null {
+  if (s.speaker === 'pro') return 'con';
+  if (s.speaker === 'con') return 'pro';
+  return last === 'pro' ? 'con' : last === 'con' ? 'pro' : null;
+}
+
+/**
+ * 一个操作在当前状态下变成什么。voteId 由调用方生成（代投和手动票要一个唯一编号，spec §6.1）。
+ * last：本题里上一位发言的是谁（主控台自己记，给换人键用）。
+ */
+export function intentFor(a: Action, s: State, voteId: string, last: Side | null = null): Intent {
   const engine = (event: Event): Intent => ({ to: 'engine', event });
   switch (a.kind) {
     case 'primary':
@@ -168,9 +188,15 @@ export function intentFor(a: Action, s: State, voteId: string): Intent {
       if (s.phase === 'DRAW') return engine({ type: 'startTopic' });
       if (s.phase === 'CLEARED') return engine({ type: 'next' });
       if (s.phase === 'WON' || s.phase === 'LOST') return { to: 'hint', message: '比赛已经结束：可以导出日志，或者新建房间' };
-      return { to: 'hint', message: 'Enter 在抽题后开始本题、过关后进入下一题；闯关中用 A / L / Space 切换发言方' };
+      return { to: 'hint', message: 'Enter 在抽题后开始本题、过关后进入下一题；闯关中用 , 让正方说、. 让反方说，空格换人' };
     case 'speaker':
       return engine({ type: 'setSpeaker', speaker: a.speaker });
+    case 'swap': {
+      if (s.phase !== 'PLAY' && s.phase !== 'BONUS') return { to: 'hint', message: '空格换人只在闯关和奖励时间里用' };
+      const to = swapTarget(s, last);
+      if (!to) return { to: 'hint', message: '现在没人在说：按 , 让正方开始，按 . 让反方开始；之后空格换人' };
+      return engine({ type: 'setSpeaker', speaker: to });
+    }
     case 'pause':
       return engine({ type: s.paused ? 'resume' : 'pause' });
     case 'proxy':
@@ -207,7 +233,7 @@ export function intentFor(a: Action, s: State, voteId: string): Intent {
 }
 
 /** 键帽是否「可用」（只决定画成亮还是灰；按下去仍然交给引擎，由引擎说明为什么不行）。 */
-export function available(a: Action, s: State): boolean {
+export function available(a: Action, s: State, last: Side | null = null): boolean {
   const live = s.phase === 'PLAY' || s.phase === 'BONUS';
   const full = s.phase === 'BONUS' && s.totalCells >= s.params.maxCells;
   switch (a.kind) {
@@ -217,6 +243,11 @@ export function available(a: Action, s: State): boolean {
       if (!live) return false;
       if (a.speaker === 'none') return s.speaker !== 'none';
       return s.phase === 'BONUS' || !isDown(s, a.speaker);
+    case 'swap': {
+      if (!live) return false;
+      const to = swapTarget(s, last);
+      return !!to && (s.phase === 'BONUS' || !isDown(s, to));
+    }
     case 'pause':
       return s.phase !== 'LOBBY' && s.phase !== 'WON' && s.phase !== 'LOST';
     case 'proxy': {

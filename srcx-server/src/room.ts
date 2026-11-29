@@ -4,15 +4,29 @@
  * - 状态：规则引擎的状态 + 名单 + 立场字（RoomDoc），加上口令、座位绑定、谁拿着操作权。存在 storage 的 'core' 里，每个事件后落盘。
  * - 日志（spec §12）：只追加，存在 SQLite 的 log 表里，不放内存。
  * - 计时：一个 alarm，设在引擎的 nextDeadline；到点喂 tick（spec §11 到点触发）。
- * - 连接：WebSocket Hibernation。主控台（凭主控口令）、大屏（凭大屏口令）、评委（凭座位 token，第一台手机绑定）。
+ * - 连接：WebSocket Hibernation。主控台（凭主控口令）、大屏（凭大屏口令）、评委（凭座位 token，第一台手机绑定）、
+ *   观众（凭观众口令，开了观众投票的房间才收；方案第 11 节）。
+ * - 观众投票：谁准备了、谁投了，按「第几道开始的题」记在 SQLite 的 aud 表里；人数到了比例就喂给引擎一张观众票。
  * - 重启：部署新版本后第一次唤醒时，正在走的比赛补一个暂停，并提示主控（spec §11）。休眠唤醒不算重启。
  */
 
 import { DurableObject } from 'cloudflare:workers';
-import { nextDeadline, type Emitted, type Event } from '../../src/srcx/engine/index.ts';
+import {
+  advance,
+  audienceCountsIn,
+  audienceMode,
+  audienceNeeds,
+  nextDeadline,
+  type Emitted,
+  type Event,
+  type State,
+} from '../../src/srcx/engine/index.ts';
 import { dispatch, newDoc, setRoster, type LogEntry, type RoomDoc, type Roster } from '../../src/srcx/room/doc.ts';
 import {
   publicState,
+  type AudienceLive,
+  type AudienceMe,
+  type AudienceView,
   type ClientMsg,
   type CreateRoomRequest,
   type CreateRoomResponse,
@@ -28,6 +42,12 @@ const MAX_SEATS = 9;
 /** 大屏放动效用的事件：最近这么多毫秒 */
 const RECENT_MS = 120_000;
 const MAX_MESSAGE = 400_000;
+/** 一个房间最多连多少台观众手机（Durable Object 的 WebSocket 上限远高于此，这里是给广播量留余地） */
+const MAX_AUDIENCE = 1500;
+/** 观众实况最多每 250 毫秒推一次 */
+const AUD_EVERY = 250;
+/** 观众手机每 2 秒最多发几条（准备、投票、同步、心跳都算） */
+const AUD_RATE = 10;
 
 interface Seat {
   seat: number;
@@ -51,6 +71,8 @@ interface Core {
   restored: boolean;
   /** 每个 voteId 当时的结果：评委重发同一票时原样回给它（spec §6.1），只留最近 1000 条 */
   votes?: Record<string, { ok: boolean; reason?: string; message?: string }>;
+  /** 观众链接的口令（开了观众投票才用得上；旧房间第一次用到时补上） */
+  audKey?: string;
 }
 
 interface Att {
@@ -64,11 +86,17 @@ const random = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n
 
 export class Room extends DurableObject<Env> {
   private core: Core | null = null;
+  private audTimer: ReturnType<typeof setTimeout> | null = null;
+  private audLast = 0;
+  /** 观众手机的发消息频率（内存里，休眠后清零无所谓） */
+  private audRate = new Map<WebSocket, { from: number; n: number }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS log (seq INTEGER PRIMARY KEY, t INTEGER, type TEXT, payload TEXT)');
+      // 观众：seq = 第几道开始的题；kind = ready（准备了）/ vote（投了）
+      ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS aud (seq INTEGER, device TEXT, kind TEXT, t INTEGER, PRIMARY KEY (seq, device, kind))');
       this.core = (await ctx.storage.get<Core>('core')) ?? null;
       if (this.core) await this.checkRestart();
     });
@@ -123,6 +151,7 @@ export class Room extends DurableObject<Env> {
       build: this.build,
       colo: await whereAmI(),
       restored: false,
+      audKey: random(6),
     };
     this.writeLog(core.doc);
     core.doc = { ...core.doc, log: [] };
@@ -177,6 +206,11 @@ export class Room extends DurableObject<Env> {
       }
       seat.device = device;
       att = { role, device, seat: n };
+    } else if (role === 'audience') {
+      if (!audienceMode(c.doc.state.params)) return refuse('no-audience', '这场比赛没有开观众投票');
+      if (q.get('a') !== this.audKey()) return refuse('bad-key', '观众链接不对：请重新扫大屏上的二维码');
+      if (this.ctx.getWebSockets('audience').length >= MAX_AUDIENCE) return refuse('busy', '现在连进来的观众太多了，请稍后再试');
+      att = { role, device };
     } else {
       return refuse('bad-request', '连接参数不对');
     }
@@ -196,8 +230,9 @@ export class Room extends DurableObject<Env> {
     this.sendFull(ws, att);
 
     if (att.role === 'control') this.notifyControl();
+    if (att.role === 'audience') this.audDirty();
     if (att.seat) this.ctx.waitUntil(this.setOnline(att.seat, true));
-    else this.ctx.waitUntil(this.ctx.storage.put('core', c));
+    else if (att.role !== 'audience') this.ctx.waitUntil(this.ctx.storage.put('core', c));
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -213,6 +248,10 @@ export class Room extends DurableObject<Env> {
       return;
     }
     const att = ws.deserializeAttachment() as Att;
+    if (att.role === 'audience' && !this.allow(ws)) {
+      if ('id' in m && typeof m.id === 'number') this.send(ws, { t: 'result', id: m.id, ok: false, reason: 'slow', message: '按得太快了，等一下再按' });
+      return;
+    }
     const writer = att.role === 'control' && c.writer === att.device;
     const reply = (id: number, ok: boolean, extra: { reason?: string; message?: string; warnings?: string[] } = {}) =>
       this.send(ws, { t: 'result', id, ok, ...extra });
@@ -226,7 +265,12 @@ export class Room extends DurableObject<Env> {
 
       case 'intent': {
         if (!writer) return readOnly(m.id);
-        const r = await this.apply(m.event);
+        // 开始本题：准备投票的观众人数由服务器填（主控台发来的不算）
+        const ev: HostEvent =
+          m.event.type === 'startTopic'
+            ? { type: 'startTopic', audienceReady: audienceMode(c.doc.state.params) ? this.audCount(this.nextSeq(c.doc.state), 'ready') : undefined }
+            : m.event;
+        const r = await this.apply(ev);
         if (r.ok && m.event.type === 'resume' && c.restored) {
           c.restored = false;
           await this.ctx.storage.put('core', c);
@@ -281,6 +325,210 @@ export class Room extends DurableObject<Env> {
         await this.ctx.storage.put('core', c);
         return reply(m.id, r.ok, { reason: r.reason, message: r.message });
       }
+
+      case 'ready':
+        if (att.role !== 'audience') return reply(m.id, false, { reason: 'role', message: '只有观众能按「准备投票」' });
+        return this.audReady(ws, att, m.id);
+
+      case 'avote':
+        if (att.role !== 'audience') return reply(m.id, false, { reason: 'role', message: '只有观众能投观众票' });
+        return this.audVote(ws, att, m.id);
+    }
+  }
+
+  /* ================================================================== 观众投票（方案第 11 节） */
+
+  private audKey(): string {
+    const c = this.core!;
+    if (!c.audKey) {
+      c.audKey = random(6);
+      this.ctx.waitUntil(this.ctx.storage.put('core', c));
+    }
+    return c.audKey;
+  }
+
+  /** 下一道要开始的题的编号（题与题之间的「准备投票」记在它名下） */
+  private nextSeq(s: State): number {
+    return (s.topicSeq ?? 0) + 1;
+  }
+
+  private audCount(seq: number, kind: 'ready' | 'vote'): number {
+    return this.ctx.storage.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM aud WHERE seq = ? AND kind = ?', seq, kind).one().n;
+  }
+
+  private audHas(seq: number, device: string, kind: 'ready' | 'vote'): boolean {
+    return this.ctx.storage.sql.exec('SELECT 1 FROM aud WHERE seq = ? AND device = ? AND kind = ?', seq, device, kind).toArray().length > 0;
+  }
+
+  /** 每台观众手机 2 秒内最多 AUD_RATE 条 */
+  private allow(ws: WebSocket): boolean {
+    const now = Date.now();
+    const r = this.audRate.get(ws);
+    if (!r || now - r.from > 2000) {
+      this.audRate.set(ws, { from: now, n: 1 });
+      return true;
+    }
+    r.n += 1;
+    return r.n <= AUD_RATE;
+  }
+
+  /** 现在的实况。state 用推进到「现在」的那份（引信可能刚烧完、还没等到闹钟） */
+  private audLive(s: State): AudienceLive | null {
+    const p = s.params;
+    if (!audienceMode(p)) return null;
+    const online = this.ctx.getWebSockets('audience').filter((w) => w.readyState === WebSocket.OPEN).length;
+    const key = this.audKey();
+    if ((s.phase === 'PLAY' || s.phase === 'BONUS') && s.aud) {
+      const a = s.aud;
+      return {
+        key,
+        win: 'topic',
+        seq: a.seq,
+        ready: a.ready,
+        voters: this.audCount(a.seq, 'vote'),
+        awarded: a.awarded,
+        counted: a.counted,
+        on: a.on,
+        needs: audienceNeeds(p, a.ready),
+        online,
+      };
+    }
+    if (s.phase === 'WON' || s.phase === 'LOST') {
+      const a = s.aud;
+      return {
+        key,
+        win: 'closed',
+        seq: s.topicSeq ?? 0,
+        ready: a?.ready ?? 0,
+        voters: a ? this.audCount(a.seq, 'vote') : 0,
+        awarded: a?.awarded ?? 0,
+        counted: a?.counted ?? 0,
+        on: a?.on ?? null,
+        needs: [],
+        online,
+      };
+    }
+    const seq = this.nextSeq(s);
+    const ready = this.audCount(seq, 'ready');
+    return { key, win: 'ready', seq, ready, voters: 0, awarded: 0, counted: 0, on: null, needs: audienceNeeds(p, ready), online };
+  }
+
+  private audView(s: State, live: AudienceLive): AudienceView {
+    const c = this.core!;
+    const p = s.params;
+    const { key: _key, ...rest } = live;
+    return {
+      live: rest,
+      phase: s.phase,
+      paused: s.paused,
+      topic: s.topic?.text ?? null,
+      level: Math.min(p.targetLevels, s.clearedCount + (s.phase === 'CLEARED' || s.phase === 'WON' ? 0 : 1)),
+      targetLevels: p.targetLevels,
+      votes: p.audienceVotes,
+      ratios: p.audienceRatios,
+      minReady: p.audienceMinReady,
+      scope: p.audienceScope,
+      full: s.phase === 'BONUS' && s.totalCells >= p.maxCells,
+      title: c.doc.roster.title ?? '',
+    };
+  }
+
+  private audMe(device: string, live: AudienceLive): AudienceMe {
+    return { seq: live.seq, ready: this.audHas(live.seq, device, 'ready'), voted: this.audHas(live.seq, device, 'vote') };
+  }
+
+  /** 给这一台观众手机：它看到的 + 它自己 */
+  private audSendOne(ws: WebSocket, att: Att) {
+    const s = advance(this.core!.doc.state, Date.now()).state;
+    const live = this.audLive(s);
+    if (!live) return;
+    this.send(ws, { t: 'audience', s: Date.now(), view: this.audView(s, live), me: this.audMe(att.device, live) });
+  }
+
+  private audReady(ws: WebSocket, att: Att, id: number) {
+    const s = advance(this.core!.doc.state, Date.now()).state;
+    const fail = (reason: string, message: string) => {
+      this.audSendOne(ws, att);
+      this.send(ws, { t: 'result', id, ok: false, reason, message });
+    };
+    if (!audienceMode(s.params)) return fail('no-audience', '这场比赛没有开观众投票');
+    if (s.phase === 'WON' || s.phase === 'LOST') return fail('ended', '比赛已经结束了');
+    if (s.phase === 'PLAY' || s.phase === 'BONUS') return fail('window', '这道题已经开始了：下一题开始前再按「准备投票」');
+    this.ctx.storage.sql.exec('INSERT OR IGNORE INTO aud (seq, device, kind, t) VALUES (?, ?, ?, ?)', this.nextSeq(s), att.device, 'ready', Date.now());
+    this.audDirty();
+    this.audSendOne(ws, att);
+    this.send(ws, { t: 'result', id, ok: true });
+  }
+
+  private async audVote(ws: WebSocket, att: Att, id: number) {
+    const c = this.core!;
+    const now = Date.now();
+    const s = advance(c.doc.state, now).state;
+    const p = s.params;
+    const a = s.aud;
+    const fail = (reason: string, message: string) => {
+      this.audSendOne(ws, att);
+      this.send(ws, { t: 'result', id, ok: false, reason, message });
+    };
+    if (!audienceMode(p)) return fail('no-audience', '这场比赛没有开观众投票');
+    if (!a || (s.phase !== 'PLAY' && s.phase !== 'BONUS')) return fail('window', '现在不能投：等这道题开始');
+    if (!a.on) return fail('off', '这道题准备投票的人不够，没有开观众票');
+    if (!this.audHas(a.seq, att.device, 'ready')) return fail('not-ready', '这道题没准备：下一题开始前再按「准备投票」');
+    if (this.audHas(a.seq, att.device, 'vote')) return fail('voted', '这道题你已经投过了');
+    if (!audienceCountsIn(p, s.phase)) {
+      return fail('scope', p.audienceScope === 'cross' ? '已经过线了：这场的观众票只帮过线' : '还没过线：这场的观众票只续引信，过线以后再投');
+    }
+    if (s.phase === 'BONUS' && s.totalCells >= p.maxCells) return fail('full', '引信已经满了，现在投不进去');
+
+    this.ctx.storage.sql.exec('INSERT OR IGNORE INTO aud (seq, device, kind, t) VALUES (?, ?, ?, ?)', a.seq, att.device, 'vote', now);
+    const voters = this.audCount(a.seq, 'vote');
+    // 人数到了第 k 张的比例：一张一张喂给引擎（引擎会再核一遍）
+    for (let guard = 0; guard < 10; guard++) {
+      const cur = c.doc.state.aud;
+      if (!cur || cur.seq !== a.seq || !cur.on || cur.awarded >= p.audienceVotes) break;
+      const need = audienceNeeds(p, cur.ready)[cur.awarded];
+      if (voters < need) break;
+      const r = await this.apply({ type: 'audienceVote', k: cur.awarded + 1, voters, ready: cur.ready });
+      if (!r.ok) break;
+    }
+    this.audDirty();
+    this.audSendOne(ws, att);
+    this.send(ws, { t: 'result', id, ok: true });
+  }
+
+  /** 观众实况有变化：最多每 AUD_EVERY 毫秒推一次（几百台手机同时按时不会每按一下推一次） */
+  private audDirty() {
+    const c = this.core;
+    if (!c || !audienceMode(c.doc.state.params) || this.audTimer) return;
+    const wait = Math.max(0, this.audLast + AUD_EVERY - Date.now());
+    this.audTimer = setTimeout(() => {
+      this.audTimer = null;
+      this.audLast = Date.now();
+      this.broadcastAud();
+    }, wait);
+  }
+
+  private broadcastAud() {
+    const c = this.core;
+    if (!c) return;
+    const s = advance(c.doc.state, Date.now()).state;
+    const live = this.audLive(s);
+    if (!live) return;
+    const forDesk = JSON.stringify({ t: 'aud', live } satisfies ServerMsg);
+    for (const ws of [...this.ctx.getWebSockets('control'), ...this.ctx.getWebSockets('screen')]) {
+      try {
+        ws.send(forDesk);
+      } catch {
+        /* ignore */
+      }
+    }
+    const forAud = JSON.stringify({ t: 'audience', s: Date.now(), view: this.audView(s, live) } satisfies ServerMsg);
+    for (const ws of this.ctx.getWebSockets('audience')) {
+      try {
+        ws.send(forAud);
+      } catch {
+        /* ignore */
+      }
     }
   }
 
@@ -294,6 +542,10 @@ export class Room extends DurableObject<Env> {
     if (att?.seat) {
       const still = this.ctx.getWebSockets(`seat:${att.seat}`).some((s) => s !== ws && s.readyState === WebSocket.OPEN);
       if (!still) await this.setOnline(att.seat, false);
+    }
+    if (att?.role === 'audience') {
+      this.audRate.delete(ws);
+      this.audDirty();
     }
   }
 
@@ -346,6 +598,7 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.put('core', c);
     this.broadcast(emitted, fresh, rosterChanged || stancesChanged);
     this.broadcastSeats();
+    this.audDirty();
     await this.schedule();
   }
 
@@ -415,8 +668,14 @@ export class Room extends DurableObject<Env> {
       this.send(ws, { t: 'judge', s, view: this.judgeView(att.seat!), events });
       return;
     }
+    if (att.role === 'audience') {
+      this.audSendOne(ws, att);
+      return;
+    }
     const state = att.role === 'control' ? c.doc.state : publicState(c.doc.state);
     this.send(ws, { t: 'feed', s, full: true, state, events, roster: c.doc.roster, stances: c.doc.stances });
+    const live = this.audLive(advance(c.doc.state, s).state);
+    if (live) this.send(ws, { t: 'aud', live });
     if (att.role === 'control') {
       // 完整日志：分批发，每批不超过 1000 条
       const rows = this.ctx.storage.sql

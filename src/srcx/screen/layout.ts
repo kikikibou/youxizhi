@@ -3,7 +3,7 @@
  * 会随参数变的部分（票数条格数、过线标记、评委人数和面板模式）在这里算好，参数变了就整台重建。
  */
 
-import { threshold, type Params } from '../engine/index.ts';
+import { audienceMode, threshold, type Params } from '../engine/index.ts';
 
 export const W = 1920;
 export const H = 1080;
@@ -50,6 +50,20 @@ export interface JudgeGeo {
   rx: number;
 }
 
+/** 观众投票模块（评委板最右边；方案第 11 节） */
+export interface AudGeo {
+  /** 观众票张数 */
+  n: number;
+  /** 模块左沿、宽 */
+  gx: number;
+  w: number;
+  /** 模块的竖光导 x（接到评委总线上） */
+  rx: number;
+}
+/** 观众模块占掉的宽度（含和评委之间的空） */
+export const AUD_W = 300;
+const AUD_GAP = 36;
+
 export interface Layout {
   key: string;
   judgeCount: number;
@@ -59,30 +73,37 @@ export interface Layout {
   targetLevels: number;
   panel: JudgePanel;
   remote: boolean;
+  /** 观众投票模块；没开观众投票（或单机）时是 null */
+  aud: AudGeo | null;
   /** 票数格 */
   cp: number;
   cw: number;
   judges: JudgeGeo[];
 }
 
-export function makeLayout(p: Params, remote: boolean): Layout {
+/** th：这道题的过线票数（开了观众票的题会比只算评委的高，见 currentThreshold），不给就按参数只算评委 */
+export function makeLayout(p: Params, remote: boolean, th = threshold(p)): Layout {
   const n = p.judgeCount;
+  // 开了观众投票的联网房间：评委板最右边留一块给观众，评委往左挤一挤
+  // 竖光导落在模块左半边（灯 / 二维码那一列）的正上方，模块的名字刻在它右边，不和总线叠在一起
+  const aud: AudGeo | null = remote && audienceMode(p) ? { n: p.audienceVotes, gx: 1880 - AUD_W, w: AUD_W, rx: 1880 - AUD_W + 75 } : null;
+  const jspan = aud ? 1808 - AUD_W - AUD_GAP : 1808;
   const maxCells = p.maxCells;
   const span = 30 * 36; // 样张：30 格 × 36
   const cp = maxCells <= 30 ? 36 : Math.max(12, Math.floor(span / maxCells));
   const cw = cp - 4;
   const judges: JudgeGeo[] = [];
   if (p.judgePanel === 'named') {
-    const c = Math.min(1808 / n, 262);
-    const x0 = 56 + (1808 - c * n) / 2;
+    const c = Math.min(jspan / n, 262);
+    const x0 = 56 + (jspan - c * n) / 2;
     for (let i = 0; i < n; i++) {
       const gx = Math.round(x0 + c * i + (c - 146) / 2);
       judges.push({ gx, rx: gx + 126 });
     }
   } else if (p.judgePanel === 'anonymous') {
     const gw = 166;
-    const c = Math.min(1808 / n, 250);
-    const x0 = 56 + (1808 - c * n) / 2;
+    const c = Math.min(jspan / n, 250);
+    const x0 = 56 + (jspan - c * n) / 2;
     for (let i = 0; i < n; i++) {
       const gx = Math.round(x0 + c * i + (c - gw) / 2);
       judges.push({ gx, rx: gx + gw / 2 });
@@ -92,15 +113,16 @@ export function makeLayout(p: Params, remote: boolean): Layout {
     judgeCount: n,
     maxVotes: Math.max(1, Math.min(3, p.maxVotes)),
     maxCells,
-    threshold: threshold(p),
+    threshold: th,
     targetLevels: p.targetLevels,
     panel: p.judgePanel,
     remote,
+    aud,
     cp,
     cw,
     judges,
   };
-  return { ...l, key: [n, l.maxVotes, maxCells, l.threshold, p.targetLevels, p.judgePanel, remote ? 1 : 0].join('|') };
+  return { ...l, key: [n, l.maxVotes, maxCells, l.threshold, p.targetLevels, p.judgePanel, remote ? 1 : 0, aud ? aud.n : 0].join('|') };
 }
 
 export const cellX = (L: Layout, i: number) => CX0 + i * L.cp;

@@ -10,7 +10,7 @@
  */
 
 import { currentThreshold, fuseRemaining, inGrace, isDown, lastCellWarning, other, speakerAt } from './derive.ts';
-import { checkParams, DEFAULT_PARAMS, ms } from './params.ts';
+import { audienceCountsIn, audienceMode, audienceNeeds, checkParams, DEFAULT_PARAMS, ms, topicThreshold } from './params.ts';
 import type {
   Applied,
   Emitted,
@@ -85,6 +85,8 @@ export function createRoom(input: CreateInput): { ok: true; state: State; warnin
     lastCellOn: false,
     clearedCount: 0,
     lastClear: null,
+    topicSeq: 0,
+    aud: null,
     seenVotes: {},
     undo: null,
   };
@@ -315,6 +317,7 @@ function enterDraw(ctx: Ctx) {
   s.graceElapsed = null;
   s.lastCellOn = false;
   s.lastClear = null;
+  s.aud = null;
   for (const j of s.judges) {
     j.votes = s.params.maxVotes;
     j.recharge = 0;
@@ -363,6 +366,7 @@ function snapshot(s: State): TopicSnapshot {
     lastClear: s.lastClear,
     judges: s.judges,
     skipsLeft: { pro: s.pro.skipsLeft, con: s.con.skipsLeft },
+    aud: s.aud ?? null,
   });
 }
 
@@ -444,6 +448,62 @@ function reduceVote(ctx: Ctx, seat: number | null): Result {
   return ok();
 }
 
+/* ================================================================== 观众票（站主 2026-11-29，方案第 11 节） */
+
+/** 开始本题时定下这道题的观众票：准备的人够 audienceMinReady 才开；过线票数一起定下来。 */
+function startAudience(ctx: Ctx, audienceReady: number | undefined) {
+  const s = ctx.s;
+  const p = s.params;
+  if (!audienceMode(p)) {
+    s.aud = null;
+    return;
+  }
+  const ready = Math.max(0, Math.floor(Number(audienceReady) || 0));
+  const on = ready >= p.audienceMinReady;
+  s.aud = { seq: s.topicSeq, on, ready, awarded: 0, counted: 0, voters: 0, threshold: topicThreshold(p, on) };
+  emit(ctx, 'audience', { on, ready, min: p.audienceMinReady, threshold: s.aud.threshold, scope: p.audienceScope });
+}
+
+/**
+ * 第 k 张观众票：准备好的人里投了的人数到了第 k 张的比例。张数必须一张接一张（不会跳、不会重复）。
+ * 计入的方式和评委的一票一样（闯关阶段票数 +1、可能过线；奖励时间引信 +1 格），但只在作用范围允许的阶段。
+ * 引信已满：这张算给出了，但不计入，也不会再补（站主 2026-11-29）。观众票不能撤销、不能减。
+ */
+function audienceVote(ctx: Ctx, k: number, voters: number, ready: number): Result {
+  const s = ctx.s;
+  const p = s.params;
+  const a = s.aud;
+  if (!audienceMode(p) || !a) return no('no-audience', '这场没有开观众投票');
+  if (!a.on) return no('audience-off', '本题准备投票的观众不够，没有开观众票');
+  if (s.phase !== 'PLAY' && s.phase !== 'BONUS') return no('phase', '现在不能投票');
+  if (!audienceCountsIn(p, s.phase)) {
+    return no('scope', p.audienceScope === 'cross' ? '这场的观众票只帮过线：过线以后不再计' : '这场的观众票只续引信：过线以后才计');
+  }
+  if (!Number.isInteger(k) || k !== a.awarded + 1 || k > p.audienceVotes) return no('audience-k', '观众票的张数对不上');
+  if (ready !== a.ready) return no('audience-ready', '准备投票的人数对不上');
+  const need = audienceNeeds(p, a.ready)[k - 1];
+  if (!(Number.isInteger(voters) && voters >= need && voters <= a.ready)) return no('audience-short', `第 ${k} 张观众票要 ${need} 人投`);
+
+  a.awarded = k;
+  a.voters = Math.max(a.voters, voters);
+  if (s.phase === 'BONUS' && s.totalCells >= p.maxCells) {
+    emit(ctx, 'audienceFull', { k, voters, ready: a.ready });
+    return ok();
+  }
+  a.counted += 1;
+  const info = { seat: null, audience: k, voters, ready: a.ready, phase: s.phase, speaker: s.speaker, speaker3sAgo: speakerAt(s, s.now - 3000) };
+  if (s.phase === 'PLAY') {
+    s.voteCount += 1;
+    emit(ctx, 'vote', { ...info, voteCount: s.voteCount });
+    if (s.voteCount >= currentThreshold(s)) enterBonus(ctx);
+  } else {
+    s.totalCells += 1;
+    emit(ctx, 'vote', { ...info, totalCells: s.totalCells });
+    updateLastCell(ctx);
+  }
+  return ok();
+}
+
 /* ================================================================== 事件处理 */
 
 function handle(ctx: Ctx, e: Event): Result {
@@ -521,7 +581,9 @@ function handle(ctx: Ctx, e: Event): Result {
       setSpeaker(ctx, 'none');
       // 跳题和强制过关的撤销只在下一题开始之前有效（§10.1）
       if (s.undo && (s.undo.kind === 'skip' || s.undo.kind === 'forceClear')) s.undo = null;
+      s.topicSeq = (s.topicSeq ?? 0) + 1;
       emit(ctx, 'topicStart', { topicId: s.topic.id });
+      startAudience(ctx, e.audienceReady);
       settle(ctx, false); // 双方都是 0 时立即读秒（§5.3）
       return ok();
 
@@ -554,6 +616,9 @@ function handle(ctx: Ctx, e: Event): Result {
 
     case 'manualVote':
       return castVote(ctx, null, e.voteId, 'manual');
+
+    case 'audienceVote':
+      return audienceVote(ctx, e.k, e.voters, e.ready);
 
     case 'reduceVote': {
       const r = reduceVote(ctx, e.seat);
@@ -657,6 +722,7 @@ function undo(ctx: Ctx): Result {
       s.judges = snap.judges.map((j) => ({ ...j, online: s.judges.find((x) => x.seat === j.seat)?.online ?? false }));
       s.pro.skipsLeft = snap.skipsLeft.pro;
       s.con.skipsLeft = snap.skipsLeft.con;
+      s.aud = snap.aud ?? null;
       // 双方的时间不动（撤销不倒流时间）；发言方留空，由主控重新指定
       setSpeaker(ctx, 'none');
       s.graceElapsed = null;

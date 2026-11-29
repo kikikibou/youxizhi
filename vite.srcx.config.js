@@ -25,6 +25,8 @@ export default defineConfig(() => {
           srcxScreen: 'srcx/screen.html',
           srcxControl: 'srcx/control.html',
           srcxJudge: 'srcx/judge.html',
+          // 观众投票（开了观众投票的联网房间，观众扫大屏上的二维码进来）
+          srcxAudience: 'srcx/audience.html',
           // 音效候选的试听页（站主挑一套给大屏用）
           srcxSounds: 'srcx/sounds.html',
           srcxTour: 'srcx/tour.html',

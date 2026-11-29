@@ -299,6 +299,14 @@ textarea {
   min-width: 19px;
   font-size: 11px;
 }
+/* 逗号、句号（发言键）：字形本来就小又贴着底，放大一号再往上提一点 */
+.hk kbd.pu {
+  font-size: 17px;
+  padding-bottom: 6px;
+}
+.key-l .hk kbd.pu {
+  font-size: 19px;
+}
 
 /* 亮：灯色从键帽里透出来，字换成同色系的深色 */
 .key.lit .cap {

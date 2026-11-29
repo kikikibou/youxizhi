@@ -244,3 +244,16 @@ body {
     height: 78vh;
   }
 }
+
+/* 模拟观众（观众投票，方案第 11 节） */
+.sm-crowd-r {
+  justify-content: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sm-crowd-n.inp.num {
+  width: 52px;
+}
+.sm-crowd-st {
+  margin: 6px 0 0;
+}

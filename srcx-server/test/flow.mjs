@@ -147,5 +147,95 @@ const full = await scr2.wait((m) => m.t === 'feed' && m.full);
 ok(full.state.phase === 'CLEARED' && full.events.some((e) => e.type === 'cleared'), '大屏重连：收到完整状态和最近的事件');
 
 for (const c of [ctl, ctl2, scr, scr2, j1c]) c.ws.close();
+
+// 10. 观众投票（方案第 11 节）：三种作用范围各建一个房间，20 位观众；默认 3 张、20% / 40% / 60%、最少 5 人
+async function audienceRun(scope) {
+  const T = `[观众 ${scope}]`;
+  const r = await (
+    await fetch(`${API}/api/rooms`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ params: { judgingMode: 'judges_plus_audience', audienceScope: scope, cellSeconds: 1, rechargeSeconds: 5 }, topicsText: '观众题一\n观众题二' }),
+    })
+  ).json();
+  const AR = `/api/rooms/${r.roomId}/ws`;
+  const c = connect(`${AR}?role=control&key=${r.controlKey}&device=A&take=1`);
+  await c.wait((m) => m.t === 'feed' && m.full);
+  const live0 = (await c.wait((m) => m.t === 'aud')).live;
+  ok(live0.win === 'ready' && /^[A-Z0-9]{6}$/.test(live0.key), `${T} 主控台收到观众实况和观众口令`);
+  const s = connect(`${AR}?role=screen&key=${r.screenKey}`);
+  ok(!!(await s.wait((m) => m.t === 'aud')), `${T} 大屏也收到观众实况`);
+  if (scope === 'both') {
+    const wrong = connect(`${AR}?role=audience&a=WRONG&device=x`);
+    ok((await wrong.wait((m) => m.t === 'bye')).code === 'bad-key', `${T} 观众口令不对：拒绝`);
+    const noAud = connect(`/api/rooms/${room.roomId}/ws?role=audience&a=${live0.key}&device=x`);
+    ok((await noAud.wait((m) => m.t === 'bye')).code === 'no-audience', `${T} 没开观众投票的房间：观众进不来`);
+  }
+  const key = live0.key;
+  const crowd = Array.from({ length: 20 }, (_, i) => connect(`${AR}?role=audience&a=${key}&device=aud${i}`));
+  const first = await Promise.all(crowd.map((a) => a.wait((m) => m.t === 'audience')));
+  ok(first.every((m) => m.me && !m.me.ready && m.view.live.win === 'ready' && !('key' in m.view.live) && !m.view.pool), `${T} 20 位观众连上：看到「可以准备」，拿不到题库和口令`);
+  const readies = await Promise.all(crowd.map((a) => a.req({ t: 'ready' })));
+  ok(readies.every((x) => x.ok), `${T} 20 位观众在入场时按「准备投票」`);
+  await sleep(400);
+  ok(c.last('aud').live.ready === 20, `${T} 主控台看到准备 20 人`);
+  ok((await intent(c, { type: 'startMatch' })).ok && (await intent(c, { type: 'startTopic', audienceReady: 999 })).ok, `${T} 开赛、开始本题`);
+  await sleep(200);
+  const a0 = c.last('feed').state.aud;
+  const th = scope === 'fuse' ? 11 : 13;
+  ok(a0?.on === true && a0.ready === 20 && a0.threshold === th, `${T} 本题开了观众票：分母 20（主控台发来的 999 不算），过线 ${th} 票`);
+  const late = connect(`${AR}?role=audience&a=${key}&device=late`);
+  await late.wait((m) => m.t === 'audience');
+  const lr = await late.req({ t: 'ready' });
+  ok(!lr.ok && lr.reason === 'window', `${T} 本题开始以后才按准备：拒绝（下一题再来）`);
+  ok((await intent(c, { type: 'setSpeaker', speaker: 'pro' })).ok, `${T} 正方发言`);
+
+  const voteN = async (from, to) => Promise.all(crowd.slice(from, to).map((a) => a.req({ t: 'avote' })));
+  if (scope === 'fuse') {
+    const early = await crowd[0].req({ t: 'avote' });
+    ok(!early.ok && early.reason === 'scope', `${T} 闯关阶段投：拒绝（只续引信，过线后再投）`);
+    for (let i = 0; i < 11; i++) await intent(c, { type: 'proxyVote', seat: 1 + (i % 7), voteId: `fp${i}` });
+    await sleep(200);
+    ok(c.last('feed').state.phase === 'BONUS' && c.last('feed').state.totalCells === 11, `${T} 评委 11 票过线（过线票数不变）`);
+    await voteN(0, 12);
+    await sleep(300);
+    const st = c.last('feed').state;
+    ok(st.aud.awarded === 3 && st.totalCells === 14, `${T} 奖励时间里 12 人投：3 张观众票，引信 11 → 14 格`);
+  } else {
+    await voteN(0, 4);
+    await sleep(200);
+    ok(c.last('feed').state.voteCount === 1 && c.last('feed').state.aud.awarded === 1, `${T} 4 人投（20%）：第 1 张观众票，票数 1`);
+    await voteN(4, 8);
+    await sleep(200);
+    ok(c.last('feed').state.voteCount === 2, `${T} 8 人投（40%）：第 2 张`);
+    await voteN(8, 12);
+    await sleep(300);
+    const st = c.last('feed').state;
+    ok(st.voteCount === 3 && st.aud.awarded === 3 && st.aud.counted === 3, `${T} 12 人投（60%）：第 3 张，票数 3`);
+    ok(s.msgs.some((m) => m.t === 'feed' && m.events?.some((e) => e.type === 'vote' && e.audience === 3)), `${T} 大屏收到观众票事件（带第几张）`);
+    const dup = await crowd[0].req({ t: 'avote' });
+    ok(!dup.ok && dup.reason === 'voted', `${T} 同一个人再投：拒绝（每题 1 次）`);
+    const nr = await late.req({ t: 'avote' });
+    ok(!nr.ok && nr.reason === 'not-ready', `${T} 没准备的人投：拒绝`);
+    for (let i = 0; i < 9; i++) await intent(c, { type: 'proxyVote', seat: 1 + (i % 7), voteId: `bp${i}` });
+    await sleep(200);
+    ok(c.last('feed').state.phase === 'PLAY' && c.last('feed').state.voteCount === 12, `${T} 评委 9 + 观众 3 = 12 票：还没过线（要 13）`);
+    await intent(c, { type: 'proxyVote', seat: 3, voteId: 'bp9' });
+    await sleep(200);
+    ok(c.last('feed').state.phase === 'BONUS', `${T} 第 13 票：过线`);
+    if (scope === 'cross') {
+      const after = await crowd[12].req({ t: 'avote' });
+      ok(!after.ok && after.reason === 'scope', `${T} 过线以后观众再投：拒绝（只帮过线）`);
+    }
+  }
+  await sleep(400);
+  const lv = c.last('aud').live;
+  ok(lv.win === 'topic' && lv.awarded === 3 && lv.ready === 20 && lv.voters >= 12, `${T} 主控台的实况：已投 ${lv.voters} / 20，3 张都给出了`);
+  const view = crowd[0].last('audience');
+  ok(view.view.live.awarded === 3 && view.view.topic === c.last('feed').state.topic.text, `${T} 观众手机看到 3 张都给出了、看到辩题`);
+  for (const x of [c, s, late, ...crowd]) x.ws.close();
+}
+for (const scope of ['both', 'cross', 'fuse']) await audienceRun(scope);
+
 console.log(failed ? `\n${failed} 项没通过` : '\n全部通过');
 process.exit(failed ? 1 : 0);

@@ -14,8 +14,10 @@ import '../fonts.css';
 import '../control/parts.css';
 import './style.css';
 import type { RemoteCreds } from '../control/util.ts';
+import type { AudienceMe, AudienceView, ServerMsg } from '../shared/protocol.ts';
+import { apiBase } from '../transport/remote.ts';
 
-type Kind = 'home' | 'control' | 'control2' | 'screen' | 'judge';
+type Kind = 'home' | 'control' | 'control2' | 'screen' | 'judge' | 'audience';
 interface Win {
   id: string;
   kind: Kind;
@@ -36,6 +38,7 @@ const SIZE: Record<Kind, [number, number]> = {
   control2: [1366, 768],
   screen: [1920, 1080],
   judge: [390, 844],
+  audience: [390, 844],
 };
 
 const NOTES = 'srcx:sim:notes';
@@ -85,6 +88,7 @@ app.appendChild(root);
 const layoutKey = key('', 'sm-layout', '聚焦：一个大窗口 + 缩略图；平铺：所有窗口一起摆开');
 const addJudgeKey = key('＋ 评委手机', 'sm-add', '开一台评委手机（联网房间建好以后才能开）');
 const addCtl2Key = key('＋ 另一台主控台', '', '模拟换一台电脑：用房间号和主控口令「凭口令加入」，试试接管');
+const addAudKey = key('＋ 观众手机', 'sm-add', '开一台观众手机（建房时开了观众投票的联网房间才有）');
 const resetKey = key('重新开始', '', '关掉所有小窗口，从头再来（服务器上的测试房间留着不要紧）');
 root.append(
   h(
@@ -96,6 +100,7 @@ root.append(
     h('span', { class: 'sm-hint' }, '每个小窗口都是真的页面。主控台要先点一下里面，热键才归它。'),
     h('span', { class: 'sm-sp' }),
     addJudgeKey,
+    addAudKey,
     addCtl2Key,
     layoutKey,
     resetKey,
@@ -115,11 +120,11 @@ const CHECK_ITEMS = [
   '＋ 评委手机：开两三台，入座',
   '某台手机点「换一台手机」：应该提示座位已被占用',
   '开赛（评委没坐满会问一句）→ 抽题，看滚动',
-  '开始本题，A / L 切发言方，空格无人发言',
+  '开始本题：逗号正方说、句号反方说，空格换人，N 无人发言',
   '评委在手机上投票，大屏有没有亮格、响声',
   '主控按数字键代投，到过线：奖励时间、剩余时间回复变橙',
   '续引信、最后一格、过关（横幅）',
-  '跳题（Shift+A 两下）、撤销（Ctrl+Z）',
+  '跳题（Shift+逗号 两下）、撤销（Ctrl+Z）',
   '改时间（T）到 5 秒以内：倒数、倒地、复活',
   '双方都倒地：读秒、失败',
   '暂停（P）：时间、引信、回票都停',
@@ -127,6 +132,9 @@ const CHECK_ITEMS = [
   '＋ 另一台主控台：凭房间号和口令加入、接管',
   '导出日志 CSV，打开看看',
   '单机模式也试一遍（没有评委手机，票靠代投）',
+  '观众投票：建联网房间时打开「观众投票」，大屏入场画面夹着二维码牌',
+  '＋ 观众手机 / 侧栏的模拟观众：题与题之间「全部准备」，开始本题后「再投」到 20% / 40% / 60%，看大屏观众模块亮灯、过线变 13 票',
+  '观众：本题开始后才准备的、没准备就投的、投第二次的，手机上的提示对不对',
 ];
 let checks: boolean[] = [];
 try {
@@ -164,8 +172,11 @@ clearChecks.addEventListener('click', () => {
   set(CHECKS, '[]');
   checkList.querySelectorAll('input').forEach((c) => ((c as HTMLInputElement).checked = false));
 });
+/* 模拟观众：这一页自己开 N 条观众连接（不显示画面），一键准备、按比例投 */
+const crowdBox = h('div', { class: 'sm-crowd' });
 side.append(
   h('section', { class: 'sm-sec' }, h('h2', { class: 'eng' }, '房间', h('span', { class: 'eng-en' }, 'ROOM')), roomBox),
+  h('section', { class: 'sm-sec' }, h('h2', { class: 'eng' }, '模拟观众', h('span', { class: 'eng-en' }, 'CROWD')), crowdBox),
   h('section', { class: 'sm-sec sm-grow' }, h('h2', { class: 'eng' }, '试一试', h('span', { class: 'eng-en' }, 'CHECKLIST')), checkList, h('div', { class: 'sm-row' }, clearChecks)),
   h('section', { class: 'sm-sec' }, h('h2', { class: 'eng' }, '发现的问题', h('span', { class: 'eng-en' }, 'NOTES')), notes, h('div', { class: 'sm-row' }, copyNotes)),
 );
@@ -183,7 +194,7 @@ function flashCap(b: HTMLButtonElement, text: string) {
 const wins: Win[] = [];
 let focusId = 'control';
 let layout: 'focus' | 'tile' = get(LAYOUT) === 'tile' ? 'tile' : 'focus';
-let room: { mode: 'local' | 'remote' | null; creds: RemoteCreds | null } = { mode: null, creds: null };
+let room: { mode: 'local' | 'remote' | null; creds: RemoteCreds | null; audKey: string | null } = { mode: null, creds: null, audKey: null };
 
 function openWin(kind: Kind, url: string, opts: { id?: string; title: string; tag: string; seat?: number }): Win {
   const id = opts.id ?? `${kind}-${rand()}`;
@@ -218,7 +229,7 @@ function openWin(kind: Kind, url: string, opts: { id?: string; title: string; ta
   if (kind !== 'control' && kind !== 'control2') {
     mini('新窗口', '在浏览器的新窗口里打开同一个页面', () => window.open(win.url, '_blank'));
   }
-  if (kind === 'judge' || kind === 'control2' || kind === 'screen') {
+  if (kind === 'judge' || kind === 'control2' || kind === 'screen' || kind === 'audience') {
     mini('关', '关掉这个小窗口', () => closeWin(win.id));
   }
   bar.addEventListener('click', () => {
@@ -287,7 +298,7 @@ function render() {
     // 平铺：左边一列放主控台（上）和大屏（下）；右边一列上面一排评委手机，下面入口页和另一台主控台
     const ctl = wins.find((w) => w.kind === 'control');
     const scr = wins.find((w) => w.kind === 'screen');
-    const judges = wins.filter((w) => w.kind === 'judge');
+    const judges = wins.filter((w) => w.kind === 'judge' || w.kind === 'audience');
     const rest = wins.filter((w) => w.kind === 'home' || w.kind === 'control2');
     const LW = Math.round(W * 0.6);
     const RX = LW + gap;
@@ -355,6 +366,114 @@ addJudgeKey.addEventListener('click', () => {
   render();
 });
 
+function audUrl(dev: string): string {
+  const q = new URLSearchParams({ room: room.creds?.roomId ?? '', a: room.audKey ?? '', d: dev });
+  return `./audience.html?${q}`;
+}
+
+let audN = 0;
+addAudKey.addEventListener('click', () => {
+  if (room.mode !== 'remote' || !room.creds || !room.audKey) return;
+  audN += 1;
+  const w = openWin('audience', audUrl(`sim-aud-${audN}-${rand()}`), { title: `观众手机 ${audN}`, tag: `A${audN}` });
+  focusId = w.id;
+  render();
+});
+
+/* ------------------------------------------------------------------ 模拟观众 */
+
+interface Fake {
+  ws: WebSocket;
+  me: AudienceMe | null;
+  view: AudienceView | null;
+  seq: number;
+}
+let crowd: Fake[] = [];
+const crowdN = h('input', { class: 'inp num sm-crowd-n', value: '20', inputmode: 'numeric', 'aria-label': '模拟观众人数' }) as HTMLInputElement;
+const crowdPct = h('input', { class: 'inp num sm-crowd-n', value: '20', inputmode: 'numeric', 'aria-label': '这一次投的比例' }) as HTMLInputElement;
+const crowdConnect = key('连上', '', '开这么多条观众连接（每条一个设备编号）');
+const crowdReady = key('全部准备', '', '所有模拟观众按「准备投票」（题与题之间才有用）');
+const crowdVote = key('再投', '', '准备了、还没投的模拟观众里，再挑这么多比例（按准备人数算）的人投一票');
+const crowdDrop = key('断开', '', '关掉所有模拟观众的连接');
+const crowdStat = h('p', { class: 'note sm-crowd-st' });
+
+function crowdShow() {
+  const open = crowd.filter((f) => f.ws.readyState === WebSocket.OPEN);
+  const v = open.find((f) => f.view)?.view ?? null;
+  const ready = open.filter((f) => f.me?.ready && f.me.seq === v?.live.seq).length;
+  const voted = open.filter((f) => f.me?.voted && f.me.seq === v?.live.seq).length;
+  const phase = v ? (v.live.win === 'ready' ? '题与题之间：可以准备' : v.live.win === 'topic' ? `本题进行中，观众票 ${v.live.awarded} / ${v.votes} 张` : '比赛结束') : '';
+  crowdStat.textContent = !room.audKey
+    ? '这个房间没开观众投票（建联网房间时在参数里打开「观众投票」）。'
+    : crowd.length
+      ? `连着 ${open.length} 人 · 这一轮准备了 ${ready} 人 · 投了 ${voted} 人${phase ? ' · ' + phase : ''}`
+      : '还没连。连上以后：题与题之间按「全部准备」，开始本题以后按「再投」。';
+  for (const b of [crowdConnect, crowdReady, crowdVote, crowdDrop]) b.disabled = !room.audKey;
+}
+let crowdTimer: ReturnType<typeof setTimeout> | null = null;
+const crowdLater = () => {
+  if (crowdTimer) return;
+  crowdTimer = setTimeout(() => {
+    crowdTimer = null;
+    crowdShow();
+  }, 150);
+};
+
+function crowdClose() {
+  for (const f of crowd) {
+    try {
+      f.ws.close();
+    } catch {
+      /* ignore */
+    }
+  }
+  crowd = [];
+  crowdShow();
+}
+
+crowdConnect.addEventListener('click', () => {
+  if (!room.creds || !room.audKey) return;
+  crowdClose();
+  const n = Math.max(1, Math.min(300, Number(crowdN.value) || 20));
+  const base = apiBase().replace(/^http/, 'ws');
+  const tag = rand();
+  for (let i = 0; i < n; i++) {
+    const q = new URLSearchParams({ role: 'audience', a: room.audKey, device: `crowd-${tag}-${i}` });
+    const ws = new WebSocket(`${base}/api/rooms/${encodeURIComponent(room.creds.roomId)}/ws?${q}`);
+    const f: Fake = { ws, me: null, view: null, seq: 0 };
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data as string) as ServerMsg;
+      if (m.t === 'audience') {
+        f.view = m.view;
+        if (m.me) f.me = m.me;
+        else if (f.me && f.me.seq !== m.view.live.seq) f.me = { seq: m.view.live.seq, ready: false, voted: false };
+        crowdLater();
+      }
+    };
+    ws.onclose = crowdLater;
+    crowd.push(f);
+  }
+  crowdShow();
+});
+crowdReady.addEventListener('click', () => {
+  for (const f of crowd) if (f.ws.readyState === WebSocket.OPEN) f.ws.send(JSON.stringify({ t: 'ready', id: ++f.seq }));
+});
+crowdVote.addEventListener('click', () => {
+  const v = crowd.find((f) => f.view)?.view;
+  if (!v) return;
+  const pool = crowd.filter((f) => f.ws.readyState === WebSocket.OPEN && f.me?.ready && !f.me.voted && f.me.seq === v.live.seq);
+  const want = Math.round(((Number(crowdPct.value) || 0) / 100) * v.live.ready);
+  pool.sort(() => Math.random() - 0.5);
+  for (const f of pool.slice(0, want)) f.ws.send(JSON.stringify({ t: 'avote', id: ++f.seq }));
+});
+crowdDrop.addEventListener('click', crowdClose);
+crowdBox.append(
+  h('div', { class: 'sm-row sm-crowd-r' }, crowdN, h('span', { class: 'note' }, '人'), crowdConnect, crowdReady),
+  h('div', { class: 'sm-row sm-crowd-r' }, crowdPct, h('span', { class: 'note' }, '%'), crowdVote, crowdDrop),
+  crowdStat,
+);
+crowdShow();
+
 addCtl2Key.addEventListener('click', () => {
   if (wins.some((w) => w.kind === 'control2')) return;
   const w = openWin('control2', './control.html?sandbox&ns=sim2', { id: 'control2', title: '另一台电脑的主控台', tag: 'CTL 2' });
@@ -385,23 +504,27 @@ function showRoom() {
     roomBox.append(row('房间号', c.roomId), row('主控口令', c.controlKey));
     if (c.colo) roomBox.append(h('p', { class: 'note' }, `机房 ${c.colo}。`));
     roomBox.append(h('p', { class: 'note' }, '「＋ 评委手机」按座位顺序开；「＋ 另一台主控台」用上面两样凭口令加入。'));
+    if (room.audKey) roomBox.append(h('p', { class: 'note' }, `开了观众投票（观众口令 ${room.audKey}）：「＋ 观众手机」开一台能点的，侧栏「模拟观众」开一群。`));
   }
   addJudgeKey.disabled = room.mode !== 'remote' || !room.creds;
+  addAudKey.disabled = room.mode !== 'remote' || !room.creds || !room.audKey;
+  crowdShow();
 }
 
 addEventListener('message', (e) => {
   if (e.origin !== location.origin) return;
-  const d = e.data as { srcxSim?: boolean; kind?: string; mode?: 'local' | 'remote' | null; creds?: RemoteCreds | null; url?: string };
+  const d = e.data as { srcxSim?: boolean; kind?: string; mode?: 'local' | 'remote' | null; creds?: RemoteCreds | null; url?: string; key?: string };
   if (!d || !d.srcxSim) return;
   const from = wins.find((w) => w.iframe.contentWindow === e.source);
   if (!from || from.kind !== 'control') return; // 只认模拟器的主控台（另一台主控台只是来接管的）
   if (d.kind === 'room') {
     const before = room.creds?.roomId ?? null;
-    room = { mode: d.mode ?? null, creds: d.creds ?? null };
-    const after = room.creds?.roomId ?? null;
+    const after = d.creds?.roomId ?? null;
+    room = { mode: d.mode ?? null, creds: d.creds ?? null, audKey: before === after ? room.audKey : null };
     if (before && before !== after) {
-      // 换了房间：旧房间的手机关掉，大屏跟着换
-      for (const w of wins.filter((x) => x.kind === 'judge')) closeWin(w.id);
+      // 换了房间：旧房间的手机关掉（评委、观众、模拟观众），大屏跟着换
+      for (const w of wins.filter((x) => x.kind === 'judge' || x.kind === 'audience')) closeWin(w.id);
+      crowdClose();
       const scr = wins.find((x) => x.kind === 'screen');
       if (scr && room.creds?.screenKey) {
         scr.url = `./screen.html?${new URLSearchParams({ room: room.creds.roomId, key: room.creds.screenKey })}`;
@@ -410,6 +533,9 @@ addEventListener('message', (e) => {
     }
     showRoom();
     render();
+  } else if (d.kind === 'aud' && d.key) {
+    room = { ...room, audKey: d.key };
+    showRoom();
   } else if (d.kind === 'screen' && d.url) {
     // 主控台「打开大屏」：开在模拟器里
     const url = new URL(d.url, location.href);
@@ -432,4 +558,4 @@ showRoom();
 render();
 
 // 调试用
-(window as unknown as { __sim: unknown }).__sim = { wins, get room() { return room; } };
+(window as unknown as { __sim: unknown }).__sim = { wins, get room() { return room; }, get crowd() { return crowd; } };

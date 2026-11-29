@@ -84,11 +84,19 @@ export function describe(e: LogEntry, topicText: (id: string) => string | undefi
     case 'roster':
       return '名单已更新';
     case 'vote': {
+      if (typeof p.audience === 'number') {
+        const who = `观众第 ${p.audience} 张（${p.voters} / ${p.ready} 人投了）`;
+        return typeof p.totalCells === 'number' ? `${who} · 引信 ${p.totalCells} 格` : `${who} · 票 ${p.voteCount}`;
+      }
       const who = typeof p.seat === 'number' ? `${p.seat} 号${manual ? '（代投）' : ''}` : '手动票';
       return typeof p.totalCells === 'number' ? `${who} 投票 · 引信 ${p.totalCells} 格` : `${who} 投票 · 票 ${p.voteCount}`;
     }
     case 'crossed':
       return `过线 · 奖励时间，引信 ${p.totalCells} 格`;
+    case 'audience':
+      return p.on ? `观众准备 ${p.ready} 人：本题开观众票，过线 ${p.threshold} 票` : `观众准备 ${p.ready} 人，不到 ${p.min} 人：本题不开观众票`;
+    case 'audienceFull':
+      return `观众第 ${p.k} 张：引信已满，没有计入`;
     case 'down':
       return `${side}倒地${manual ? '（改时间）' : ''}`;
     case 'revive':
@@ -154,6 +162,7 @@ export function eventTone(type: string, manual: boolean): 'blue' | 'amber' | 'gr
       return 'blue';
     case 'crossed':
     case 'grace':
+    case 'audienceFull':
       return 'amber';
     case 'recharge':
     case 'revive':
@@ -174,6 +183,7 @@ export function eventTone(type: string, manual: boolean): 'blue' | 'amber' | 'gr
     case 'skip':
     case 'undo':
     case 'setRemaining':
+    case 'audience':
       return 'white';
     default:
       return 'off';

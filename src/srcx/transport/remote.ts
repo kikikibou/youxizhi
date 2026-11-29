@@ -8,7 +8,7 @@
 
 import { apply, type Emitted, type State } from '../engine/index.ts';
 import type { LogEntry, RoomDoc, Roster, Stances } from '../room/doc.ts';
-import type { ClientMsg, CreateRoomRequest, CreateRoomResponse, ServerMsg, SeatStatus } from '../shared/protocol.ts';
+import type { AudienceLive, ClientMsg, CreateRoomRequest, CreateRoomResponse, ServerMsg, SeatStatus } from '../shared/protocol.ts';
 import type { DispatchResult, Feed, Host, HostEvent, NetInfo } from './host.ts';
 
 /* ================================================================== 服务器地址 */
@@ -62,7 +62,7 @@ export async function createRemoteRoom(req: CreateRoomRequest): Promise<CreateRo
 }
 
 /** 各端的链接。base = 页面所在的目录（测试链接和正式站的路径不一样，所以从当前页面推）。 */
-export function pageUrl(page: 'index.html' | 'screen.html' | 'control.html' | 'judge.html', query: Record<string, string | number>): string {
+export function pageUrl(page: 'index.html' | 'screen.html' | 'control.html' | 'judge.html' | 'audience.html', query: Record<string, string | number>): string {
   const u = new URL(page === 'index.html' ? './' : `./${page}`, location.href);
   u.search = '';
   for (const [k, v] of Object.entries(query)) u.searchParams.set(k, String(v));
@@ -414,6 +414,10 @@ export class RemoteHost implements Host {
         this.net = { ...this.net, canControl: m.canControl };
         this.emit([]);
         break;
+      case 'aud':
+        this.net = { ...this.net, aud: m.live };
+        this.emit([]);
+        break;
       case 'bye':
         this.net = { ...this.net, link: 'closed' };
         this.saveError = m.message;
@@ -435,20 +439,25 @@ export function subscribeRemote(
   let roster: Roster = emptyRoster;
   let stances: Stances = {};
   let last: State | null = null;
+  let aud: AudienceLive | null = null;
   const q = new URLSearchParams({ role: 'screen', key: screenKey });
   const conn: Conn = new Conn({
     path: `/api/rooms/${encodeURIComponent(roomId)}/ws?${q}`,
     onLink: (l) => onStatus?.(l),
     // 校准结果变了：用同一份状态再发一次（没有新事件），让大屏换上新的 offset
     onOffset: (offset) => {
-      if (last) onFeed({ roomId, state: last, roster, stances, events: [], full: false, offset });
+      if (last) onFeed({ roomId, state: last, roster, stances, events: [], full: false, offset, aud });
     },
     onMessage: (m) => {
       if (m.t === 'feed') {
         roster = m.roster ?? roster;
         stances = m.stances ?? stances;
         last = m.state;
-        onFeed({ roomId, state: m.state, roster, stances, events: m.events, full: m.full, offset: conn.offset });
+        onFeed({ roomId, state: m.state, roster, stances, events: m.events, full: m.full, offset: conn.offset, aud });
+      } else if (m.t === 'aud') {
+        // 观众实况：同一份状态再发一次（没有新事件），带上新的实况
+        aud = m.live;
+        if (last) onFeed({ roomId, state: last, roster, stances, events: [], full: false, offset: conn.offset, aud });
       } else if (m.t === 'bye') {
         onStatus?.('closed', m.message);
       }

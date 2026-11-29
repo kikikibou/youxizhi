@@ -346,9 +346,14 @@ export function build(stage: HTMLElement, L: Layout): UI {
   const dropY = L.panel === 'anonymous' ? JLY + 18 : JLY - 6;
   if (hasJ) {
     const x0 = Math.min(JRX[0], 960);
-    const x1 = Math.max(JRX[JRX.length - 1], 960);
+    const x1 = Math.max(JRX[JRX.length - 1], 960, L.aud ? L.aud.rx : 0);
     rail(rg, `M${x0},${BUS} H${x1}`);
     for (const x of JRX) rail(rg, `M${x},${BUS} V${dropY}`);
+    // 观众模块的竖光导也接在评委总线上
+    if (L.aud) {
+      rail(rg, `M${L.aud.rx},${BUS} V${JLY - 6}`);
+      node(rg, L.aud.rx, BUS);
+    }
     rail(rg, `M960,${BUS} V${FY}`);
     sleeve(rg, 960, 840, true);
     node(rg, 960, BUS);
@@ -362,6 +367,8 @@ export function build(stage: HTMLElement, L: Layout): UI {
     rail(rg, `M960,836 V${FY}`);
     node(rg, 960, FY);
     chev(rg, 972, 812, 'u');
+    // 不显示评委时没有总线：观众的光从模块上沿直接接到中轴
+    if (L.aud) rail(rg, `M${L.aud.rx},${JLY - 6} V${BUS} H960 V836`);
   }
   const voteSrc = hasJ ? { x: 960, y: BUS } : { x: 960, y: 834 };
 
@@ -547,9 +554,12 @@ export function build(stage: HTMLElement, L: Layout): UI {
     ink(parts, 46, 858, '关卡', { fs: 15, css: 'letter-spacing:.2em;color:#15191C' });
     ink(parts, 92, 860, 'LEVELS', { lat: true, fs: 10, dim: true });
     const n = L.targetLevels;
-    const pitch = Math.min(1700 / n, 176);
+    // 开了观众投票：右边让给观众模块，关卡排灯在左边那段里居中
+    const room = L.aud ? 1700 - L.aud.w - 40 : 1700;
+    const mid = L.aud ? 56 + (L.aud.gx - 40 - 56) / 2 : 960;
+    const pitch = Math.min(room / n, 176);
     const w = Math.max(24, Math.min(150, pitch - 26));
-    const x0 = 960 - (pitch * n) / 2;
+    const x0 = mid - (pitch * n) / 2;
     const fs = n > 20 ? 14 : n > 12 ? 20 : 30;
     // 每关一只两段键帽：上段是关卡号（过了就亮橙，和「过关」同一种灯），下段「当前」（正在打的这一关亮白）
     for (let i = 0; i < n; i++) {
@@ -623,10 +633,11 @@ export function build(stage: HTMLElement, L: Layout): UI {
   return ui;
 }
 
-/** 一票的光路：评委的竖光导 → 总线 → 中轴 → 票数条下面的光导 → 那一格 */
-export function votePath(ui: UI, seat: number | null, cell: number): string {
+/** 一票的光路：评委的竖光导 → 总线 → 中轴 → 票数条下面的光导 → 那一格。观众票（aud）从观众模块的竖光导出发 */
+export function votePath(ui: UI, seat: number | null, cell: number, aud = false): string {
   const L = ui.L;
   const cx = cellCx(L, Math.max(0, Math.min(L.maxCells - 1, cell)));
+  if (aud && L.aud) return `M${L.aud.rx},${JLY - 6} V${BUS} H960 V${FY} H${cx} V${CY + CH + 1}`;
   const J = seat !== null ? L.judges[seat - 1] : undefined;
   if (L.panel === 'hidden' || !J) {
     const s = ui.voteSrc;

@@ -40,6 +40,9 @@ export type Cue =
   | 'resume'
   | 'vote'
   | 'fuse'
+  /** 观众票（方案第 11 节）：闯关阶段 / 奖励时间。和评委的来票、续引信同一个和声，前面多一阵台下的「噼噼啪啪」 */
+  | 'audVote'
+  | 'audFuse'
   | 'crossed'
   | 'lastCell'
   | 'cleared'
@@ -451,6 +454,25 @@ function fuseA(o: Out, t: number, x: CueArg) {
   }
 }
 
+/* ---- a 的观众票 ---- */
+
+/**
+ * 台下的一阵：五六个很轻、很软、几乎同时的音（像很多只手一起拍了一下），不送回声，最高 E5。
+ * 观众票 = 这一阵 + 和评委同一个和声的来票 / 续引信（落在同一级上，听得出是同一件事，又听得出是台下来的）。
+ */
+function patter(o: Out, t: number, g: number) {
+  const ms = [Fs4, A4, B4, D5, A4, E5];
+  ms.forEach((m, i) => mallet(o, t + i * 0.026 + Math.random() * 0.012, m, g * (0.55 + 0.45 * Math.random()), 0.45, 0.12, false));
+}
+const audVoteA = (o: Out, t: number, x: CueArg) => {
+  patter(o, t, 0.05);
+  voteA(o, t + 0.05, x);
+};
+const audFuseA = (o: Out, t: number, x: CueArg) => {
+  patter(o, t, 0.05);
+  fuseA(o, t + 0.05, x);
+};
+
 /* ---- a 的抽题滚轮 ---- */
 
 /**
@@ -512,6 +534,8 @@ function trimmed(bank: Bank, trim: Partial<Record<Cue, number>>): Bank {
 const BANK_A_RAW: Bank = {
   vote: voteA,
   fuse: fuseA,
+  audVote: audVoteA,
+  audFuse: audFuseA,
   // 过线：嗖地一下点着引信，D 大调的琶音 D5 → F#5 → A5 → D6（接住来票悬着的属九），底下 D4、A4 垫着，铺开 D 大调，尾巴上软软地闪两下
   crossed: (o, t) => {
     swish(o, t, 500, 2000, 0.16, 0.045);
@@ -703,6 +727,14 @@ const BANK_A = trimmed(BANK_A_RAW, {
 const BANK_B: Bank = {
   vote: (o, t) => beep(o, t, 2000, 0.022, 0.06),
   fuse: (o, t) => beep(o, t, 1500, 0.028, 0.065),
+  audVote: (o, t) => {
+    beep(o, t, 1500, 0.018, 0.05);
+    beep(o, t + 0.07, 2000, 0.022, 0.06);
+  },
+  audFuse: (o, t) => {
+    beep(o, t, 1250, 0.022, 0.055);
+    beep(o, t + 0.07, 1500, 0.028, 0.065);
+  },
   crossed: (o, t) => {
     [1000, 1250, 1500].forEach((f, i) => beep(o, t + i * 0.11, f, 0.07, 0.19));
     beep(o, t + 0.36, 2000, 0.2, 0.17);
@@ -768,6 +800,14 @@ const BANK_B: Bank = {
 const BANK_C: Bank = {
   vote: (o, t) => pluck(o, t, A5, 0.045, 0.4),
   fuse: (o, t) => pluck(o, t, Fs5, 0.05, 0.45),
+  audVote: (o, t) => {
+    pluck(o, t, Fs5, 0.03, 0.3);
+    pluck(o, t + 0.06, A5, 0.045, 0.4);
+  },
+  audFuse: (o, t) => {
+    pluck(o, t, D5, 0.035, 0.35);
+    pluck(o, t + 0.06, Fs5, 0.05, 0.45);
+  },
   crossed: (o, t) => {
     pluck(o, t, A4, 0.09, 0.5);
     chord(o, t + 0.06, [D5, Fs5, A5, E6], 0.12, 1.9, 0.025);
@@ -987,6 +1027,11 @@ function cueOf(e: Emitted, near: readonly Emitted[], votes: boolean, lim: { thr:
     case 'vote':
       // 过线的那一票只响过线
       if (!votes || along('crossed')) return null;
+      if (e.audience) {
+        return e.phase === 'BONUS'
+          ? ['audFuse', 0, { k: Number(e.totalCells) || undefined, n: lim.max }]
+          : ['audVote', 0, { k: Number(e.voteCount) || undefined, n: lim.thr }];
+      }
       return e.phase === 'BONUS'
         ? ['fuse', 0, { k: Number(e.totalCells) || undefined, n: lim.max }]
         : ['vote', 0, { k: Number(e.voteCount) || undefined, n: lim.thr }];

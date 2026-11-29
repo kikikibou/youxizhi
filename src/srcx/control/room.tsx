@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { Emitted, State } from '../engine/index.ts';
+import { topicThreshold, type Emitted, type Side, type State } from '../engine/index.ts';
 import { parseTopics, type RoomDoc } from '../room/doc.ts';
 import { logCsv, logJson, snapshotJson } from '../room/export.ts';
 import type { Host, HostEvent } from '../transport/host.ts';
@@ -16,6 +16,7 @@ import { armId, hotkeyLabel, intentFor, keyToAction, needsDoublePress, pressTwic
 import { LINK_NAME, RoomCard, SeatQr, SeatsCard, screenLink, TakeoverKey } from './net.tsx';
 import { RosterPanel } from './roster.tsx';
 import { fromDraft, ParamsPanel, poolText, sameParams, toDraft, TopicsPanel, type Draft } from './setup.tsx';
+import { AudienceCard, AudienceQr } from './audience.tsx';
 import { describe, eventTone, PHASE_NAME, primaryLabel, sideName, wallTime } from './text.ts';
 import { Dot, Eng, Key, Lamp, Modal, Panel, Stk } from './ui.tsx';
 import { download, toSim, type RemoteCreds, SANDBOX, stamp, useTicker, useWakeLock, voteId } from './util.ts';
@@ -60,6 +61,13 @@ export function RoomView({ host, creds, notice, onNotice, cb }: { host: Host; cr
   const topics = useRef({ id: '', map: new Map<string, string>() });
   if (topics.current.id !== doc.id) topics.current = { id: doc.id, map: new Map() };
   rememberTopics(topics.current.map, doc);
+
+  // 本题里上一位发言的是谁（空格换人：没人在说时让他的对方开始）。只在闯关和奖励时间里记，离开就清掉
+  const lastSp = useRef<Side | null>(null);
+  if (s) {
+    if (s.phase !== 'PLAY' && s.phase !== 'BONUS') lastSp.current = null;
+    else if (s.speaker !== 'none') lastSp.current = s.speaker;
+  }
 
   const msg = (kind: MsgKind, text: string) => setMsgs((m) => [...m.slice(-19), { id: Date.now() + Math.random(), kind, text, at: Date.now() }]);
 
@@ -127,7 +135,7 @@ export function RoomView({ host, creds, notice, onNotice, cb }: { host: Host; cr
       }
       setArmed(null);
     } else if (liveArmed) setArmed(null);
-    const it = intentFor(a, st, voteId());
+    const it = intentFor(a, st, voteId(), lastSp.current);
     switch (it.to) {
       case 'engine':
         void send(it.event, armId(a));
@@ -156,6 +164,7 @@ export function RoomView({ host, creds, notice, onNotice, cb }: { host: Host; cr
     locked,
     creds,
     topicText: (id) => topics.current.map.get(id),
+    lastSpeaker: lastSp.current,
   };
 
   // 热键：页面级，打字时、对话框开着时不生效；按住不放不连发
@@ -241,6 +250,7 @@ function renderDialog(d: DialogState, s: State, doc: RoomDoc, ctl: Ctl, close: (
         <Modal title="房间和座位" en="ROOM · SEATS" onClose={close} wide>
           <div class="room-dlg">
             <RoomCard ctl={ctl} doc={doc} />
+            <AudienceCard ctl={ctl} s={s} />
             <SeatsCard ctl={ctl} doc={doc} judgeCount={s.params.judgeCount} />
           </div>
         </Modal>
@@ -249,6 +259,12 @@ function renderDialog(d: DialogState, s: State, doc: RoomDoc, ctl: Ctl, close: (
       return (
         <Modal title={`${d.seat} 号座位`} en="SEAT QR" onClose={close}>
           <SeatQr ctl={ctl} doc={doc} seat={d.seat} />
+        </Modal>
+      );
+    case 'audqr':
+      return (
+        <Modal title="观众二维码" en="AUDIENCE QR" onClose={close}>
+          <AudienceQr ctl={ctl} />
         </Modal>
       );
     case 'confirm':
@@ -404,7 +420,13 @@ function LobbyView({ s, doc, ctl, applyRef, last }: { s: State; doc: RoomDoc; ct
         <div class="lb-sum">
           <Eng cn="入场" en="LOBBY" />
           <span>
-            评委 <b>{n}</b> 位 · 过线 <b>{Math.floor((n * s.params.maxVotes) / 2) + 1}</b> 票 · 目标 <b>{s.params.targetLevels}</b> 关 · 题库 <b>{s.pool.length}</b> 题
+            评委 <b>{n}</b> 位 · 过线 <b>{Math.floor((n * s.params.maxVotes) / 2) + 1}</b> 票
+            {net && s.params.judgingMode === 'judges_plus_audience' && s.params.audienceScope !== 'fuse' ? (
+              <>
+                （开了观众票的题 <b>{topicThreshold(s.params, true)}</b> 票）
+              </>
+            ) : null}{' '}
+            · 目标 <b>{s.params.targetLevels}</b> 关 · 题库 <b>{s.pool.length}</b> 题
           </span>
           <span class="note">{net ? `已入座 ${bound} / ${n} 位` : '单机模式：没有评委手机，票由主控代投（数字键 1–' + n + '）'}</span>
         </div>
@@ -423,12 +445,15 @@ function LobbyView({ s, doc, ctl, applyRef, last }: { s: State; doc: RoomDoc; ct
       </Panel>
       {net ? (
         <div class="lb-net">
-          <RoomCard ctl={ctl} doc={doc} />
+          <div class="lb-net-l">
+            <RoomCard ctl={ctl} doc={doc} />
+            <AudienceCard ctl={ctl} s={s} />
+          </div>
           <SeatsCard ctl={ctl} doc={doc} judgeCount={n} />
         </div>
       ) : null}
       <div class="lb-cols">
-        <ParamsPanel draft={draft} setDraft={setDraft} locked={ctl.locked} />
+        <ParamsPanel draft={draft} setDraft={setDraft} locked={ctl.locked} mode={ctl.host.mode} />
         <TopicsPanel text={text} setText={setText} locked={ctl.locked} />
         <RosterPanel doc={doc} ctl={ctl} />
       </div>

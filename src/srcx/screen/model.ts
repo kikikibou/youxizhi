@@ -8,6 +8,7 @@
 
 import { advance, createRoom, type Emitted, type State } from '../engine/index.ts';
 import type { Roster, Stances } from '../room/doc.ts';
+import type { AudienceLive } from '../shared/protocol.ts';
 import type { Feed } from '../transport/host.ts';
 import { Idx } from './idx.ts';
 
@@ -30,6 +31,8 @@ export class Model {
   waiting = true;
   link: Link = 'none';
   linkMsg = '';
+  /** 观众投票实况（开了观众投票的联网房间才有） */
+  aud: AudienceLive | null = null;
   /** 名单变了（照片、名字）就加一，render 据此重写 */
   rosterVer = 0;
   private ring: Emitted[] = [];
@@ -58,6 +61,7 @@ export class Model {
       this.rosterVer++;
     }
     this.stances = f.stances ?? {};
+    this.aud = f.aud ?? null;
     if (f.full) this.ring = f.events.slice();
     else if (f.events.length) this.ring.push(...f.events);
     const cut = this.base.now - KEEP;

@@ -64,7 +64,10 @@ export function Kbd({ k }: { k: string }) {
   return (
     <span class="hk">
       {k.split(' ').map((part, i) => (
-        <kbd key={i}>{part}</kbd>
+        // 逗号、句号字形太小，单独放大一号
+        <kbd key={i} class={part === ',' || part === '.' ? 'pu' : undefined}>
+          {part}
+        </kbd>
       ))}
     </span>
   );

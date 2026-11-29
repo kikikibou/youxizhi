@@ -10,7 +10,7 @@
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
   </head>
   <body>
-    <!-- 规则以 docs/shuangrenchengxing-spec.md（v0.2）为准；【待定】的条目和观众模式不写进来。截图：node src/srcx/home/shots.mjs -->
+    <!-- 规则以 docs/shuangrenchengxing-spec.md（v0.2）为准；【待定】的条目不写进来。观众投票按站主 2026-11-29 定的做法（方案第 11 节）。截图：node src/srcx/home/shots.mjs -->
     <main class="doc">
       <header class="pn doc-top">
         <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
@@ -36,7 +36,8 @@
             <li><a href="#down"><span class="n">07</span>倒地、复活、读秒</a></li>
             <li><a href="#skip"><span class="n">08</span>跳题</a></li>
             <li><a href="#result"><span class="n">09</span>挑战成功和失败</a></li>
-            <li><a href="#params"><span class="n">10</span>默认数值</a></li>
+            <li><a href="#audience"><span class="n">10</span>观众投票（可选）</a></li>
+            <li><a href="#params"><span class="n">11</span>默认数值</a></li>
           </ol>
         </nav>
         <p class="note doc-hint">文中的数字都是默认值，开房间时可以改。每一节的小动画由真的规则引擎按剧本演，时间缩短了，可以暂停、重放；截图是大屏的演示画面，点开能看大图。</p>
@@ -365,9 +366,45 @@
       </section>
 
       <!-- ============================================================ 10 -->
+      <section class="pn doc-sec" id="audience">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">10</span>观众投票（可选）<span class="eng-en">Audience</span></h2>
+        <p>主办方建房时可以打开「观众投票」：台下的观众用手机扫大屏上的二维码，也能投票。观众的票不是一人一票直接算进去，而是<b>按比例换成几张「观众票」</b>。</p>
+        <ul>
+          <li><b>每道题开始前，先按「准备投票」。</b>没按的人不算进这道题的比例，这道题也不能投。下一道题要重新按。</li>
+          <li><b>每人每道题投 1 次。</b>题目开始后，听到好内容就按「投一票」。</li>
+          <li><b>默认 3 张观众票：</b>准备好的观众里，投了的人到 <b>20%</b> 得第 1 张，到 <b>40%</b> 得第 2 张，到 <b>60%</b> 得第 3 张。比如 20 人准备，4 人、8 人、12 人投了就分别得一张。不用全员都投：总有人会忘了按。</li>
+          <li><b>准备的人少于 5 个</b>，这道题不开观众票。</li>
+          <li>观众票算在哪里，主办方建房时三选一：
+            <ul>
+              <li><b>和评委票一样（默认）：</b>闯关时帮票数过线，奖励时间里每张续一格引信。</li>
+              <li><b>只续引信：</b>只在奖励时间里算。</li>
+              <li><b>只帮过线：</b>只在闯关阶段（含读秒）算，过线以后不再计。</li>
+            </ul>
+          </li>
+          <li><b>过线跟着变：</b>观众票能帮过线的时候，评委票和观众票一起算过半：7 × 3 + 3 = 24 票，过线是 <b>13 票</b>。这道题没开观众票（人不够），或者观众票只续引信，过线还是 11 票。过线票数在每道题开始时定下来。</li>
+          <li>跳题以后，这道题的观众票作废，下一道题重新准备、重新投。</li>
+        </ul>
+        <figure class="shot">
+          <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/audience/img/aud-phone.webp" width="1632" height="780" alt="观众手机的四个样子：可以准备、已准备、可以投、已投" /></div>
+          <figcaption>观众手机：橙色的「准备投票」像一块保护罩，按了就掀开（已准备）；题目开始后底下的蓝键亮起来，投过以后锁住。下面是这道题的观众票：刻线是每张的门槛。</figcaption>
+        </figure>
+        <div class="pair">
+          <figure class="shot">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/audience/img/aud-card.webp" width="960" height="484" alt="大屏上的观众二维码牌和观众模块" /></div>
+            <figcaption>入场和抽题时，大屏票数板上夹着观众二维码；评委那排最右边是观众模块，显示已准备几人。</figcaption>
+          </figure>
+          <figure class="shot">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/audience/img/aud-module.webp" width="790" height="230" alt="大屏的观众模块：两张观众票亮了，已投 9 / 20" /></div>
+            <figcaption>本题进行中：20 人准备、9 人投了，第 1、2 张观众票亮着，第 3 张还差 3 人。观众票的光和评委的票一样跑到票数条。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- ============================================================ 11 -->
       <section class="pn doc-sec" id="params">
         <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
-        <h2 class="doc-h2"><span class="n">10</span>默认数值<span class="eng-en">Parameters</span></h2>
+        <h2 class="doc-h2"><span class="n">11</span>默认数值<span class="eng-en">Parameters</span></h2>
         <p>下面每一项都是房间参数，开房间时在主控台上改。名字和主控台上的一样。</p>
         <table class="tbl">
           <thead>
@@ -387,6 +424,11 @@
             <tr><td>归零读秒</td><td class="num">5</td><td>秒。设成 0 就没有读秒</td></tr>
             <tr><td>告急阈值</td><td class="num">30</td><td>秒。剩余时间低于它，大屏告急</td></tr>
             <tr><td>大屏评委面板</td><td>实名</td><td>实名（头像、名字和票位）、匿名（只有票位）、不显示</td></tr>
+            <tr><td>观众投票</td><td>不开</td><td>只有联网房间能开。下面四项是开了以后的</td></tr>
+            <tr><td>观众票</td><td class="num">3</td><td>张（每道题），1 到 9 张</td></tr>
+            <tr><td>每张的比例</td><td class="num">20 / 40 / 60</td><td>%，准备好的观众里投了多少，一张比一张高（或一样）</td></tr>
+            <tr><td>最少人数</td><td class="num">5</td><td>准备的人少于这个数，这道题不开观众票</td></tr>
+            <tr><td>观众票算在</td><td>和评委票一样</td><td>和评委票一样、只续引信、只帮过线。能帮过线时，过线 = (评委票 + 观众票) 过半，默认 13</td></tr>
           </tbody>
         </table>
         <div class="tip">

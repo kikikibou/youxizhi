@@ -15,5 +15,5 @@ export {
   other,
   speakerAt,
 } from './derive.ts';
-export { checkParams, DEFAULT_PARAMS, threshold } from './params.ts';
+export { audienceCountsIn, audienceMode, audienceNeeds, checkParams, DEFAULT_PARAMS, threshold, topicThreshold } from './params.ts';
 export type * from './types.ts';

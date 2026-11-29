@@ -23,6 +23,8 @@ export type DialogState =
   | { k: 'roster' }
   | { k: 'room' }
   | { k: 'qr'; seat: number }
+  /** 观众二维码（放大） */
+  | { k: 'audqr' }
   | { k: 'confirm'; title: string; body: string; ok: string; run: () => void };
 
 /** 入场阶段表单里还没应用的改动：开始比赛前先应用；确认框里按改动后的数显示 */
@@ -48,4 +50,6 @@ export interface Ctl {
   creds: RemoteCreds | null;
   /** 题号 → 题目文字（日志里显示用） */
   topicText(id: string): string | undefined;
+  /** 本题里上一位发言的是谁（空格换人用；没人说过是 null） */
+  lastSpeaker: Side | null;
 }

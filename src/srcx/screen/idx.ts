@@ -18,6 +18,8 @@ export interface VoteEv {
   phase: 'PLAY' | 'BONUS';
   /** 这一票让票数过线 */
   crossing: boolean;
+  /** 观众票（第几张；不是观众票是 0）：光从观众模块出发 */
+  aud: number;
 }
 
 interface SideMark {
@@ -43,6 +45,8 @@ export class Idx {
   rechargeAt: number[] = [];
   lastCellAt = NEG;
   lastCellClearAt = NEG;
+  /** 第 k 张观众票到的时刻（下标 = 第几张） */
+  audAt: number[] = [];
 
   /* ---- 全场 ---- */
   matchStartAt = NEG;
@@ -105,7 +109,9 @@ export class Idx {
             this.fuseArr[cell] = at + ARR;
           }
           if (seat !== null) this.judgeVoteAt[seat] = at;
-          this.votes.push({ key: `${at}|${seat}|${cell}|${n}`, at, seat, cell, phase, crossing: false });
+          const aud = Number(e.audience) || 0;
+          if (aud) this.audAt[aud] = at;
+          this.votes.push({ key: `${at}|${seat}|${cell}|${n}`, at, seat, cell, phase, crossing: false, aud });
           this.holds.push([at + ARR, 60]);
           break;
         }
@@ -202,6 +208,7 @@ export class Idx {
     this.rechargeAt = new Array(this.judgeCount + 2).fill(NEG);
     this.lastCellAt = NEG;
     this.lastCellClearAt = NEG;
+    this.audAt = [];
   }
 
   /** 顿帧累计：从 now 往回，最近的顿帧吃掉了多少毫秒（只给环境动效用：火头闪烁、交输光导、光点） */

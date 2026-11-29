@@ -312,7 +312,7 @@ export function renderConsole(R: Renderer, f: Frame) {
       Pth = ui.paths.find((p) => p.stamp < frameNo - 1 || p.key === null);
       if (!Pth) continue;
       Pth.key = ev.key;
-      const d = votePath(ui, ev.seat, ev.cell);
+      const d = votePath(ui, ev.seat, ev.cell, ev.aud > 0);
       att(Pth.core, 'd', d);
       att(Pth.glow, 'd', d);
       Pth.L = Pth.core.getTotalLength();

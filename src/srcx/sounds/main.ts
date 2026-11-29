@@ -95,6 +95,20 @@ const GROUPS: Group[] = [
         lamp: 'amber',
         when: '奖励时间里来票，引信加一格：也是软槌敲的三个音往上的小琶音（D5 到 A5），引信越满越高、越亮；续到满格时再轻轻扬一下，带一串软的亮音。试听：12、18、24 格，再续满 30 格。',
       },
+      {
+        cue: 'audVote',
+        name: '观众票',
+        code: 'vote · audience',
+        lamp: 'blue',
+        when: '开了观众投票的场次，准备投票的观众里投了的人到了一张观众票的比例：先是台下「噼噼啪啪」一阵很轻的软音，再接和评委来票同一级的小琶音（听得出是同一件事，又听得出是台下来的）。试听：开了观众票、过线 13 票时的第 4、8、12 票。',
+      },
+      {
+        cue: 'audFuse',
+        name: '观众票 · 续引信',
+        code: 'vote · audience · BONUS',
+        lamp: 'amber',
+        when: '奖励时间里到了一张观众票，引信加一格：台下一阵软音，再接续引信的小琶音。试听：14、15、16 格。',
+      },
     ],
   },
 ];
@@ -142,7 +156,18 @@ const SKIP_RUN: Step[] = [
   [0, 'skip'],
   [1.5, 'draw'],
 ];
-const DEMO: Partial<Record<Cue, Step[]>> = { vote: VOTE_RUN, fuse: FUSE_RUN, countdown: COUNT_RUN, skip: SKIP_RUN };
+/** 观众票：开了观众票的题过线 13 票 */
+const AUD_RUN: Step[] = [
+  [0, 'audVote', { k: 4, n: 13 }],
+  [1.1, 'audVote', { k: 8, n: 13 }],
+  [2.2, 'audVote', { k: 12, n: 13 }],
+];
+const AUD_FUSE_RUN: Step[] = [
+  [0, 'audFuse', { k: 14, n: 30 }],
+  [1.0, 'audFuse', { k: 15, n: 30 }],
+  [2.0, 'audFuse', { k: 16, n: 30 }],
+];
+const DEMO: Partial<Record<Cue, Step[]>> = { vote: VOTE_RUN, fuse: FUSE_RUN, audVote: AUD_RUN, audFuse: AUD_FUSE_RUN, countdown: COUNT_RUN, skip: SKIP_RUN };
 
 const SEQS: { name: string; note: string; steps: Step[] }[] = [
   {

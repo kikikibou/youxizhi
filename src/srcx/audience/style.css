@@ -1,0 +1,473 @@
+/*
+ * 观众手机页：白色飞船操作台（src/srcx/DESIGN.md）里给观众的一块「乘客面板」。
+ * 和评委端分得开：评委是一排蓝色票位 + 大投票键；观众只有一个键，平时罩着橙色保护罩——
+ * 按「准备投票」= 掀开保护罩（报名这道题），题目开始后底下的蓝键亮起来，按一下投出这道题的一票。
+ * 灯色照旧一种颜色一份差事：蓝 = 票，琥珀 = 注意 / 奖励时间，绿 = 已准备，橙 = 保护罩，白 = 状态。
+ * 竖屏 360–430px 宽为准；更宽的屏幕居中，最宽 480px。
+ */
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--cabin);
+  background-image: var(--grain), linear-gradient(180deg, #f2f3f4 0, #eef0f1 35%, #eaedee 100%);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.au {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: max(10px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom));
+}
+
+/* ---------------------------------------------------------------- 顶上：比赛名、关数、辩题 */
+
+.au-hd {
+  padding: 14px 16px 12px;
+}
+.au-hd-r {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+}
+.au-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--sys);
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  color: var(--engrave);
+}
+.au-lvl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.au-lvl-cn {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--engrave);
+}
+.au-lvl-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 30px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: radial-gradient(ellipse 115% 95% at 50% 32%, #181d21 0, #121619 55%, #0d1013 100%);
+  box-shadow: 0 0 0 1px #9aa3a9, 0 0 0 3px #e2e6e8, 0 0 0 4px #bcc3c8;
+  color: var(--digit);
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 18px;
+}
+.au-lvl-of {
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--engrave);
+}
+.au-topic {
+  margin: 12px 4px 6px;
+}
+.au-topic .gls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 84px;
+  padding: 12px 16px;
+}
+.au-topic-t {
+  margin: 0;
+  font-family: var(--sys);
+  font-weight: 600;
+  font-size: clamp(16px, 4.6vw, 20px);
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: var(--topic, #eef2f4);
+  text-wrap: pretty;
+}
+.au-topic-t.is-none {
+  color: var(--standby);
+  font-weight: 500;
+  font-size: 15px;
+}
+.au-phase {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 4px;
+}
+.au-phase .lamp {
+  height: 20px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+/* ---------------------------------------------------------------- 中间：状态 + 带保护罩的大键 */
+
+.au-main {
+  padding: 16px 16px 14px;
+}
+.au-st {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.au-st .lamp {
+  margin: 4px 4px 4px 0;
+}
+.au-st-t {
+  margin: 0;
+  font-family: var(--cn);
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+.au-st-sub {
+  margin: 8px 0 14px;
+  min-height: 3em;
+  font-size: 14px;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  color: var(--engrave);
+}
+
+/* 键槽：凹进面板，外圈一道橙色的保护罩铰链座 */
+.au-sw {
+  position: relative;
+  padding: 7px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #c9cfd3, #dadfe2);
+  box-shadow: var(--well), 0 0 0 1px rgba(242, 106, 27, 0.28), 0 0 0 5px rgba(242, 106, 27, 0.08);
+  perspective: 700px;
+}
+.au-key {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 168px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  transform-style: preserve-3d;
+}
+.au-key:disabled {
+  cursor: default;
+}
+
+/* 底下的蓝键：没亮时是待机的灰白键帽，能投时整块透出蓝光 */
+.au-cap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #f4f6f7, #e4e8ea);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 1px rgba(24, 32, 38, 0.16), 0 0 0 0.5px rgba(24, 32, 38, 0.18);
+  color: #98a1a7;
+  transition: transform 0.08s, box-shadow 0.12s, background 0.2s, color 0.2s;
+}
+.au-cap-cn {
+  font-family: var(--cn);
+  font-weight: 700;
+  font-size: 40px;
+  letter-spacing: 0.3em;
+  padding-left: 0.3em;
+  line-height: 1;
+}
+.au-cap-en {
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.32em;
+  padding-left: 0.32em;
+  opacity: 0.8;
+}
+.au.is-live .au-cap {
+  background: linear-gradient(180deg, #a9cbff 0, #6fa4ff 55%, #4d8cfa 100%);
+  color: var(--blue-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -3px 0 rgba(6, 33, 74, 0.16), 0 2px 3px rgba(24, 32, 38, 0.3), 0 0 14px 2px rgba(77, 140, 250, 0.5);
+}
+.au.is-live .au-key:active .au-cap {
+  transform: translateY(3px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(6, 33, 74, 0.14), 0 0.5px 1px rgba(24, 32, 38, 0.3), 0 0 10px 1px rgba(77, 140, 250, 0.45);
+}
+/* 投过了：键锁在按下的位置，留一点蓝光 */
+.au[data-k='voted'] .au-cap {
+  transform: translateY(3px);
+  background: linear-gradient(180deg, #2a3d5c, #1d2c45);
+  color: #a9cbff;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(24, 32, 38, 0.3), 0 0 8px 1px rgba(77, 140, 250, 0.35);
+}
+/* 已准备（还没开始）：键帽是待机色，但罩子已经掀开 */
+.au[data-k='armed'] .au-cap {
+  background: linear-gradient(180deg, #ffffff, #eef2f4);
+  color: #6b747b;
+  box-shadow: inset 0 1px 0 #fff, 0 1px 1px rgba(24, 32, 38, 0.18), 0 0 0 1px rgba(63, 214, 138, 0.5), 0 0 9px 1px rgba(63, 214, 138, 0.35);
+}
+
+/* 保护罩：半透明橙色，铰链在上沿。合着 = 按它就是「准备投票」；掀开 = 往上翻起来露出蓝键 */
+.au-cv {
+  position: absolute;
+  inset: -3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0 10px, rgba(255, 255, 255, 0) 10px 20px),
+    linear-gradient(160deg, rgba(255, 168, 112, 0.96), rgba(242, 106, 27, 0.94));
+  box-shadow: inset 0 0 0 1.5px rgba(160, 58, 8, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 3px 6px rgba(120, 40, 0, 0.28), 0 0 0 1px rgba(242, 106, 27, 0.6);
+  color: var(--orange-ink);
+  transform-origin: 50% 0;
+  transform: rotateX(0deg);
+  transition: transform 0.42s cubic-bezier(0.3, 1.35, 0.5, 1), opacity 0.3s;
+  backface-visibility: hidden;
+  will-change: transform;
+}
+.au-cv-hinge {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 4px;
+  height: 7px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #ffd2b4, #d9590f);
+  box-shadow: 0 1px 1px rgba(90, 30, 0, 0.4);
+}
+.au-cv-cn {
+  font-family: var(--cn);
+  font-weight: 700;
+  font-size: 34px;
+  letter-spacing: 0.24em;
+  padding-left: 0.24em;
+  line-height: 1;
+}
+.au-cv-en {
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  opacity: 0.85;
+}
+.au:not(.is-cover) .au-cv {
+  transform: rotateX(-108deg);
+  opacity: 0;
+  pointer-events: none;
+}
+/* 罩子合着但不能按（本题已经开始、没准备，或者比赛结束）：灰下来 */
+.au.is-cover:not(.is-live) .au-cv {
+  background: linear-gradient(160deg, rgba(214, 200, 190, 0.95), rgba(190, 170, 158, 0.94));
+  color: rgba(58, 17, 0, 0.55);
+  box-shadow: inset 0 0 0 1.5px rgba(120, 80, 50, 0.3), 0 0 0 1px rgba(160, 120, 90, 0.35);
+}
+.au.is-cover.is-live .au-key:active .au-cv {
+  filter: brightness(0.94);
+}
+/* 按下去生效的那一下：整块键闪一下 */
+.au.pop .au-sw {
+  animation: au-pop 0.5s ease-out;
+}
+@keyframes au-pop {
+  0% {
+    box-shadow: var(--well), 0 0 0 1px rgba(242, 106, 27, 0.28), 0 0 0 5px rgba(242, 106, 27, 0.08), 0 0 0 0 rgba(77, 140, 250, 0.6);
+  }
+  100% {
+    box-shadow: var(--well), 0 0 0 1px rgba(242, 106, 27, 0.28), 0 0 0 5px rgba(242, 106, 27, 0.08), 0 0 0 22px rgba(77, 140, 250, 0);
+  }
+}
+.au-msg {
+  min-height: 1.5em;
+  margin: 10px 2px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #b8321f;
+}
+.au-msg:empty {
+  min-height: 0;
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------- 观众票进度 */
+
+.au-meter {
+  padding: 14px 16px 12px;
+}
+.au-m-count {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--lbl);
+}
+.au-m-count b {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 22px;
+  color: var(--ink);
+  margin-right: 2px;
+}
+/* 刻度槽：蓝色是投了的人占准备人数的比例；每张观众票的门槛是一道刻线 */
+.au-g {
+  position: relative;
+  height: 26px;
+  margin: 6px 0 24px;
+  border-radius: 4px;
+  background: radial-gradient(ellipse 115% 95% at 50% 32%, #181d21 0, #121619 55%, #0d1013 100%);
+  box-shadow: 0 0 0 1px #9aa3a9, 0 0 0 3px #e2e6e8, 0 0 0 4px #bcc3c8;
+}
+.au-g-fill {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  bottom: 3px;
+  right: 3px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #a9cbff 0, #6fa4ff 55%, #4d8cfa 100%);
+  box-shadow: 0 0 8px rgba(77, 140, 250, 0.55);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  transition: transform 0.35s ease-out;
+}
+.au-g-ticks {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 0;
+  bottom: 0;
+}
+.au-g-tk {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: #e6eaed;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.4);
+}
+.au-g-tk em {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--lat);
+  font-weight: 700;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--lbl);
+}
+.au-g-tk.is-got {
+  background: #fff;
+  box-shadow: 0 0 6px 1px rgba(77, 140, 250, 0.9);
+}
+.au-g-tk.is-got em {
+  color: #2f6fe0;
+}
+.au-g.is-ready .au-g-tk {
+  opacity: 0.55;
+}
+.au-m-t {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--engrave);
+}
+.au-m-lamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 8px -4px 2px;
+}
+.au-m-lamp {
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+}
+.au-m-lamp b {
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 13px;
+}
+.au-m-lamp small {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0;
+  opacity: 0.85;
+}
+.au-scope {
+  margin: 8px 0 0;
+}
+
+/* ---------------------------------------------------------------- 底部 */
+
+.au-ft {
+  padding: 2px 6px;
+}
+.au-ft-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.au-ft-t {
+  flex: 1;
+  font-size: 13px;
+  color: var(--engrave);
+}
+.au-ft-note {
+  margin: 4px 0 0;
+}
+
+/* ---------------------------------------------------------------- 断开 */
+
+.au-bye {
+  display: none;
+  padding: 22px 18px 18px;
+}
+.au.is-bye > :not(.au-bye) {
+  display: none;
+}
+.au.is-bye .au-bye {
+  display: block;
+}
+.au-bye .key {
+  margin-top: 6px;
+}
+.au-bye .key[hidden] {
+  display: none;
+}
+
+/* 断线时：键先灰着，免得按了没反应 */
+.au.is-offline .au-sw {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .au-cv,
+  .au-cap,
+  .au-g-fill {
+    transition: none;
+  }
+  .au.pop .au-sw {
+    animation: none;
+  }
+}

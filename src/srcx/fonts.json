@@ -8,6 +8,8 @@
     "src/srcx/judge/**/*.ts",
     "src/srcx/judge/**/*.tsx",
     "src/srcx/judge/**/*.css",
+    "src/srcx/audience/**/*.ts",
+    "src/srcx/audience/**/*.css",
     "src/srcx/sounds/**/*.ts",
     "src/srcx/sounds/**/*.css",
     "src/srcx/tour/**/*.ts",
@@ -67,6 +69,20 @@
         "src/srcx/engine/*.ts",
         "srcx-server/src/*.ts",
         "srcx/judge.html"
+      ]
+    },
+    {
+      "file": "srcx-cn-aud.woff2",
+      "src": "字体源/noto-sans-sc/NotoSansSC[wght].ttf",
+      "from": "https://github.com/google/fonts/tree/main/ofl/notosanssc (NotoSansSC[wght].ttf)",
+      "license": "OFL-1.1 (Reserved Font Name 'Source', renamed in the subset)",
+      "rename": "SRCX CN",
+      "text": [
+        "src/srcx/audience/**/*.ts",
+        "src/srcx/audience/**/*.css",
+        "src/srcx/shared/**/*.ts",
+        "srcx-server/src/room.ts",
+        "srcx/audience.html"
       ]
     }
   ]

@@ -142,11 +142,11 @@ export const STEPS: Step[] = [
   {
     title: '正方发言',
     who: '主控',
-    keys: ['A'],
+    keys: [','],
     look: 'screen',
-    say: '按 A 指定正方发言：正方的时间开始走。',
+    say: '按逗号（,）指定正方发言：正方的时间开始走。（句号 . 是反方，和常用的计时器一样。）',
     watch: '正方的计时屏亮一圈白框，反方压暗：十几米外也分得清谁在说。',
-    run: (d) => d.key('KeyA'),
+    run: (d) => d.key('Comma'),
     hold: 4000,
   },
   {
@@ -179,10 +179,10 @@ export const STEPS: Step[] = [
   {
     title: '换反方发言',
     who: '主控',
-    keys: ['L'],
+    keys: ['Space'],
     look: 'screen',
-    say: '按 L 换反方发言：正方的时间停下，反方开始走。',
-    run: (d) => d.key('KeyL'),
+    say: '按空格换人：正方的时间停下，反方开始走。再按一下空格又换回正方。',
+    run: (d) => d.key('Space'),
     hold: 2800,
   },
   {
@@ -224,19 +224,19 @@ export const STEPS: Step[] = [
   {
     title: '无人发言',
     who: '主控',
-    keys: ['Space'],
+    keys: ['N'],
     look: 'screen',
-    say: '按空格：没人发言。引信不烧，剩余时间回复和回票也都停下。',
-    run: (d) => d.key('Space'),
+    say: '按 N：没人发言。引信不烧，剩余时间回复和回票也都停下。',
+    run: (d) => d.key('KeyN'),
     hold: 3800,
   },
   {
     title: '接着烧',
     who: '主控',
-    keys: ['A'],
+    keys: ['Space'],
     look: 'screen',
-    say: '按 A 正方发言：引信接着烧，这回剩余时间回复的是反方。',
-    run: (d) => d.key('KeyA'),
+    say: '按空格：没人在说时，空格让上一位（反方）的对方开始，也就是正方。引信接着烧，这回剩余时间回复的是反方。',
+    run: (d) => d.key('Space'),
     until: (s) => s.lastCellOn || s.phase !== 'BONUS',
     wait: 70_000,
     hold: 0,
@@ -282,11 +282,11 @@ export const STEPS: Step[] = [
   {
     title: '跳题',
     who: '主控',
-    keys: ['Shift', 'A', '×2'],
+    keys: ['Shift', ',', '×2'],
     look: 'control',
-    say: '正方不想辩这道题：主控按 Shift+A 两下。第一下只是提示「再按一次确认」，第二下才跳。',
+    say: '正方不想辩这道题：主控按 Shift+逗号 两下（反方是 Shift+句号）。第一下只是提示「再按一次确认」，第二下才跳。',
     watch: '跳题以后票作废、换一道题，正方的跳题权用掉（大屏上正方的「已用」灯亮）。',
-    run: (d) => d.key('KeyA', { shift: true, times: 2, gap: 1200 }),
+    run: (d) => d.key('Comma', { shift: true, times: 2, gap: 1200 }),
     until: phase('DRAW'),
     hold: 3500,
   },
@@ -303,13 +303,13 @@ export const STEPS: Step[] = [
   {
     title: '倒地',
     who: '主控',
-    keys: ['L'],
+    keys: ['.'],
     look: 'screen',
-    say: '为了快一点，导览把反方的时间改成 3 秒（主控平时按 T 改时间），再按 L 让反方发言。3 秒后反方走到 00:00：倒地，发言方变成无人。',
+    say: '为了快一点，导览把反方的时间改成 3 秒（主控平时按 T 改时间），再按句号让反方发言。3 秒后反方走到 00:00：倒地，发言方变成无人。',
     watch: '最后 5 秒倒数：数字变红，每过一秒跳一下，告警灯跟着闪、响一声。走到 00:00 就是倒地：「倒地」灯亮，计时屏压暗。',
     run: async (d) => {
       await setTime(d, 'con', 3000);
-      await d.key('KeyL');
+      await d.key('Period');
     },
     until: (s) => isDown(s, 'con'),
     hold: 3000,
@@ -317,20 +317,20 @@ export const STEPS: Step[] = [
   {
     title: '倒地的一方不能发言',
     who: '主控',
-    keys: ['L'],
+    keys: ['.'],
     look: 'control',
-    say: '再按 L：被拒绝。主控台上有一行提示，说明为什么。',
-    run: (d) => d.key('KeyL'),
+    say: '再按句号：被拒绝。主控台上有一行提示，说明为什么。',
+    run: (d) => d.key('Period'),
     hold: 3500,
   },
   {
     title: '正方发言，过线',
     who: '主控',
-    keys: ['A', '1…7', '1…4'],
+    keys: [',', '1…7', '1…4'],
     look: 'screen',
-    say: '按 A 正方发言，主控连着代投 11 票，过线。',
+    say: '按逗号让正方发言，主控连着代投 11 票，过线。',
     run: async (d) => {
-      await d.key('KeyA');
+      await d.key('Comma');
       await d.digits([1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4], 380);
     },
     until: phase('BONUS'),
@@ -383,12 +383,12 @@ export const STEPS: Step[] = [
   {
     title: '正方倒地',
     who: '主控',
-    keys: ['A'],
+    keys: [','],
     look: 'screen',
-    say: '正方的时间改成 2 秒，按 A：2 秒后正方倒地。',
+    say: '正方的时间改成 2 秒，按逗号：2 秒后正方倒地。',
     run: async (d) => {
       await setTime(d, 'pro', 2000);
-      await d.key('KeyA');
+      await d.key('Comma');
     },
     until: (s) => isDown(s, 'pro'),
     hold: 1500,
@@ -396,13 +396,13 @@ export const STEPS: Step[] = [
   {
     title: '双方倒地，读秒',
     who: '主控',
-    keys: ['L'],
+    keys: ['.'],
     look: 'screen',
-    say: '反方也改成 2 秒，按 L：反方也倒地。双方都没时间了，开始 5 秒读秒；这 5 秒里过线还能救回来。',
+    say: '反方也改成 2 秒，按句号：反方也倒地。双方都没时间了，开始 5 秒读秒；这 5 秒里过线还能救回来。',
     watch: '大屏上读秒一秒一秒走，每秒响一下。',
     run: async (d) => {
       await setTime(d, 'con', 2000);
-      await d.key('KeyL');
+      await d.key('Period');
     },
     until: inGrace,
     hold: 0,

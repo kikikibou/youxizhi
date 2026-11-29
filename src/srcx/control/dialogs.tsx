@@ -99,15 +99,16 @@ export function TimeDialog({ s, ctl, side: side0, onClose }: { s: State; ctl: Ct
       <div
         class="dlg-row"
         onKeyDown={(e) => {
-          // 对话框里 A / L 切换哪一方（输入框只收数字和冒号）
-          if ((e.code === 'KeyA' || e.code === 'KeyL') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          // 对话框里 , / . 切换哪一方（A / L 也认；输入框只收数字和冒号）
+          const pick = e.code === 'Comma' || e.code === 'KeyA' ? 'pro' : e.code === 'Period' || e.code === 'KeyL' ? 'con' : null;
+          if (pick && !e.ctrlKey && !e.metaKey && !e.altKey) {
             e.preventDefault();
-            choose(e.code === 'KeyA' ? 'pro' : 'con');
+            choose(pick);
           }
         }}
       >
         {(['pro', 'con'] as Side[]).map((x) => (
-          <Key key={x} hk={x === 'pro' ? 'A' : 'L'} lit={side === x ? 'white' : false} onPress={() => choose(x)}>
+          <Key key={x} hk={x === 'pro' ? ',' : '.'} lit={side === x ? 'white' : false} onPress={() => choose(x)}>
             {sideName(x)}
             <small>现在 {clockText(s[x].remaining)}</small>
           </Key>
@@ -244,9 +245,10 @@ const LEGEND: { group: string; rows: [string, string][] }[] = [
   {
     group: '发言',
     rows: [
-      ['A', '正方发言（左手）'],
-      ['L', '反方发言（右手）'],
-      ['Space', '无人发言（所有钟停）'],
+      [',', '正方开始发言（逗号）'],
+      ['.', '反方开始发言（句号）'],
+      ['Space', '换人：正方 ↔ 反方；没人在说时，让上一位的对方开始'],
+      ['N', '无人发言（两边的钟停，读秒照走；要全部停用 P）'],
     ],
   },
   {
@@ -261,10 +263,10 @@ const LEGEND: { group: string; rows: [string, string][] }[] = [
   {
     group: '兜底（要确认）',
     rows: [
-      ['⇧ A', '正方跳题：2 秒内按两下'],
-      ['⇧ L', '反方跳题：2 秒内按两下'],
+      ['⇧ ,', '正方跳题：2 秒内按两下'],
+      ['⇧ .', '反方跳题：2 秒内按两下'],
       ['G', '强制过关：2 秒内按两下'],
-      ['T', '改时间：打开对话框，A / L 选哪一方'],
+      ['T', '改时间：打开对话框，, / . 选哪一方'],
       ['Ctrl Z', '撤销最近一步（跳题、强制过关、代投、手动票、减票、改时间、重抽、手动输题）'],
     ],
   },

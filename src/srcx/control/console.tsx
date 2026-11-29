@@ -21,6 +21,7 @@ import type { Ctl } from './ctl.ts';
 import { armId, available, hotkeyLabel, type Action } from './keys.ts';
 import { primaryLabel, secs1, sideName, undoText } from './text.ts';
 import { Digits, Dot, Eng, Glass, Key, Lamp, Panel, type Tone } from './ui.tsx';
+import { AudienceModule } from './audience.tsx';
 
 /** 一个操作的键帽：印热键、按状态画亮 / 灰 / 上膛，按下去走 ctl.act（和热键同一条路） */
 export function ActKey(p: {
@@ -41,7 +42,7 @@ export function ActKey(p: {
     <Key
       hk={p.hk ?? hotkeyLabel(p.a)}
       lit={flash ?? p.lit}
-      off={!available(p.a, p.s)}
+      off={!available(p.a, p.s, p.ctl.lastSpeaker)}
       armed={p.ctl.armed?.id === id}
       locked={p.ctl.locked}
       size={p.size}
@@ -139,7 +140,7 @@ function phaseHint(s: State): string {
       if (s.speaker === 'none') return '无人发言，所有钟停着。A 正方 / L 反方';
       return '闯关中：数字键代投，过线自动进入奖励时间';
     case 'BONUS':
-      return s.speaker === 'none' ? '奖励时间：无人发言，引信不烧。A / L 设发言方' : '奖励时间：发言方不扣时间，对方剩余时间回复；来票续格';
+      return s.speaker === 'none' ? '奖励时间：无人发言，引信不烧。按 , 或 . 设发言方' : '奖励时间：发言方不扣时间，对方剩余时间回复；来票续格';
     case 'CLEARED': {
       const kind = s.lastClear?.forced ? '强制过关' : s.lastClear?.perfect ? '完美过关' : '过关';
       return s.clearedCount >= target ? `${kind}！这是最后一关，Enter 确认挑战成功` : `${kind}！Enter 进入下一题`;
@@ -329,6 +330,9 @@ function ControlStrip({ s, ctl, last }: { s: State; ctl: Ctl; last: LastMsg }) {
   return (
     <Panel class="cs">
       <div class="cs-k">
+        <ActKey a={{ kind: 'swap' }} s={s} ctl={ctl} size="l" title="正方在说就换反方，反方在说就换正方；没人在说时，让上一位的对方开始">
+          换人
+        </ActKey>
         <ActKey a={{ kind: 'speaker', speaker: 'none' }} s={s} ctl={ctl} size="l" lit={s.phase === 'PLAY' || s.phase === 'BONUS' ? (s.speaker === 'none' ? 'white' : false) : false}>
           无人发言
         </ActKey>
@@ -386,11 +390,12 @@ function JudgePanel({ s, doc, ctl }: { s: State; doc: RoomDoc; ctl: Ctl }) {
           {net ? '' : '　·　单机模式：没有评委手机，票由主控代投'}
         </span>
       </div>
-      <div class="jg-row" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+      <div class="jg-row" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))${net?.aud ? ' minmax(0, 1.25fr)' : ''}` }}>
         {s.judges.map((j) => {
           const seat = net?.seats.find((x) => x.seat === j.seat);
           return <JudgeModule key={j.seat} seat={j.seat} s={s} name={doc.roster.judges[j.seat - 1]?.name ?? `评委 ${j.seat}`} ctl={ctl} net={seat ?? null} remote={!!net} />;
         })}
+        <AudienceModule ctl={ctl} s={s} />
       </div>
     </Panel>
   );

@@ -10,6 +10,8 @@ import '../fonts.css';
 // 运行时的字（辩题、人名……）用的 Noto Sans SC 分片，见 style 里的 --sys
 import '@fontsource-variable/noto-sans-sc';
 import './style.css';
+import { currentThreshold } from '../engine/index.ts';
+import { buildAudience, renderAudience, type AudUI } from './audience.ts';
 import { build, type UI } from './build.ts';
 import { buildFx, renderFx, type FxUI } from './fx.ts';
 import { H, W, makeLayout } from './layout.ts';
@@ -44,20 +46,24 @@ const sound = soundFromQuery(q);
 let ui: UI | null = null;
 let R: Renderer | null = null;
 let fx: FxUI | null = null;
+let aud: AudUI | null = null;
 let key = '';
 
 function frame() {
   const now = src.now();
   src.pump?.(now);
   const v = model.frame(now);
-  const L = makeLayout(v.params, src.mode === 'remote');
+  // 过线票数用这道题的（开了观众票的题更高）：变了就整台重建，过线标记跟着挪
+  const L = makeLayout(v.params, src.mode === 'remote', currentThreshold(v));
   if (L.key !== key || !ui || !R) {
     key = L.key;
     ui = build(stage, L);
     R = new Renderer(ui);
+    aud = buildAudience(stage, L);
     fx = buildFx(stage);
   }
   R.render({ now, v, idx: model.idx, m: model, lite, mode: src.mode });
+  renderAudience(aud, v, model.aud, model.roomId, lite);
   if (fx) renderFx(fx, { now, v, idx: model.idx, lite });
   sound?.frame(now, v, model.timeline);
 }

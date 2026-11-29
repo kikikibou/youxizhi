@@ -1266,3 +1266,165 @@
   min-width: 15px;
   padding: 0 3px;
 }
+
+/* ------------------------------------------------------------------ 观众投票（方案第 11 节） */
+
+/* 参数表里的观众投票：开了以后整块浅浅地罩一层橙（保护罩的颜色：观众要先「掀开」才能投） */
+.pf-aud {
+  margin-top: 12px;
+  padding: 10px 10px 8px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(24, 32, 38, 0.1);
+}
+.pf-aud.is-on {
+  background: linear-gradient(180deg, rgba(242, 106, 27, 0.05), rgba(242, 106, 27, 0.02));
+  box-shadow: inset 0 0 0 1px rgba(242, 106, 27, 0.32);
+}
+.pf-aud-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.pf-aud-h select.inp {
+  max-width: 230px;
+}
+.pf-aud-note {
+  margin: 8px 0 0;
+}
+.pf-ratios {
+  align-items: start;
+}
+.pf-rs {
+  grid-column: span 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.pf-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pf-r .inp.num {
+  width: 54px;
+}
+.pf-rk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--pnl);
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 10px;
+}
+
+/* 入场页左栏：房间 + 观众 */
+.lb-net-l {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.au-c {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.au-c-qr.st-qr {
+  flex: none;
+  width: 96px;
+  height: 96px;
+}
+.au-c-b {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.au-c-b .note {
+  margin: 0;
+}
+.au-c-live {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--engrave);
+}
+.au-c-live .lamp {
+  flex: none;
+}
+.au-c-k {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.au-c-on {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--engrave);
+}
+.au-c-on b {
+  font-family: var(--mono);
+  font-weight: 500;
+}
+
+/* 比赛中评委那一排最右边的观众模块：和评委模块同一套票位，灯是观众票 */
+.au-m {
+  background: linear-gradient(180deg, rgba(242, 106, 27, 0.04), rgba(242, 106, 27, 0));
+  box-shadow: inset 0 0 0 1px rgba(242, 106, 27, 0.3);
+}
+.au-m-h {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 46px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #fff 0, #f8f9fa 42%, #ebeef0 100%);
+  box-shadow: var(--capshadow);
+  cursor: zoom-in;
+  text-align: left;
+}
+.au-m-h small {
+  font-size: 11px;
+  color: var(--lbl);
+}
+.au-m-slots {
+  flex-wrap: wrap;
+}
+.js.is-lost {
+  background: linear-gradient(180deg, #fff, #e9eef2);
+  box-shadow: 0 0 0 1px rgba(150, 186, 216, 0.75), 0 0 0 2.5px #f8f9fa, 0 0 0 3.5px #c9cfd3;
+}
+.au-m-read {
+  padding: 0 2px;
+  font-size: 12.5px;
+  color: var(--engrave);
+  white-space: nowrap;
+}
+.au-m-read b {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 16px;
+  color: var(--ink);
+}
+.au-m.is-off .au-m-read,
+.au-m.is-off .jm-slots {
+  opacity: 0.5;
+}
+.au-m-foot {
+  justify-content: flex-start;
+}

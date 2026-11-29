@@ -1,0 +1,26 @@
+/* 观众手机页用的字体：和 fonts-judge.css 一样，中文子集只扫观众页用到的字（扫码进来的人多，越小越好）。 */
+
+@font-face {
+  font-family: 'B612';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/srcx-lat.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Martian Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/srcx-mono.woff2') format('woff2');
+}
+
+/* Noto Sans SC 的子集（可变字重）。原字体声明了保留字体名，子集改名为 SRCX CN */
+@font-face {
+  font-family: 'SRCX CN';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/srcx-cn-aud.woff2') format('woff2');
+}

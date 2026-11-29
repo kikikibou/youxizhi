@@ -42,3 +42,4 @@ console.log(`  演示    ${base}screen?demo`);
 console.log(`  导览    ${base}tour`);
 console.log(`  规则动画 ${base}explain`);
 console.log(`  模拟器  ${base}sim`);
+console.log(`  观众页演示 ${base}audience?demo=vote        （真房间的观众链接在主控台和大屏的二维码上）`);

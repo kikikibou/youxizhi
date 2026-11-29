@@ -37,8 +37,36 @@ export interface Params {
   lowTimeSeconds: number;
   /** 大屏评委面板 */
   judgePanel: 'named' | 'anonymous' | 'hidden';
-  /** §6.5 观众模式（v2）。v1 只有 judges_only，字段先留着 */
+  /** §6.5 观众模式：judges_plus_audience = 评委 + 观众投票（站主 2026-11-29 定的做法，见方案第 11 节）。只在联网房间里能开 */
   judgingMode: 'judges_only' | 'judges_plus_audience';
+  /** 观众票一共几张（每道题） */
+  audienceVotes: number;
+  /** 第 k 张观众票要「准备好的观众里有多少比例投了」，0–1，长度 = audienceVotes，不递减 */
+  audienceRatios: number[];
+  /** 准备投票的人少于这个数，这道题不开观众票 */
+  audienceMinReady: number;
+  /** 观众票算在哪里：both = 和评委票一样；fuse = 只续引信（奖励时间）；cross = 只帮过线（闯关阶段，含读秒） */
+  audienceScope: AudienceScope;
+}
+
+export type AudienceScope = 'both' | 'fuse' | 'cross';
+
+/** 这道题的观众票（开始本题时定下来；没开观众模式时 State.aud 是 null） */
+export interface AudienceTopic {
+  /** 这是第几道开始的题（State.topicSeq）。服务器上观众的「准备」和「投了」按它记 */
+  seq: number;
+  /** 本题开没开观众票（准备的人够 audienceMinReady） */
+  on: boolean;
+  /** 开始本题时准备好的人数（比例的分母） */
+  ready: number;
+  /** 已经给出的观众票张数（含因为引信满了没计入的） */
+  awarded: number;
+  /** 计入了票数或引信的张数 */
+  counted: number;
+  /** 最近一次报上来的已投人数 */
+  voters: number;
+  /** 本题的过线票数（开始本题时定） */
+  threshold: number;
 }
 
 /** 一道题。§15-3：每道题带 speechForm，v1 只用 alternate。 */
@@ -91,6 +119,7 @@ export interface TopicSnapshot {
   lastClear: ClearInfo | null;
   judges: JudgeState[];
   skipsLeft: { pro: number; con: number };
+  aud?: AudienceTopic | null;
 }
 
 export interface ClearInfo {
@@ -140,6 +169,11 @@ export interface State {
   /** 最近一次过关的信息（CLEARED 过场里用） */
   lastClear: ClearInfo | null;
 
+  /** 开始过几道题（每次开始本题 +1）。观众的准备和投票按它对上是哪一道 */
+  topicSeq: number;
+  /** 这道题的观众票；没开观众模式、或者还没开始本题时是 null */
+  aud: AudienceTopic | null;
+
   /** 见过的 voteId（§6.1：同一个 voteId 只计一次） */
   seenVotes: Record<string, true>;
   undo: UndoEntry | null;
@@ -150,7 +184,8 @@ export interface State {
 export type Event =
   | { type: 'tick' }
   | { type: 'startMatch' }
-  | { type: 'startTopic' }
+  /** audienceReady：准备投票的观众人数（联网房间由服务器填，主控台发来的值不算） */
+  | { type: 'startTopic'; audienceReady?: number }
   | { type: 'next' }
   | { type: 'setSpeaker'; speaker: Speaker }
   | { type: 'pause' }
@@ -158,6 +193,8 @@ export type Event =
   | { type: 'vote'; seat: number; voteId: string }
   | { type: 'proxyVote'; seat: number; voteId: string }
   | { type: 'manualVote'; voteId: string }
+  /** 观众票：准备好的人里投了的到了第 k 张的比例（服务器数人头，引擎再核一遍） */
+  | { type: 'audienceVote'; k: number; voters: number; ready: number }
   | { type: 'reduceVote'; seat: number | null }
   | { type: 'setRemaining'; side: Side; ms: number }
   | { type: 'forceClear' }

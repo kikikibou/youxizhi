@@ -90,7 +90,8 @@ export function remoteSource(at: Seat, h: Handlers, device: string): Source {
     onLink: (l) => h.onLink(l),
     onMessage: (m) => {
       if (m.t === 'judge') h.onView(m.view, m.events);
-      else if (m.t === 'bye') h.onBye(m.code, m.message);
+      // busy / no-audience 只发给观众，评委收不到；万一收到按「连接参数不对」处理
+      else if (m.t === 'bye') h.onBye(m.code === 'busy' || m.code === 'no-audience' ? 'bad-request' : m.code, m.message);
     },
   });
   return {

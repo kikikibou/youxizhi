@@ -6,15 +6,69 @@
  *   - 主控台：role=control&key={controlKey}&device={本机编号}
  *   - 大屏：  role=screen&key={screenKey}
  *   - 评委：  role=judge&seat={座位号}&token={座位 token}&device={本机编号}
+ *   - 观众：  role=audience&a={观众口令}&device={本机编号}（只在开了观众投票的房间；方案第 11 节）
  * 连上后服务器先发 hello，再发一份完整的状态；之后有变化就推。任何时候发 sync 都会收到完整状态（重连即全量）。
  */
 
-import type { Params, State } from '../engine/index.ts';
+import type { AudienceScope, Params, Phase, State } from '../engine/index.ts';
 import type { LogEntry, Roster, Stances } from '../room/doc.ts';
 import type { HostEvent } from '../transport/host.ts';
 import type { Emitted } from '../engine/index.ts';
 
-export type Role = 'control' | 'screen' | 'judge';
+export type Role = 'control' | 'screen' | 'judge' | 'audience';
+
+/**
+ * 观众投票的实况（服务器数人头），发给主控台和大屏。
+ * win：ready = 题与题之间（入场、抽题、过关），观众按「准备投票」报名下一题；topic = 本题进行中，准备了的人可以投；closed = 比赛结束。
+ */
+export interface AudienceLive {
+  /** 观众链接里的口令（a=…），大屏拿它出二维码 */
+  key: string;
+  win: 'ready' | 'topic' | 'closed';
+  /** 这一轮对应第几道开始的题（State.topicSeq 的编号） */
+  seq: number;
+  /** ready：已经准备的人数；topic：开始本题时准备好的人数（比例的分母） */
+  ready: number;
+  /** topic：已经投了的人数 */
+  voters: number;
+  /** topic：已经给出的观众票张数 / 计入了的张数 */
+  awarded: number;
+  counted: number;
+  /** topic：本题开没开观众票（人数够不够）；ready 窗口里还不知道，是 null */
+  on: boolean | null;
+  /** 第 k 张观众票要几个人投（topic 按分母算；ready 窗口按现在准备的人数估） */
+  needs: number[];
+  /** 连着的观众手机 */
+  online: number;
+}
+
+/** 观众手机看到的东西：只有实况和几项公开的状态，不给完整状态、不给题库 */
+export interface AudienceView {
+  live: Omit<AudienceLive, 'key'>;
+  phase: Phase;
+  paused: boolean;
+  /** 当前的辩题（大屏上也看得到的那道） */
+  topic: string | null;
+  /** 第几关 / 一共几关 */
+  level: number;
+  targetLevels: number;
+  /** 观众票规则 */
+  votes: number;
+  ratios: number[];
+  minReady: number;
+  scope: AudienceScope;
+  /** 奖励时间里引信已经满了（投不进去） */
+  full: boolean;
+  /** 比赛名 */
+  title: string;
+}
+
+/** 这台观众手机自己：对 seq 这一道题准备了没有、投了没有 */
+export interface AudienceMe {
+  seq: number;
+  ready: boolean;
+  voted: boolean;
+}
 
 export interface CreateRoomRequest {
   params?: Partial<Params>;
@@ -76,7 +130,11 @@ export type ClientMsg =
   /** 主控台：重置座位，让另一台手机重新绑定（spec §10.2） */
   | { t: 'resetSeat'; id: number; seat: number }
   /** 评委：投一票。voteId 由手机生成，重发不重复计（spec §6.1） */
-  | { t: 'vote'; id: number; voteId: string };
+  | { t: 'vote'; id: number; voteId: string }
+  /** 观众：准备投票（报名下一道题） */
+  | { t: 'ready'; id: number }
+  /** 观众：投一票（每人每题 1 次） */
+  | { t: 'avote'; id: number };
 
 /* ------------------------------------------------------------------ 服务器 → 客户端 */
 
@@ -111,10 +169,14 @@ export type ServerMsg =
   | { t: 'control'; canControl: boolean }
   /** 评委：自己的视图 */
   | { t: 'judge'; s: number; view: JudgeView; events: Emitted[] }
+  /** 主控台和大屏：观众投票实况（开了观众投票的房间才有；每秒最多 4 次） */
+  | { t: 'aud'; live: AudienceLive }
+  /** 观众：看到的东西。me 只在连上、同步、自己按了以后带 */
+  | { t: 'audience'; s: number; view: AudienceView; me?: AudienceMe }
   /** 对 intent / roster / takeover / resetSeat / vote 的回话 */
   | { t: 'result'; id: number; ok: boolean; reason?: string; message?: string; warnings?: string[] }
   /** 服务器要断开这条连接（房间不存在、口令不对、座位被别的手机占了……） */
-  | { t: 'bye'; code: 'no-room' | 'bad-key' | 'seat-taken' | 'seat-reset' | 'bad-request'; message: string };
+  | { t: 'bye'; code: 'no-room' | 'bad-key' | 'seat-taken' | 'seat-reset' | 'bad-request' | 'no-audience' | 'busy'; message: string };
 
 /** 给不需要题库的端（大屏、评委）的状态：去掉还没抽的题、voteId 记录、随机数种子和撤销信息。 */
 export function publicState(s: State): State {

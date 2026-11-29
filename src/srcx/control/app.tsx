@@ -78,6 +78,20 @@ export function App({ initial }: { initial?: Boot }) {
     if (!SANDBOX) return;
     toSim({ kind: 'room', mode: host?.mode ?? null, creds: host?.mode === 'remote' ? creds : null });
   }, [host, creds]);
+  // 模拟器：开了观众投票的房间，把观众口令告诉它（它要开观众手机、模拟一群观众）
+  useEffect(() => {
+    if (!SANDBOX || !host || host.mode !== 'remote') return;
+    let last = '';
+    const tell = () => {
+      const k = host.net?.aud?.key ?? '';
+      if (k && k !== last) {
+        last = k;
+        toSim({ kind: 'aud', key: k });
+      }
+    };
+    tell();
+    return host.onChange(tell);
+  }, [host]);
 
   const swap = (next: Host | null) => {
     const cur = hostRef.current;
@@ -337,14 +351,16 @@ function CreateView({
   onCreate: (p: Params, text: string) => Promise<string | null>;
   onCancel: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>(defaultDraft);
+  const [rawDraft, setDraft] = useState<Draft>(defaultDraft);
+  // 单机房间不能开观众投票（观众的手机要连服务器）：表单里开着也按关着建
+  const draft: Draft = mode === 'local' && rawDraft.aud.on ? { ...rawDraft, aud: { ...rawDraft.aud, on: false } } : rawDraft;
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const bad = draftError(draft);
   // 改了表单，上一次建房失败的原因就过时了
-  useEffect(() => setErr(null), [draft, text]);
+  useEffect(() => setErr(null), [rawDraft, text]);
 
   const create = async () => {
     setConfirm(false);
@@ -422,7 +438,7 @@ function CreateView({
             ) : null}
           </Panel>
           <div class="cr-cols">
-            <ParamsPanel draft={draft} setDraft={setDraft} />
+            <ParamsPanel draft={rawDraft} setDraft={setDraft} mode={mode} />
             <TopicsPanel text={text} setText={setText} />
           </div>
         </div>

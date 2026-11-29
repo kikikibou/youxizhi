@@ -271,6 +271,8 @@ addEventListener('keydown', unlockSound, { capture: true });
 
 function keyName(code: string, shift: boolean): string {
   if (code === 'Space') return ' ';
+  if (code === 'Comma') return shift ? '<' : ',';
+  if (code === 'Period') return shift ? '>' : '.';
   if (code.startsWith('Key')) return shift ? code.slice(3) : code.slice(3).toLowerCase();
   if (code.startsWith('Digit')) return code.slice(5);
   return code;
