@@ -44,7 +44,7 @@ export function checkParams(p: Params): Check {
   if (!(p.initialTime >= 0)) return bad('初始时间不能是负数');
   if (!(p.cellSeconds > 0)) return bad('每格秒数要大于 0');
   if (!(p.rechargeSeconds > 0)) return bad('回票间隔要大于 0');
-  if (!(p.healRate >= 0)) return bad('回血倍率不能是负数');
+  if (!(p.healRate >= 0)) return bad('时间回复倍率不能是负数');
   if (!(p.graceSeconds >= 0)) return bad('读秒不能是负数');
   if (!(p.lowTimeSeconds >= 0)) return bad('告急阈值不能是负数');
 

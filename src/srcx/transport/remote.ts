@@ -62,11 +62,12 @@ export async function createRemoteRoom(req: CreateRoomRequest): Promise<CreateRo
 }
 
 /** 各端的链接。base = 页面所在的目录（测试链接和正式站的路径不一样，所以从当前页面推）。 */
-export function pageUrl(page: 'index.html' | 'control.html' | 'judge.html', query: Record<string, string | number>): string {
+export function pageUrl(page: 'index.html' | 'screen.html' | 'control.html' | 'judge.html', query: Record<string, string | number>): string {
   const u = new URL(page === 'index.html' ? './' : `./${page}`, location.href);
   u.search = '';
   for (const [k, v] of Object.entries(query)) u.searchParams.set(k, String(v));
   if (params.get('api')) u.searchParams.set('api', params.get('api')!);
+  if (params.get('ns')) u.searchParams.set('ns', params.get('ns')!);
   return u.toString();
 }
 
@@ -178,6 +179,8 @@ export class Conn {
       } catch {
         return;
       }
+      // 收到任何消息都说明连接活着（心跳和回前台的检查都看它）
+      this.lastPong = Date.now();
       if (m.t === 'pong') return this.onPong(m.c, m.s);
       if (m.t === 'result') {
         const cb = this.waiting.get(m.id);
@@ -233,15 +236,43 @@ export class Conn {
   private onVisible = () => {
     if (document.hidden || this.closed) return;
     if (!this.ws || this.ws.readyState === WebSocket.CLOSED || this.ws.readyState === WebSocket.CLOSING) {
-      if (this.retryTimer) clearTimeout(this.retryTimer);
-      this.retryTimer = null;
-      this.retry = 0;
-      this.open();
+      // 关到一半（CLOSING）的连接在手机上可能一直关不完、也不来 onclose：不等它，直接开新的
+      this.reconnectNow();
     } else if (this.ws.readyState === WebSocket.OPEN) {
+      // 回到前台：要一份完整的，补上后台时漏掉的。
+      // 锁屏以后连接可能「看着还开着、其实已经断了」（国内实测：安卓微信锁屏 20 秒以上常见）。
+      // 3 秒内没有任何回音就当它死了，马上重连，不等 heartbeat 的 12 秒
+      const ws = this.ws;
+      const before = this.lastPong;
       this.ping();
-      this.send({ t: 'sync' }); // 回到前台：要一份完整的，补上后台时漏掉的
+      this.send({ t: 'sync' });
+      setTimeout(() => {
+        if (this.ws === ws && ws.readyState === WebSocket.OPEN && this.lastPong === before && !document.hidden) this.reconnectNow();
+      }, 3000);
     }
   };
+
+  /** 丢掉现在这条连接（不管它处在什么状态），马上开一条新的 */
+  private reconnectNow() {
+    if (this.closed) return;
+    const old = this.ws;
+    if (old) {
+      old.onopen = old.onmessage = old.onclose = old.onerror = null;
+      try {
+        old.close();
+      } catch {
+        /* ignore */
+      }
+      for (const [, cb] of this.waiting) cb({ ok: false, reason: 'offline', message: '和服务器的连接断了，不确定这次操作有没有生效' });
+      this.waiting.clear();
+    }
+    this.ws = null;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    this.retry = 0;
+    this.setLink('reconnecting');
+    this.open();
+  }
 
   private ping() {
     this.send({ t: 'ping', c: Date.now() });
@@ -249,13 +280,9 @@ export class Conn {
 
   private heartbeat() {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-    // 20 秒没有 pong：这条连接多半已经死了（运营商掐断、手机睡过），主动重连
-    if (Date.now() - this.lastPong > 20_000) {
-      try {
-        this.ws.close();
-      } catch {
-        /* ignore */
-      }
+    // 12 秒没有 pong（心跳 5 秒一次，国内实测最慢的往返约 3 秒）：这条连接多半已经死了，马上重连
+    if (Date.now() - this.lastPong > 12_000) {
+      this.reconnectNow();
       return;
     }
     this.ping();

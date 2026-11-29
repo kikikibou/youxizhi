@@ -79,6 +79,9 @@ function SidePanel({ side, s, doc, ctl }: { side: Side; s: State; doc: RoomDoc; 
   const speaking = s.speaker === side;
   const down = isDown(s, side);
   const low = isLowTime(s, side);
+  // 和大屏一致：剩余时间回复中是橙色，发言方最后 5 秒倒数是红色
+  const healing = s.phase === 'BONUS' && s.speaker !== 'none' && s.speaker !== side && !s.paused && s.params.healRate > 0 && !down;
+  const final = s.phase === 'PLAY' && speaking && !s.paused && st.remaining > 0 && st.remaining <= 5000;
   const keys = [
     <ActKey key="sp" a={{ kind: 'speaker', speaker: side }} s={s} ctl={ctl} lit={speaking ? 'white' : false} size="l" class="sd-speak">
       {side === 'pro' ? '正方发言' : '反方发言'}
@@ -113,7 +116,10 @@ function SidePanel({ side, s, doc, ctl }: { side: Side; s: State; doc: RoomDoc; 
         </span>
       </div>
       <Glass class="sd-glass">
-        <Digits text={clockText(st.remaining)} class={down ? 'is-standby' : ''} />
+        <Digits
+          text={clockText(st.remaining)}
+          class={down ? 'is-standby' : healing ? 'is-heal' : final ? 'is-final' : ''}
+        />
         {s.paused ? <span class="gl-tag">暂停 PAUSED</span> : null}
       </Glass>
       <div class="sd-k">{keys}</div>
@@ -133,7 +139,7 @@ function phaseHint(s: State): string {
       if (s.speaker === 'none') return '无人发言，所有钟停着。A 正方 / L 反方';
       return '闯关中：数字键代投，过线自动进入奖励时间';
     case 'BONUS':
-      return s.speaker === 'none' ? '奖励时间：无人发言，引信不烧。A / L 设发言方' : '奖励时间：发言方不扣时间，对方回血；来票续格';
+      return s.speaker === 'none' ? '奖励时间：无人发言，引信不烧。A / L 设发言方' : '奖励时间：发言方不扣时间，对方剩余时间回复；来票续格';
     case 'CLEARED': {
       const kind = s.lastClear?.forced ? '强制过关' : s.lastClear?.perfect ? '完美过关' : '过关';
       return s.clearedCount >= target ? `${kind}！这是最后一关，Enter 确认挑战成功` : `${kind}！Enter 进入下一题`;

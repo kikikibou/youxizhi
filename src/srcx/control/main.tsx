@@ -1,5 +1,7 @@
 // 「双人成行」主控台入口（/srcx/control.html）。单机和联网两种模式，见 app.tsx。
 import '../fonts.css';
+// 运行时的字（辩题、人名……）用的 Noto Sans SC 分片，见 style 里的 --sys
+import '@fontsource-variable/noto-sans-sc';
 import './parts.css';
 import './layout.css';
 

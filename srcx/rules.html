@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#EEF0F1" />
+    <meta name="robots" content="noindex" />
+    <title>双人成行 · 赛制介绍 · 游戏之致西柚</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  </head>
+  <body>
+    <!-- 规则以 docs/shuangrenchengxing-spec.md（v0.2）为准；【待定】的条目和观众模式不写进来。截图：node src/srcx/home/shots.mjs -->
+    <main class="doc">
+      <header class="pn doc-top">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <div class="pn-h">
+          <a class="stk doc-back" href="./"><b>←</b><span class="cn">双人成行</span></a>
+          <span class="eng-en">Rules · spec v0.2</span>
+        </div>
+        <h1 class="doc-h1">赛制介绍<span class="eng-en">Rules</span></h1>
+        <div class="tip go">
+          <p><b>先看动画版：</b>规则动画一步一步讲完赛制，约 4 分钟，也适合赛前投在大屏上放给观众看。</p>
+          <a class="key lit lit-white" href="./explain.html"><span class="cap">先看动画版 →</span></a>
+        </div>
+        <p class="doc-lede">「双人成行」是 1 对 1 的辩论，但正反双方不比胜负：两个人合作闯关，在双方时间用完之前，让指定数量的辩题「过关」。评委用手机投票，标准只有一个：<b>听到了好内容就投。</b></p>
+        <nav class="toc" aria-label="目录">
+          <span class="eng">目录<span class="eng-en">Contents</span></span>
+          <ol>
+            <li><a href="#overview"><span class="n">01</span>一场比赛长什么样</a></li>
+            <li><a href="#flow"><span class="n">02</span>一道题怎么走</a></li>
+            <li><a href="#clock"><span class="n">03</span>时间：有人说话才走</a></li>
+            <li><a href="#votes"><span class="n">04</span>投票和过线</a></li>
+            <li><a href="#bonus"><span class="n">05</span>奖励时间</a></li>
+            <li><a href="#clear"><span class="n">06</span>过关和完美过关</a></li>
+            <li><a href="#down"><span class="n">07</span>倒地、复活、读秒</a></li>
+            <li><a href="#skip"><span class="n">08</span>跳题</a></li>
+            <li><a href="#result"><span class="n">09</span>挑战成功和失败</a></li>
+            <li><a href="#params"><span class="n">10</span>默认数值</a></li>
+          </ol>
+        </nav>
+        <p class="note doc-hint">文中的数字都是默认值，开房间时可以改。每一节的小动画由真的规则引擎按剧本演，时间缩短了，可以暂停、重放；截图是大屏的演示画面，点开能看大图。</p>
+      </header>
+
+      <!-- ============================================================ 01 -->
+      <section class="pn doc-sec" id="overview">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">01</span>一场比赛长什么样<span class="eng-en">Overview</span></h2>
+        <ul>
+          <li><b>两位辩手</b>，正方一人、反方一人，各有一块剩余时间，默认<b>每方 12 分钟</b>。</li>
+          <li><b>一共要过 8 关。</b>每关一道辩题，双方轮流发言，由主席决定谁说。</li>
+          <li><b>7 位评委</b>，每人每题 3 票。票数够了，这道题进入「奖励时间」；奖励时间结束，这道题就过关。</li>
+          <li>8 关都过了：<b>挑战成功</b>。双方的时间都用完，最后几秒里又没能过线：<b>挑战失败</b>。</li>
+        </ul>
+        <figure class="shot">
+          <div class="shot-img">
+            <img src="/src/srcx/home/img/screen-play.webp" width="1600" height="900" alt="大屏全貌：上面两块计时屏，中间辩题和票数条，下面一排评委" />
+            <span class="mk" style="--x: 4.17%; --y: 8.15%">1</span>
+            <span class="mk" style="--x: 11.67%; --y: 3.15%">2</span>
+            <span class="mk" style="--x: 25.89%; --y: 3.15%">3</span>
+            <span class="mk" style="--x: 47.19%; --y: 3.89%">4</span>
+            <span class="mk" style="--x: 23.07%; --y: 46.02%">5</span>
+            <span class="mk" style="--x: 31.41%; --y: 46.02%">6</span>
+            <span class="mk" style="--x: 21.88%; --y: 61.3%">7</span>
+            <span class="mk" style="--x: 13.96%; --y: 61.3%">8</span>
+            <span class="mk" style="--x: 27.5%; --y: 37.41%">9</span>
+            <span class="mk" style="--x: 11.2%; --y: 81.94%">10</span>
+          </div>
+          <figcaption>
+            大屏：投影给全场看，只显示，不接受操作。这一帧是第 1 关，正方在说，已经 6 票。
+            <ol class="mk-list">
+              <li><span class="mk-n">1</span>剩余时间：正方在左，反方在右</li>
+              <li><span class="mk-n">2</span>「发言中」：谁在说，谁的时间在走</li>
+              <li><span class="mk-n">3</span>告急、倒地、复活三盏灯</li>
+              <li><span class="mk-n">4</span>告警板：告警、注意、暂停</li>
+              <li><span class="mk-n">5</span>第几关 / 一共几关</li>
+              <li><span class="mk-n">6</span>辩题</li>
+              <li><span class="mk-n">7</span>票数条：蓝灯是票，竖线是过线；过线后整排变成引信</li>
+              <li><span class="mk-n">8</span>跳题键：用过以后罩上保护罩</li>
+              <li><span class="mk-n">9</span>中控条：读秒、最后一格、奖励时间、过关、完美过关</li>
+              <li><span class="mk-n">10</span>评委：每人 3 个票位，用掉的票会熄灭</li>
+            </ol>
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- ============================================================ 02 -->
+      <section class="pn doc-sec" id="flow">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">02</span>一道题怎么走<span class="eng-en">One level</span></h2>
+        <p>每道题都是同一个循环。下面这根线从抽题走到过关，后面几节再一段一段细讲。</p>
+        <ol class="flow">
+          <li class="fl">
+            <span class="fl-node"><span class="lamp">抽题</span></span>
+            <div class="fl-txt">
+              <p>大屏亮出这道题和「第几关」。所有钟都停着，主控按「开始本题」才进入闯关。</p>
+            </div>
+          </li>
+          <li class="fl">
+            <span class="fl-node"><span class="lamp on on-white">闯关</span></span>
+            <div class="fl-txt">
+              <p>双方轮流发言，<b>发言方的时间往下走</b>。评委听到好内容就投票，每人 3 票；这个阶段用掉的票不会回来。</p>
+            </div>
+          </li>
+          <li class="fl-edge"><span class="arw" aria-hidden="true"></span><span>票数到<b>过线</b>（默认 11 票）：马上进入奖励时间，发言不打断</span></li>
+          <li class="fl">
+            <span class="fl-node"><span class="lamp on on-amber">奖励时间</span></span>
+            <div class="fl-txt">
+              <ul>
+                <li>票数条<b>变成引信</b>：有几票就几格，每格 4 秒。</li>
+                <li>有人发言，引信才烧。</li>
+                <li>发言方的时间不动；<b>不发言的一方剩余时间回复</b>，对方说 1 秒，这边加 1 秒。</li>
+                <li>评委用掉的票慢慢回来。</li>
+                <li>新的票接在引信末尾，一票 +4 秒，最多 30 格。</li>
+              </ul>
+            </div>
+          </li>
+          <li class="fl-edge"><span class="arw" aria-hidden="true"></span><span><b>引信烧完</b></span></li>
+          <li class="fl">
+            <span class="fl-node"><span class="lamp on on-orange">过关</span></span>
+            <div class="fl-txt">
+              <p>过关数 +1，主控按一下抽下一题。引信续满 30 格再烧完，是<b>完美过关</b>。</p>
+            </div>
+          </li>
+          <li class="fl-edge"><span class="arw" aria-hidden="true"></span><span>过关数到目标（默认 8 关）</span></li>
+          <li class="fl">
+            <span class="fl-node"><span class="lamp on on-orange">挑战成功</span></span>
+            <div class="fl-txt">
+              <p>主控确认以后，大屏打出「挑战成功」。</p>
+            </div>
+          </li>
+          <li class="fl-edge alt"><span class="arw" aria-hidden="true"></span><span>另一种结局</span></li>
+          <li class="fl end">
+            <span class="fl-node"><span class="lamp on on-red">挑战失败</span></span>
+            <div class="fl-txt">
+              <p>闯关时双方的时间都走到 0，5 秒读秒里又没过线（见 <a href="#down">07</a>）。</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <!-- ============================================================ 03 -->
+      <section class="pn doc-sec" id="clock">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">03</span>时间：有人说话才走<span class="eng-en">Clock</span></h2>
+        <ul>
+          <li>每方一块剩余时间，默认 12:00。<b>只有发言方的时间在走</b>，对方的不动。</li>
+          <li>主席控场，辩手说完坐下；计时员在主控台上切换发言方：正方、反方，或者「无人发言」。</li>
+          <li><b>没人发言的时候，什么都不走</b>：剩余时间、引信、评委回票全都停住。唯一的例外是第 07 节的读秒。</li>
+          <li>主控按「暂停」时，所有计时一起停，读秒也停；继续以后从原来的数接着走。</li>
+          <li>剩余时间低于 30 秒，大屏上这一方的「告急」灯亮；发言方只剩最后 5 秒时，数字变红倒数。</li>
+          <li>大屏上的时间<b>向上取整</b>：剩 0.4 秒显示 00:01。所以看到 00:00，就是真的用完了。</li>
+        </ul>
+        <figure class="mc" data-scene="clock"><p class="note">（这里是一段演示动画，要打开浏览器的脚本才能看。）</p></figure>
+      </section>
+
+      <!-- ============================================================ 04 -->
+      <section class="pn doc-sec" id="votes">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">04</span>投票和过线<span class="eng-en">Votes</span></h2>
+        <ul>
+          <li>每位评委<b>每道题 3 票</b>，换题时回满。在手机上按一下「投票」就是一票，大屏上票数条亮一格蓝灯。</li>
+          <li>标准只有一个：听到了好内容就投。票不分正反方，手机上只有一个「投票」键。</li>
+          <li><b>闯关阶段投出去的票不会回来。</b>3 票用完，这道题闯关时就不能再投了，大屏上这位评委的票位全部熄灭。</li>
+          <li>闯关和奖励时间里随时能投，主席换人、暂停的时候也能投。</li>
+        </ul>
+        <p><b>过线</b>是全场票数的一半以上：7 位评委 × 3 票 = 21 票，过线是 <b>11 票</b>。评委人数改了，过线跟着重算。票数到线的那一刻，这道题立刻进入奖励时间，正在说的人不用停。</p>
+        <figure class="mc" data-scene="votes"><p class="note">（这里是一段演示动画，要打开浏览器的脚本才能看。）</p></figure>
+        <figure class="shot">
+          <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-vote.webp" width="960" height="200" alt="票数条：7 格亮着蓝灯，第 11 格右边一根竖线" /></div>
+          <figcaption>闯关中，已经 7 票（蓝灯），刚到的那一票还带着白光。竖线是过线：亮到第 11 格就过线。</figcaption>
+        </figure>
+      </section>
+
+      <!-- ============================================================ 05 -->
+      <section class="pn doc-sec" id="bonus">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">05</span>奖励时间<span class="eng-en">Bonus</span></h2>
+        <p>过线以后，这道题进入奖励时间。它决定这道题还能再说多久，也是双方拿回时间的唯一途径。</p>
+
+        <figure class="mc" data-scene="bonus"><p class="note">（这里是一段演示动画，要打开浏览器的脚本才能看。）</p></figure>
+
+        <h3>奖励时间里的规则</h3>
+        <ul>
+          <li><b>引信</b>：过线时有几票就几格。一般是 11 格；两票同时到，就是 12 格。每格 4 秒。</li>
+          <li><b>有人发言，引信才烧</b>；没人发言时引信停住，等主控指定发言方再接着烧。</li>
+          <li><b>发言方的剩余时间不动</b>：奖励时间里说话，不花自己的时间。</li>
+          <li><b>不发言的一方，剩余时间回复</b>：对方每说 1 秒，这一方加 1 秒。大屏上正在回复的一方，数字变成橙色。</li>
+          <li><b>评委的票会回来</b>：手里不满 3 票的评委，从进入奖励时间开始，发言累计每 20 秒回 1 票；本来满票的评委，从他投出一票的那一刻开始算。回充中的票位会慢慢变亮。</li>
+          <li><b>续格</b>：奖励时间里每一票，给引信末尾加一格（+4 秒）。</li>
+          <li><b>上限 30 格</b>（含过线时的格数）。满了以后不再收票，评委手机上显示「已满」。所以一道题的奖励时间最长 30 × 4 = 120 秒。</li>
+          <li><b>最后一格</b>：引信只剩一格时，大屏和评委手机上同时提示；再来一票就解除。</li>
+        </ul>
+        <figure class="shot">
+          <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-bonus.webp" width="960" height="380" alt="刚过线：票数条变成琥珀色引信，中控条上奖励时间灯亮" /></div>
+          <figcaption>刚过线：票数条变成琥珀色的引信，从第 1 格开始烧；中控条上「奖励时间」和「OPEN」亮。</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-heal.webp" width="1200" height="299" alt="奖励时间里反方在说，正方的数字变成橙色" /></div>
+          <figcaption>反方在说（右边「发言中」亮），反方的时间停着；正方的剩余时间在回复，数字变成橙色，光沿中控条的光导流过去。</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-lastcell.webp" width="960" height="380" alt="最后一格：引信只剩一格，那一格变红" /></div>
+          <figcaption>最后一格：剩下的那一格变红，「最后一格」灯亮。这时再来一票，就能续上。</figcaption>
+        </figure>
+      </section>
+
+      <!-- ============================================================ 06 -->
+      <section class="pn doc-sec" id="clear">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">06</span>过关和完美过关<span class="eng-en">Clear</span></h2>
+        <ul>
+          <li><b>引信烧完，这道题过关</b>，过关数 +1。正在说的人这时停下，发言方变成「无人」。</li>
+          <li>主控按一下进入下一题：抽新题，评委的票全部回满。</li>
+          <li><b>完美过关</b>：引信续满了 30 格，再自然烧完。主控「强制过关」的不算完美。</li>
+        </ul>
+        <figure class="mc" data-scene="perfect"><p class="note">（这里是一段演示动画，要打开浏览器的脚本才能看。）</p></figure>
+        <div class="pair">
+          <figure class="shot">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-cleared.webp" width="960" height="380" alt="过关：大屏打出第 1 关过关" /></div>
+            <figcaption>过关：大屏打出「第 1 关 · 过关」，中控条上的「过关」键亮。</figcaption>
+          </figure>
+          <figure class="shot">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-perfect.webp" width="960" height="380" alt="完美过关" /></div>
+            <figcaption>完美过关：「过关」「完美」两个键都亮。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- ============================================================ 07 -->
+      <section class="pn doc-sec" id="down">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">07</span>倒地、复活、读秒<span class="eng-en">Down · revive · grace</span></h2>
+        <div class="two">
+          <div>
+            <h3>倒地</h3>
+            <p>闯关阶段，发言方的时间走到 00:00，就<b>倒地</b>，发言方自动变成「无人」。倒地的一方在闯关阶段不能再发言，另一方可以接着一个人说。</p>
+            <h3>复活</h3>
+            <p>奖励时间里说话不花自己的时间，所以<b>倒地的一方也可以说</b>。另一方发言时，倒地方的剩余时间回复，从 00:00 涨上来，这就是<b>复活</b>：回到闯关以后，又能正常发言。</p>
+            <h3>读秒</h3>
+            <p>闯关阶段<b>双方都倒地</b>，开始 5 秒读秒。读秒按真实时间走，暂停时停。这 5 秒里评委还能投票：</p>
+            <ul>
+              <li>读秒内过线：进入奖励时间。这时没人发言，引信先不烧，等主控指定一方发言（两边都能说）再烧。</li>
+              <li>读秒走完还没过线：<b>挑战失败</b>。</li>
+            </ul>
+            <p class="note">读秒长度是房间参数，设成 0 就没有读秒：双方都归零，立即失败。</p>
+          </div>
+          <figure class="dg dg-narrow">
+            <svg viewBox="0 0 400 476" role="img" aria-labelledby="dg-down-t">
+              <title id="dg-down-t">倒地、复活、读秒和失败之间怎么走</title>
+              <defs>
+                <marker id="ah-down" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#737D84" /></marker>
+                <linearGradient id="well-down" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9CFD3" /><stop offset="1" stop-color="#DADFE2" /></linearGradient>
+              </defs>
+              <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <g stroke="#D2D7DB" stroke-width="7">
+                  <path d="M82 62 V134" /><path d="M148 163 H244" /><path d="M318 140 V39 H156" /><path d="M82 186 V258" /><path d="M148 287 H318 V382" /><path d="M82 310 V382" />
+                </g>
+                <g stroke="#737D84" stroke-width="1.8" marker-end="url(#ah-down)">
+                  <path d="M82 62 V134" /><path d="M148 163 H244" /><path d="M318 140 V39 H156" /><path d="M82 186 V258" /><path d="M148 287 H318 V382" /><path d="M82 310 V382" />
+                </g>
+              </g>
+              <!-- 节点：凹槽里的告示灯 -->
+              <g>
+                <rect x="16" y="16" width="132" height="46" rx="7" fill="url(#well-down)" />
+                <rect x="20" y="20" width="124" height="38" rx="4" fill="#FFFFFF" stroke="#94B8D8" stroke-width="1.2" />
+                <text x="82" y="45" text-anchor="middle" class="t-k" fill="#15191C">发言中</text>
+              </g>
+              <g>
+                <rect x="16" y="140" width="132" height="46" rx="7" fill="url(#well-down)" />
+                <rect x="20" y="144" width="124" height="38" rx="4" fill="#FF5B4D" />
+                <text x="82" y="169" text-anchor="middle" class="t-k" fill="#3A0703">倒地</text>
+              </g>
+              <g>
+                <rect x="252" y="140" width="132" height="46" rx="7" fill="url(#well-down)" />
+                <rect x="256" y="144" width="124" height="38" rx="4" fill="#55DE98" />
+                <text x="318" y="169" text-anchor="middle" class="t-k" fill="#05361D">复活</text>
+              </g>
+              <g>
+                <rect x="16" y="264" width="132" height="46" rx="7" fill="url(#well-down)" />
+                <rect x="20" y="268" width="124" height="38" rx="4" fill="#FF5B4D" />
+                <text x="82" y="293" text-anchor="middle" class="t-k" fill="#3A0703" style="letter-spacing: 0.06em">读秒 5 秒</text>
+              </g>
+              <g>
+                <rect x="252" y="388" width="132" height="46" rx="7" fill="url(#well-down)" />
+                <rect x="256" y="392" width="124" height="38" rx="4" fill="#FFB947" />
+                <text x="318" y="417" text-anchor="middle" class="t-k" fill="#3B2300">奖励时间</text>
+              </g>
+              <g>
+                <rect x="16" y="388" width="132" height="46" rx="7" fill="url(#well-down)" />
+                <rect x="20" y="392" width="124" height="38" rx="4" fill="#FF5B4D" />
+                <text x="82" y="417" text-anchor="middle" class="t-k" fill="#3A0703">挑战失败</text>
+              </g>
+              <!-- 线上的字 -->
+              <text class="t-l" x="94" y="94">发言方的时间</text>
+              <text class="t-l" x="94" y="112">走到 00:00</text>
+              <text class="t-l" x="198" y="134" text-anchor="middle">奖励时间里</text>
+              <text class="t-l" x="198" y="152" text-anchor="middle">对方发言</text>
+              <text class="t-l" x="198" y="184" text-anchor="middle">剩余时间</text>
+              <text class="t-l" x="198" y="202" text-anchor="middle">回复</text>
+              <text class="t-l" x="236" y="30" text-anchor="middle">回到闯关，又能发言</text>
+              <text class="t-l" x="94" y="218">另一方也</text>
+              <text class="t-l" x="94" y="236">走到 00:00</text>
+              <text class="t-l" x="236" y="278" text-anchor="middle">读秒内过线</text>
+              <text class="t-l" x="94" y="342">读秒走完</text>
+              <text class="t-l" x="94" y="360">还没过线</text>
+              <text class="t-s" x="318" y="454" text-anchor="middle">没人发言，引信先不烧</text>
+              <text class="t-s" x="318" y="470" text-anchor="middle">等主控指定发言方</text>
+            </svg>
+            <figcaption class="dg-cap">倒地只会发生在闯关阶段：奖励时间里说话，不花自己的时间。</figcaption>
+          </figure>
+        </div>
+        <figure class="mc" data-scene="down"><p class="note">（这里是一段演示动画，要打开浏览器的脚本才能看。）</p></figure>
+        <figure class="mc" data-scene="grace"><p class="note">（这里是一段演示动画，要打开浏览器的脚本才能看。）</p></figure>
+        <figure class="shot">
+          <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-down.webp" width="1200" height="299" alt="反方倒地：反方计时屏 00:00 压暗、泛红" /></div>
+          <figcaption>反方倒地：屏幕压暗、闪一下红，00:00 仍然看得清；「倒地」灯和告警板上的「告警」灯亮。</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-revive.webp" width="1200" height="299" alt="反方复活：反方时间从 00:00 涨到 00:01，复活灯亮" /></div>
+          <figcaption>反方复活：奖励时间里正方在说，反方的时间从 00:00 涨回来（数字变橙），「复活」灯亮。</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-grace.webp" width="1200" height="529" alt="双方都倒地，照片窗里倒数读秒" /></div>
+          <figcaption>双方都倒地：两边照片窗里倒数，中控条上「读秒」灯亮。这几秒里过线还能救回来。</figcaption>
+        </figure>
+      </section>
+
+      <!-- ============================================================ 08 -->
+      <section class="pn doc-sec" id="skip">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">08</span>跳题<span class="eng-en">Skip</span></h2>
+        <ul>
+          <li><b>每方 1 次跳题权。</b>不想辩这道题，可以跳过；由主控替辩手操作。</li>
+          <li><b>只能在闯关阶段用</b>：读秒中、奖励时间里都不行。</li>
+          <li><b>倒地的一方也可以跳。</b>跳题是一项权利，不算发言。</li>
+          <li>跳题以后：这道题作废，已投的票作废，<b>已经用掉的时间不退</b>，过关数不变；换一道新题，评委的票回满。</li>
+          <li>题目不重复抽：用过的题（过关的、被跳过的、开始前被重抽换掉的）本场不会再出现。</li>
+        </ul>
+        <figure class="mc" data-scene="skip"><p class="note">（这里是一段演示动画，要打开浏览器的脚本才能看。）</p></figure>
+        <figure class="shot">
+          <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-skip.webp" width="1200" height="231" alt="反方跳题：辩题屏写着反方跳题，反方跳题键罩上保护罩" /></div>
+          <figcaption>反方跳题：辩题屏先写「反方跳题」，再换上新题；反方的跳题键罩上保护罩。</figcaption>
+        </figure>
+      </section>
+
+      <!-- ============================================================ 09 -->
+      <section class="pn doc-sec" id="result">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">09</span>挑战成功和失败<span class="eng-en">Result</span></h2>
+        <ul>
+          <li><b>挑战成功</b>：最后一关（默认第 8 关）的引信烧完，照常过关；主控再确认一次，大屏打出「挑战成功」。</li>
+          <li><b>挑战失败</b>：读秒走完还没过线。这是唯一会失败的情况：只要有一方还有时间，比赛就能往下走。</li>
+        </ul>
+        <div class="pair">
+          <figure class="shot">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-won.webp" width="960" height="380" alt="挑战成功" /></div>
+            <figcaption>挑战成功：8 关全部过关。</figcaption>
+          </figure>
+          <figure class="shot">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-lost.webp" width="960" height="380" alt="挑战失败" /></div>
+            <figcaption>挑战失败：读秒走完还没过线，写着已经过了几关。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- ============================================================ 10 -->
+      <section class="pn doc-sec" id="params">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">10</span>默认数值<span class="eng-en">Parameters</span></h2>
+        <p>下面每一项都是房间参数，开房间时在主控台上改。名字和主控台上的一样。</p>
+        <table class="tbl">
+          <thead>
+            <tr><th>参数</th><th>默认</th><th>说明</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>每方时间</td><td class="num">12:00</td><td>每方一开始的剩余时间</td></tr>
+            <tr><td>目标关数</td><td class="num">8</td><td>过几关算挑战成功</td></tr>
+            <tr><td>评委人数</td><td class="num">7</td><td>3 到 9 位</td></tr>
+            <tr><td>每人票数</td><td class="num">3</td><td>每道题回满</td></tr>
+            <tr><td>过线</td><td class="num">11</td><td>不用填，自动算：评委人数 × 每人票数，过半</td></tr>
+            <tr><td>每格秒数</td><td class="num">4</td><td>引信一格烧多少秒，也是奖励时间里一票续多久</td></tr>
+            <tr><td>引信上限</td><td class="num">30</td><td>格，含过线时的格数；一道题的奖励时间最长 120 秒</td></tr>
+            <tr><td>回票间隔</td><td class="num">20</td><td>秒。奖励时间里，发言累计多久回 1 票</td></tr>
+            <tr><td>时间回复倍率</td><td class="num">1</td><td>奖励时间里每发言 1 秒，对方回复几秒</td></tr>
+            <tr><td>每方跳题</td><td class="num">1</td><td>次</td></tr>
+            <tr><td>归零读秒</td><td class="num">5</td><td>秒。设成 0 就没有读秒</td></tr>
+            <tr><td>告急阈值</td><td class="num">30</td><td>秒。剩余时间低于它，大屏告急</td></tr>
+            <tr><td>大屏评委面板</td><td>实名</td><td>实名（头像、名字和票位）、匿名（只有票位）、不显示</td></tr>
+          </tbody>
+        </table>
+        <div class="tip">
+          <div class="tip-h"><span class="lamp sm on on-amber">注意</span>两条检查</div>
+          <ul>
+            <li>引信上限必须大于过线票数，不然不能建房。</li>
+            <li>评委人数 × 每格秒数 最好大于回票间隔（默认 7 × 4 = 28 秒 &gt; 20 秒）：全场每人投一票续上的时间，要比回一票的时间长，否则大家一起投完，引信会在回票之前烧完。不满足时主控台会提醒，仍然可以建房。</li>
+          </ul>
+        </div>
+        <h3>一场最长多久</h3>
+        <p>按默认值，每道题都把奖励时间打满，理论上最长的发言总时长约 <b>54 分钟</b>（不含暂停和换题）：双方初始 24 分钟，加上剩余时间回复得来的最多 14 分钟，再加上 8 道题的奖励时间 16 分钟。想缩短，调小引信上限或时间回复倍率。主控台建房时会按你填的数算出来。</p>
+      </section>
+
+      <nav class="pn doc-foot" aria-label="接下来">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <span class="eng">接下来<span class="eng-en">Next</span></span>
+        <a class="key lit lit-white" href="./guide.html"><span class="cap">使用教程 →</span></a>
+        <a class="key" href="./tour.html"><span class="cap">全流程导览</span></a>
+        <a class="key" href="./"><span class="cap">← 入口</span></a>
+      </nav>
+    </main>
+    <script type="module" src="/src/srcx/home/rules.ts"></script>
+  </body>
+</html>

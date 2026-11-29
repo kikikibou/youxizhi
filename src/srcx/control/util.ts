@@ -30,6 +30,27 @@ export const EMBED = (() => {
     return false;
   }
 })();
+/**
+ * 「多窗口模拟器」（sim.html）里的主控台：control.html?sandbox&ns=sim。
+ * 和平常一样从选模式开始，但什么都不往本机存（选的模式、联网房间的口令），单机房间另存一份（ns）。
+ * 进了房间就把房间信息告诉外面的模拟器（postMessage），「打开大屏」也交给模拟器开一个小窗口。
+ */
+export const SANDBOX = (() => {
+  try {
+    return new URLSearchParams(location.search).has('sandbox') && window.parent !== window;
+  } catch {
+    return false;
+  }
+})();
+export function toSim(msg: Record<string, unknown>) {
+  if (!SANDBOX) return;
+  try {
+    window.parent.postMessage({ srcxSim: true, ...msg }, location.origin);
+  } catch {
+    /* 外面不是模拟器就算了 */
+  }
+}
+
 export function embedCreds(): RemoteCreds | null {
   if (!EMBED) return null;
   try {
@@ -48,7 +69,7 @@ function get(key: string): string | null {
   }
 }
 function set(key: string, value: string | null) {
-  if (EMBED) return;
+  if (EMBED || SANDBOX) return;
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);

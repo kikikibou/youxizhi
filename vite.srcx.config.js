@@ -16,12 +16,19 @@ export default defineConfig(() => {
       emptyOutDir: true,
       rolldownOptions: {
         input: {
+          // 入口页（开设房间、赛制介绍、使用教程）
           srcx: 'srcx/index.html',
+          srcxRules: 'srcx/rules.html',
+          srcxGuide: 'srcx/guide.html',
+          // 规则动画（放给观众看）
+          srcxExplain: 'srcx/explain.html',
+          srcxScreen: 'srcx/screen.html',
           srcxControl: 'srcx/control.html',
           srcxJudge: 'srcx/judge.html',
           // 音效候选的试听页（站主挑一套给大屏用）
           srcxSounds: 'srcx/sounds.html',
           srcxTour: 'srcx/tour.html',
+          srcxSim: 'srcx/sim.html',
         },
       },
     },

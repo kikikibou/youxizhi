@@ -3,15 +3,91 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#EEF0F1" />
-    <!-- 还在开发：正式上线、在小镇里挂门之前不让搜索引擎收录 -->
+    <meta name="theme-color" content="#E3E6E8" />
     <meta name="robots" content="noindex" />
-    <title>双人成行 · 大屏 · 游戏之致西柚</title>
+    <title>双人成行 · 游戏之致西柚</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <script>
+      // 大屏原来在这个地址（./?room=…&key=…、./?demo）：带着这些参数来的，转到新的大屏地址
+      (function () {
+        var q = new URLSearchParams(location.search);
+        if (q.has('room') || q.has('demo') || q.has('key') || q.has('lite') || q.has('sound')) location.replace('./screen.html' + location.search + location.hash);
+      })();
+    </script>
   </head>
   <body>
-    <div id="app"></div>
-    <script type="module" src="/src/srcx/screen/main.ts"></script>
+    <main class="fp">
+      <header class="pn fp-hd">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <div class="fp-tags">
+          <span class="stk"><b>SRCX</b><span class="cn">投影计时器</span></span>
+          <span class="eng-en">Crew console · front panel</span>
+        </div>
+        <h1 class="fp-t">双人成行<span class="fp-t-en">TWO-CREW DEBATE</span></h1>
+        <p class="fp-lede">1 对 1 的合作闯关辩论。正反双方不比胜负，一起在时间用完之前，让辩题一关一关「过关」。评委用手机投票，听到好内容就投。</p>
+        <p class="fp-sub">这里是它的计时器：大屏投影给全场看，主席或计时员在主控台上用键盘操作，评委扫码用手机投票。</p>
+        <div class="fp-sp"></div>
+        <div class="fp-lamps">
+          <span class="stk"><b>D</b><span class="cn">大屏</span></span>
+          <span class="stk"><b>C</b><span class="cn">主控台</span></span>
+          <span class="stk"><b>J</b><span class="cn">评委手机</span></span>
+          <span class="note">三个端，开一个房间就连在一起</span>
+        </div>
+      </header>
+
+      <section class="pn fp-view" aria-label="大屏的样子">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <div class="pn-h"><span class="eng">大屏<span class="eng-en">Main display</span></span></div>
+        <div class="bz">
+          <div class="gls">
+            <img src="/src/srcx/home/img/screen-play.webp" width="1600" height="900" alt="大屏的演示画面：上面两块计时屏是双方剩余时间，中间是辩题和票数条，下面一排是评委" />
+          </div>
+        </div>
+        <p class="note fp-cap">演示画面：正方在说，7 位评委投了 6 票，过线要 11 票。大屏只显示，不接受操作。</p>
+      </section>
+
+      <nav class="pn fp-keys" aria-label="入口">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <div class="pn-h"><span class="eng">选一项<span class="eng-en">Select</span></span></div>
+        <div class="fp-row">
+          <a class="key fp-key lit lit-white" href="./control.html">
+            <span class="cap">
+              <span class="fp-k-top"><span class="stk stk-n"><b>01</b></span><span class="eng-en">Open room</span></span>
+              <span class="fp-k-t">开设房间</span>
+              <span class="fp-k-d">进主控台：选单机或联网，填参数、贴题库，再打开大屏。</span>
+              <span class="fp-k-go">CONTROL →</span>
+            </span>
+          </a>
+          <a class="key fp-key" href="./rules.html">
+            <span class="cap">
+              <span class="fp-k-top"><span class="stk stk-n"><b>02</b></span><span class="eng-en">Rules</span></span>
+              <span class="fp-k-t">赛制介绍</span>
+              <span class="fp-k-d">闯关、过线、奖励时间、倒地和读秒：规则配着大屏截图讲一遍。也有动画版，见下面「先看看」。</span>
+              <span class="fp-k-go">READ →</span>
+            </span>
+          </a>
+          <a class="key fp-key" href="./guide.html">
+            <span class="cap">
+              <span class="fp-k-top"><span class="stk stk-n"><b>03</b></span><span class="eng-en">Guide</span></span>
+              <span class="fp-k-t">使用教程</span>
+              <span class="fp-k-d">怎么用这套工具办一场：建房、开大屏、评委扫码、主控台热键、出了岔子怎么办。</span>
+              <span class="fp-k-go">READ →</span>
+            </span>
+          </a>
+        </div>
+      </nav>
+
+      <section class="pn fp-more" aria-label="先看看">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <span class="eng">先看看<span class="eng-en">Preview</span></span>
+        <a class="key lit lit-white" href="./explain.html"><span class="cap"><span class="lg">规则动画（放给观众看）<small>赛前投在大屏上，约 4 分钟讲完赛制</small></span></span></a>
+        <a class="key" href="./tour.html"><span class="cap"><span class="lg">全流程导览<small>一个页面看完一整场，约 2 分半</small></span></span></a>
+        <a class="key" href="./screen.html?demo"><span class="cap"><span class="lg">大屏演示<small>自动演一场，一直循环</small></span></span></a>
+        <a class="key" href="./sounds.html"><span class="cap"><span class="lg">音效试听<small>大屏上的每个提示音</small></span></span></a>
+        <a class="key" href="./sim.html"><span class="cap"><span class="lg">多窗口模拟器<small>一台电脑上自己当主持人和评委，从建房跑一遍</small></span></span></a>
+      </section>
+    </main>
+    <script type="module" src="/src/srcx/home/main.ts"></script>
   </body>
 </html>

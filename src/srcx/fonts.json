@@ -12,6 +12,12 @@
     "src/srcx/sounds/**/*.css",
     "src/srcx/tour/**/*.ts",
     "src/srcx/tour/**/*.css",
+    "src/srcx/sim/**/*.ts",
+    "src/srcx/sim/**/*.css",
+    "src/srcx/home/**/*.ts",
+    "src/srcx/home/**/*.css",
+    "src/srcx/explain/**/*.ts",
+    "src/srcx/explain/**/*.css",
     "src/srcx/shared/**/*.ts",
     "src/srcx/transport/**/*.ts",
     "src/srcx/room/**/*.ts",
@@ -19,7 +25,10 @@
     "srcx-server/src/*.ts",
     "srcx/*.html"
   ],
-  "exclude": ["src/srcx/**/demo*.ts", "src/srcx/**/test/**"],
+  "exclude": [
+    "src/srcx/**/demo*.ts",
+    "src/srcx/**/test/**"
+  ],
   "strip_comments": true,
   "extra": "0123456789:：×·→←↑↓▲▼",
   "out": "src/srcx/fonts",
@@ -42,6 +51,23 @@
       "from": "https://github.com/google/fonts/tree/main/ofl/notosanssc (NotoSansSC[wght].ttf)",
       "license": "OFL-1.1 (Reserved Font Name 'Source', renamed in the subset)",
       "rename": "SRCX CN"
+    },
+    {
+      "file": "srcx-cn-judge.woff2",
+      "src": "字体源/noto-sans-sc/NotoSansSC[wght].ttf",
+      "from": "https://github.com/google/fonts/tree/main/ofl/notosanssc (NotoSansSC[wght].ttf)",
+      "license": "OFL-1.1 (Reserved Font Name 'Source', renamed in the subset)",
+      "rename": "SRCX CN",
+      "text": [
+        "src/srcx/judge/**/*.ts",
+        "src/srcx/judge/**/*.tsx",
+        "src/srcx/judge/**/*.css",
+        "src/srcx/shared/**/*.ts",
+        "src/srcx/transport/**/*.ts",
+        "src/srcx/engine/*.ts",
+        "srcx-server/src/*.ts",
+        "srcx/judge.html"
+      ]
     }
   ]
 }

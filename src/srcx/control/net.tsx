@@ -23,7 +23,7 @@ export const LINK_NAME: Record<NetInfo['link'], string> = {
 export function screenLink(creds: RemoteCreds | null, net?: NetInfo | null): string | null {
   const key = creds?.screenKey ?? net?.screenKey;
   const room = creds?.roomId ?? net?.roomId;
-  return key && room ? pageUrl('index.html', { room, key }) : null;
+  return key && room ? pageUrl('screen.html', { room, key }) : null;
 }
 
 /** 座位 token：服务器在座位状态里发给主控台；建房那台电脑还记着建房时的 */

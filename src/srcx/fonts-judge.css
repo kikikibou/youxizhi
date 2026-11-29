@@ -1,0 +1,29 @@
+/* 评委手机页用的字体：和 fonts.css 一样，只是中文子集只扫评委页用到的字（手机流量，越小越好）。 */
+/* 「双人成行」三端共用的正式字体（子集，跟站点一起托管，不走 CDN）。
+   生成：python -I scripts/subset-fonts.py src/srcx/fonts.json；改了文案后加 --check 检查有没有缺字。
+   swap：字体到之前先用后备字体，不留白（大屏到了以后重新量数字尺寸，见 screen/main.ts）。 */
+
+@font-face {
+  font-family: 'B612';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/srcx-lat.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Martian Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/srcx-mono.woff2') format('woff2');
+}
+
+/* Noto Sans SC 的子集（可变字重）。原字体声明了保留字体名，子集改名为 SRCX CN */
+@font-face {
+  font-family: 'SRCX CN';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/srcx-cn-judge.woff2') format('woff2');
+}

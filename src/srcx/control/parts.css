@@ -23,7 +23,9 @@
   --red-ink: #3a0703;
   --orange-ink: #3a1100;
   /* 运行时文字（辩题、人名、立场字）一律系统字体 */
-  --sys: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  /* 运行时的字（辩题、人名、立场字、比赛名）：和刻字同一套 Noto Sans SC。子集里有的字用子集，没有的按需加载
+     @fontsource-variable/noto-sans-sc 的分片（跟站点一起托管，只下载用到的那几片）；都没有才落到系统字体 */
+  --sys: 'SRCX CN', 'Noto Sans SC Variable', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
   /* 面板刻字 */
   --cn: 'SRCX CN', var(--sys);
   --lat: 'B612', 'Segoe UI', Arial, sans-serif;

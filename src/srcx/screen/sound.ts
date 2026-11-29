@@ -1,30 +1,36 @@
 /**
  * 大屏音效（试听页是 /srcx/sounds.html）。全部用 WebAudio 现场合成，不带音频文件。
  *
- * - 三套：a 舱内提示（柔和的钟声，带一点短混响）、b 仪表蜂鸣（干净、短促的滤波方波）、c 和弦（暖一些的叠音，大事件是一个短和弦）。
- *   站主 2026-11-29 选了 a，并要求来票「更多一点、有情绪」：a 的来票是一级一级往上走的钟声，越接近过线越亮（见 voteA）。
+ * - 三套：a 舱内提示（软槌敲木琴，暖一点、长一点的混响 + 左右来回的回声）、b 仪表蜂鸣（干净、短促的滤波方波）、c 和弦（暖一些的叠音，大事件是一个短和弦）。
+ *   站主 2026-11-29 选了 a，并要求来票「更多一点、有情绪」：a 的来票是三个音往上走的小琶音，一票比一票高，越接近过线越亮、越厚（见 voteA）；
+ *   大事件也跟着往上做了一步：一小句旋律 + 铺底的持续音 + 尾巴上的亮音，不再是单个和弦。
+ *   同一天站主又说「后面有点尖、有点干、像 MIDI」：a 改成软槌的木琴声（mallet），整体压低（来票最高 B5，2.5 kHz 以上几乎没有），
+ *   空间换成暖一点的长混响 + 乒乓回声，铺底换成三只略微走开的声部（swell）。抽题时跟着辩题屏的滚轮「嗒嗒」（reelTicks）。
+ *   b、c 只留着对比，没跟着改。
  * - 大屏默认用 a、来票声开着（soundFromQuery）。?sound=off 不出声；?sound=b / c 换一套对比；
  *   &votes=0 关掉来票声；&vol=0 到 100 是音量（默认 80）。
  * - 浏览器不许网页自己出声：第一次点按 / 按键（主控按 F 全屏、双击）时才建 AudioContext。解锁之前的事件直接丢掉，不攒着补播。
- * - 基音都在 300 到 3000 Hz 一带，总线上再高通 280 Hz、低通 4.5 kHz、轻压缩：笔记本喇叭和礼堂音箱都放得出来，没有低频轰鸣，也不刺耳。
+ * - 基音都在 250 到 2000 Hz 一带（a 的来票、续引信不过 1 kHz），总线上再高通 280 Hz、低通 4.5 kHz、轻压缩：笔记本喇叭和礼堂音箱都放得出来，没有低频轰鸣，也不刺耳。
  *
  * 事件怎么变成声音（frame，每帧调一次）：
  * - 引擎发出的事件（收到的 + 本机预知的到点事件，就是 Model.timeline，和动效用的是同一份）里只播「离现在 1.5 秒以内」的，
  *   按「类型 + 哪一方 / 哪个座位 + 票数」去重：本机预知的和后来收到的是同一件事，时刻一样（最多差一点浮点误差）。
  *   重连时补发的两分钟旧事件因此一个都不会播。
- * - 三样没有对应事件的，按每一帧的状态推出来：读秒的每一秒（跟着 graceElapsed 走：暂停就停，复活 / 失败 / 换阶段就没了）、
- *   时间告急（发言方的时间跌破 lowTimeSeconds 那一下）、复活（奖励时间里倒地方被回血：引擎 revive 事件的时刻不准，和画面一样看「倒地 → 有时间」这一下）。
- * - 主控手动兜底（改时间引起的倒地 / 复活、减票、撤销）不出声，跟画面不播动效一致。回票、换人发言不出声。
+ * - 四样没有对应事件的，按每一帧的状态推出来：读秒的每一秒（跟着 graceElapsed 走：暂停就停，复活 / 失败 / 换阶段就没了）、
+ *   时间告急（发言方的时间跌破 lowTimeSeconds 那一下）、复活（奖励时间里倒地方的剩余时间回复：引擎 revive 事件的时刻不准，和画面一样看「倒地 → 有时间」这一下）、
+ *   最后 5 秒倒数（发言方的时间真的在走、往下跨过 5、4、3、2、1 秒时各一下，见 frame）。
+ * - 主控手动兜底（改时间引起的倒地 / 复活 / 跨过的倒数秒、减票、撤销）不出声，跟画面不播动效一致。回票、换人发言不出声。
  */
 
 import { currentThreshold, graceRemaining, isDown, isLowTime, type Emitted, type Side, type State } from '../engine/index.ts';
 import type { Feed } from '../transport/host.ts';
+import { ROLL_MS } from './reel.ts';
 
 export type SetId = 'a' | 'b' | 'c';
 export const SET_IDS: readonly SetId[] = ['a', 'b', 'c'];
 export const isSetId = (x: string): x is SetId => (SET_IDS as readonly string[]).includes(x);
 
-/** 音效。不等于引擎事件：过关分普通 / 完美，来票分闯关 / 奖励时间，读秒每一秒、告急、复活是推出来的 */
+/** 音效。不等于引擎事件：过关分普通 / 完美，来票分闯关 / 奖励时间，读秒每一秒、告急、复活、倒数是推出来的 */
 export type Cue =
   | 'matchStart'
   | 'draw'
@@ -45,9 +51,11 @@ export type Cue =
   | 'grace'
   | 'graceTick'
   | 'graceLast'
-  | 'lowTime';
+  | 'lowTime'
+  | 'countdown'
+  | 'countdownLast';
 
-/** 音效的参数。来票：k = 这是第几票，n = 过线票数；续引信：k = 现在几格，n = 格数上限。别的音效不用 */
+/** 音效的参数。来票：k = 这是第几票，n = 过线票数；续引信：k = 现在几格，n = 格数上限；倒数：k = 还剩几秒，n = 从几秒开始倒数。别的音效不用 */
 export interface CueArg {
   k?: number;
   n?: number;
@@ -59,8 +67,22 @@ const FRESH = 1500;
 const AHEAD = 1000;
 /** 同一件事的两份（本机预知的、收到的）时刻差这么多以内算同一个（毫秒） */
 const SAME = 400;
+/** 跳题以后大屏先亮多久「正方跳题」再滚出新题（秒，render-console.ts 的 topicTarget） */
+const SKIP_HOLD = 1.5;
 const SIDES: readonly Side[] = ['pro', 'con'];
 const DEFAULT_VOLUME = 0.8;
+
+/** 倒数：发言方的时间走到最后这么多秒，每跨过一秒响一下 */
+const COUNT_FROM = 5;
+/**
+ * 这一帧的时间比上一帧少的量，超过「两帧之间过去的时间 + 这么多」就当成是跳过去的（主控改时间），不倒数（毫秒）。
+ * 留的余量给网络延迟（换人发言的消息晚到一点，时间会一下子少一截）和校钟
+ */
+const JUMP_SLACK = 500;
+/** 跨过那一秒已经这么久了就不补响（标签页在后台、卡了一下）（毫秒） */
+const LATE = 400;
+/** 响过某一秒以后，时间回升到那一秒之上这么多，才能重新倒数（毫秒）：免得校钟的小抖动把同一秒响两遍 */
+const REARM = 300;
 
 /* ================================================================== 合成 */
 
@@ -70,16 +92,26 @@ interface Out {
   dry: AudioNode;
   /** 送混响 */
   wet: AudioNode;
+  /** 送乒乓回声（只有 a 有；没有就是 null） */
+  echo: AudioNode | null;
   /** b 组用的软方波 */
   wave: PeriodicWave;
 }
 
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+const clampN = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+/** -1 到 1 之间的随机数（人手敲的那点不齐） */
+const jitter = () => Math.random() * 2 - 1;
 
-// 音名（MIDI 号），D 大调一带。最低 G4 ≈ 392 Hz
+// 音名（MIDI 号），D 大调一带。总线高通 280 Hz：B3、D4 的基音会弱一点，靠槌音的 4 倍音听出来
+const B3 = 59;
+const D4 = 62;
+const E4 = 64;
+const Fs4 = 66;
 const G4 = 67;
 const A4 = 69;
 const B4 = 71;
+const Cs5 = 73;
 const D5 = 74;
 const E5 = 76;
 const Fs5 = 78;
@@ -100,31 +132,94 @@ function env(p: AudioParam, t: number, g: number, atk: number, tau: number): num
   return t + atk + tau * 8;
 }
 
-function send(o: Out, n: AudioNode) {
+/** 接到干声和混响；echo = 也送乒乓回声（这一套有的话） */
+function send(o: Out, n: AudioNode, echo = false) {
   n.connect(o.dry);
   n.connect(o.wet);
+  if (echo && o.echo) n.connect(o.echo);
 }
 
-/** a 组：钟声。几个正弦泛音（倍数、响度、衰减比例），越高的散得越快；超过 4.2 kHz 的泛音不要 */
-const BELL: readonly [number, number, number][] = [
+/** 摆到左右哪边（-1 到 1）；浏览器不支持就不摆。返回接下去的那个节点 */
+function panned(ctx: BaseAudioContext, n: AudioNode, pan: number): AudioNode {
+  const ac = ctx as BaseAudioContext & { createStereoPanner?: () => StereoPannerNode };
+  if (!ac.createStereoPanner) return n;
+  const sp = ac.createStereoPanner();
+  sp.pan.value = clampN(pan, -1, 1);
+  n.connect(sp);
+  return sp;
+}
+
+/** 一小段白噪声（每个 AudioContext 共用一份）：槌头、嗖 */
+const NOISE = new WeakMap<BaseAudioContext, AudioBuffer>();
+function noise(ac: BaseAudioContext): AudioBuffer {
+  let b = NOISE.get(ac);
+  if (!b) {
+    b = ac.createBuffer(1, Math.ceil(ac.sampleRate * 0.5), ac.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    NOISE.set(ac, b);
+  }
+  return b;
+}
+
+/**
+ * a 组的声音：软槌敲木琴 / 马林巴。泛音（倍数、响度、衰减比例）：基音，一点二倍音（共鸣管的暖），
+ * 调准的 4 倍音（木琴的「木」味），很快散掉的 10 倍音。高泛音按频率往下压（softTop），2.5 kHz 以上几乎没有，
+ * 所以高音区也不尖；越往高越接近一个圆的正弦，靠槌头那一下和后面的空间听出是「敲」的。
+ */
+const MALLET: readonly [number, number, number][] = [
   [1, 1, 1],
-  [2, 0.3, 0.45],
-  [3.01, 0.1, 0.3],
-  [4.18, 0.04, 0.2],
+  [2, 0.06, 0.5],
+  [4, 0.3, 0.3],
+  [9.9, 0.07, 0.1],
 ];
-function bell(o: Out, t: number, m: number, g: number, len: number, partials = 4) {
-  const f = hz(m);
-  for (const [r, a, d] of BELL.slice(0, partials)) {
-    if (f * r > 4200) break;
-    const osc = o.ac.createOscillator();
-    osc.frequency.value = f * r;
-    const v = o.ac.createGain();
-    const end = env(v.gain, t, g * a, 0.01, (len * d) / 5);
-    osc.connect(v);
-    send(o, v);
-    osc.start(t);
+/** 泛音过 2 kHz 往下压：2 kHz 剩一半，2.5 kHz 剩 0.3，4 kHz 剩 6% */
+const softTop = (f: number) => 1 / (1 + (f / 2000) ** 4);
+
+/**
+ * 敲一个音。g 响度，len 长度（秒，和以前的钟声差不多的意思：越大尾巴越长；高音自然短一点），
+ * hard = 槌有多硬（0 到 1：越硬，4 倍音和槌头声越多；倒数用硬的，铺底的亮点用 0），echo = 送不送回声。
+ * 每个音有一点不齐：音高 ±4 音分、轻重 ±6%、晚 0 到 4 毫秒；左右按音高摆开一点（低的偏左、高的偏右，像站在琴前面听）。
+ */
+function mallet(o: Out, t: number, m: number, g: number, len: number, hard = 0.5, echo = true) {
+  const ac = o.ac;
+  const t0 = t + Math.random() * 0.004;
+  const f = hz(m) * 2 ** ((jitter() * 4) / 1200);
+  const gg = g * (1 + jitter() * 0.06);
+  const life = len * clampN(1.2 - (m - 74) / 40, 0.75, 1.45);
+  const sum = ac.createGain();
+  let end = t0;
+  for (const [r, a, d] of MALLET) {
+    const fr = f * r;
+    const amp = r === 1 ? 1 : a * softTop(fr) * (r === 4 ? 0.55 + 0.9 * hard : r > 4 ? hard : 1);
+    if (amp < 0.003 || fr > 6000) continue;
+    const osc = ac.createOscillator();
+    // 敲下去的一瞬间略高一点，二十几毫秒落到准音（木头被敲的那点「活」）
+    osc.frequency.setValueAtTime(fr * 1.005, t0);
+    osc.frequency.exponentialRampToValueAtTime(fr, t0 + 0.025);
+    const v = ac.createGain();
+    end = Math.max(end, env(v.gain, t0, gg * amp, 0.004, (life * d) / 5));
+    osc.connect(v).connect(sum);
+    osc.start(t0);
     osc.stop(end);
   }
+  // 槌头碰到木头：十来毫秒的噪声，带通在基音两倍附近（不过 1.8 kHz），再低通一道，不出 2.5 kHz
+  if (hard > 0) {
+    const src = ac.createBufferSource();
+    src.buffer = noise(ac);
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = Math.min(1800, f * 2);
+    bp.Q.value = 1.2;
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2400;
+    const v = ac.createGain();
+    env(v.gain, t0, gg * 0.5 * hard, 0.0008, 0.006);
+    src.connect(bp).connect(lp).connect(v).connect(sum);
+    src.start(t0, Math.random() * 0.4, 0.06);
+  }
+  send(o, panned(ac, sum, clampN((m - 76) / 28, -0.4, 0.4) + jitter() * 0.05), echo);
 }
 
 /** b 组：仪表蜂鸣。软方波（奇次泛音减弱）过低通；起音 3 毫秒、平台、收音 15 毫秒。to = 滑到这个频率 */
@@ -183,18 +278,14 @@ function chord(o: Out, t: number, ms: readonly number[], g: number, len: number,
   ms.forEach((m, i) => pad(o, t + i * strum, m, g, len, atk));
 }
 
-/** 一小段带通噪声，中心频率从 f0 扫到 f1：光从评委的票位沿光导跑向票数条的那一下「嗖」 */
+/** 一小段带通噪声，中心频率从 f0 扫到 f1：光从评委的票位沿光导跑向票数条的那一下「嗖」（a 组都压在 2.2 kHz 以下，不嘶） */
 function swish(o: Out, t: number, f0: number, f1: number, dur: number, g: number) {
   const ac = o.ac;
-  const n = Math.ceil(ac.sampleRate * (dur + 0.06));
-  const buf = ac.createBuffer(1, n, ac.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
   const src = ac.createBufferSource();
-  src.buffer = buf;
+  src.buffer = noise(ac);
   const bp = ac.createBiquadFilter();
   bp.type = 'bandpass';
-  bp.Q.value = 5;
+  bp.Q.value = 4;
   bp.frequency.setValueAtTime(f0, t);
   bp.frequency.exponentialRampToValueAtTime(f1, t + dur);
   const v = ac.createGain();
@@ -203,119 +294,410 @@ function swish(o: Out, t: number, f0: number, f1: number, dur: number, g: number
   v.gain.linearRampToValueAtTime(0, t + dur + 0.05);
   src.connect(bp).connect(v);
   send(o, v);
-  src.start(t);
-  src.stop(t + dur + 0.06);
+  src.start(t, Math.random() * 0.3, dur + 0.06);
 }
 
-const clampN = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
-/** 光从票位跑到票数条要 110 毫秒（layout.ts 的 ARR）：钟声在光落地、格子亮起的那一刻响 */
+/** 光从票位跑到票数条要 110 毫秒（layout.ts 的 ARR）：槌音在光落地、格子亮起的那一刻响 */
 const LAND = 0.11;
 
-/** 来票的音阶：D 大调一级一级往上。第一票 D5，只差一票时到 E6；过线的琶音从 D5 起，正好把这一路接住 */
-const LADDER = [D5, E5, Fs5, G5, A5, B5, Cs6, D6, E6];
+/* ---- a 组的几样小零件 ---- */
+
+/** 一串槌音：ms 依次相隔 gap 秒敲；g 是每个音的响度（一个数 = 都一样） */
+function arp(o: Out, t: number, ms: readonly number[], g: number | readonly number[], len: number, gap: number, hard = 0.5) {
+  ms.forEach((m, i) => mallet(o, t + i * gap, m, typeof g === 'number' ? g : g[i], len, hard));
+}
 
 /**
- * a 的来票（闯关阶段）。这是比赛里有情绪的时刻：评委一票一票把双方往过线推。
- * - 光跑过去时一声轻轻的「嗖」，落地时一记钟声，下面垫一个四度的和声；
- * - 第几票决定音高：一票比一票高；越接近过线，钟声越响、尾巴越长，过半以后再加一个高八度的亮点；
- * - 只差一票时：落地后再挂两个音（B5、A5），和 E6 一起悬在那里，等过线的琶音把它落回 D 大调。
+ * a 组的铺底：三只差几个音分的声部（两只正弦分在左右，中间一只柔一点的三角波过低通），慢慢拍动、慢起音、长衰减。
+ * 给大事件加厚度和「流动」感，自己听不出音头；只送混响，不送回声。总线高通 280 Hz，所以厚度靠 D4 到 A5 这一段的中音。
+ * trem（0 到 1）= 像颤音琴的马达那样轻轻一抖一抖（差一票悬着的那一下用）
+ */
+function swell(o: Out, t: number, m: number, g: number, len: number, atk = 0.08, trem = 0) {
+  const ac = o.ac;
+  const f = hz(m);
+  const v = ac.createGain();
+  const end = env(v.gain, t, g, atk, len / 5);
+  let out: AudioNode = v;
+  if (trem > 0) {
+    const tg = ac.createGain();
+    tg.gain.value = 1 - trem / 2;
+    const lfo = ac.createOscillator();
+    lfo.frequency.value = 5.2;
+    const depth = ac.createGain();
+    depth.gain.value = trem / 2;
+    lfo.connect(depth).connect(tg.gain);
+    lfo.start(t);
+    lfo.stop(end);
+    v.connect(tg);
+    out = tg;
+  }
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = Math.min(1800, f * 2.5);
+  lp.Q.value = 0.3;
+  lp.connect(v);
+  const voices: readonly [number, OscillatorType, number, number][] = [
+    [-7, 'sine', 0.45, -0.35],
+    [7, 'sine', 0.45, 0.35],
+    [0, 'triangle', 0.3, 0],
+  ];
+  for (const [det, type, a, pan] of voices) {
+    const osc = ac.createOscillator();
+    osc.type = type;
+    osc.frequency.value = f;
+    osc.detune.value = det + jitter() * 2;
+    const k = ac.createGain();
+    k.gain.value = a;
+    osc.connect(k);
+    if (type === 'triangle') k.connect(lp);
+    else panned(ac, k, pan).connect(v);
+    osc.start(t);
+    osc.stop(end);
+  }
+  send(o, out);
+}
+
+/** 尾巴上的一点亮光：几个很轻、很软的高音（槌是软的，几乎只剩基音），一个接一个，一个比一个轻 */
+function glint(o: Out, t: number, ms: readonly number[], g: number, gap = 0.09) {
+  ms.forEach((m, i) => mallet(o, t + i * gap, m, g * (1 - 0.15 * i), 0.9, 0));
+}
+
+/* ---- a 的来票 ---- */
+
+/**
+ * 来票的小琶音（第 1 票到差两票）：三个音往上走，最上面那个音一票比一票高：G4 → A5（默认 11 票过线时一票一级、不重复）。
+ * 底下的和声跟着走：G – D – G – A – D – A – Bm – G – D（D 大调的 IV I IV V I V vi IV I），像一句一直往上爬的旋律。
+ * 音高按「第几票 / 过线票数」排：评委多了、过线票数大了，只是每一级之间的票多一些，最高还是这一格（差一票是 B5），不会被推得更高。
+ */
+const VOTE_FIG: readonly (readonly [number, number, number])[] = [
+  [B3, D4, G4],
+  [D4, Fs4, A4],
+  [D4, G4, B4],
+  [E4, A4, Cs5],
+  [Fs4, A4, D5],
+  [A4, Cs5, E5],
+  [B4, D5, Fs5],
+  [B4, D5, G5],
+  [D5, Fs5, A5],
+];
+/** 各级和声的根音（铺底用），和 VOTE_FIG 一一对应 */
+const VOTE_ROOT = [G4, D4, G4, A4, D4, A4, B4, G4, D5];
+/** 差一票：C#5、G5、B5 往上，底下垫 A4 —— A 的属九（3、7、9 音），悬着不落地。过线从 D 起：C#→D、G→F#、B→A，正好接回 D 大调 */
+const VOTE_HANG = [Cs5, G5, B5] as const;
+
+/**
+ * a 的来票（闯关阶段）。这是比赛里有情绪的时刻：评委一票一票把双方往过线推，声音跟着一级一级往上走，但比过线轻（辩手正在说话）。
+ * - 光跑过去时一声轻轻的「嗖」，落地时三个音的小琶音（前两个轻、最上面的最响），整个手势 0.2 到 0.3 秒；
+ * - 越接近过线：音越高、琶音越快一点、槌越硬（木头味更足，2.5 kHz 以上照样压着）、尾巴越长，铺底越厚（过半以后多一个五度）；
+ * - 只差一票时：停在 A 的属九上，再轻轻挂两个音（E5、A4），底下的 A4 像颤音琴那样一抖一抖，悬在那里，等过线把它落回 D 大调。
  */
 function voteA(o: Out, t: number, x: CueArg) {
   const n = Math.max(3, x.n ?? 11);
   const k = clampN(x.k ?? 1, 1, n - 1);
+  /** 0 = 第一票，1 = 差一票 */
   const p = (k - 1) / (n - 2);
-  const m = LADDER[Math.round(p * (LADDER.length - 1))];
+  const hang = k === n - 1;
+  const i = n > 3 ? Math.min(VOTE_FIG.length - 1, Math.round(((k - 1) / (n - 3)) * (VOTE_FIG.length - 1))) : 0;
+  const fig = hang ? VOTE_HANG : VOTE_FIG[i];
+  const root = hang ? A4 : VOTE_ROOT[i];
   const land = t + LAND;
-  swish(o, t, 900, 2400 + 1000 * p, LAND, 0.05 + 0.04 * p);
-  bell(o, land, m, 0.11 + 0.08 * p, 0.9 + 0.8 * p, 3);
-  bell(o, land + 0.012, m - 5, 0.045 + 0.035 * p, 0.8 + 0.6 * p, 2);
-  if (p >= 0.5) bell(o, land + 0.035, m + 12, 0.025 + 0.05 * (p - 0.5), 0.5 + 0.4 * p, 1);
-  if (k === n - 1) {
-    bell(o, land + 0.2, B5, 0.07, 1.6, 2);
-    bell(o, land + 0.26, A5, 0.06, 1.8, 2);
+  const gap = 0.09 - 0.02 * p;
+  const g = 0.115 + 0.097 * p;
+  const hard = 0.3 + 0.5 * p;
+  swish(o, t, 600, 1500 + 700 * p, LAND, 0.04 + 0.03 * p);
+  mallet(o, land, fig[0], g * 0.55, 0.55 + 0.4 * p, hard * 0.7);
+  mallet(o, land + gap, fig[1], g * 0.72, 0.65 + 0.5 * p, hard * 0.85);
+  mallet(o, land + 2 * gap, fig[2], g, 0.9 + 0.9 * p, hard);
+  swell(o, land, root, 0.01 + 0.026 * p, 0.7 + 1.0 * p, 0.04, hang ? 0.45 : 0);
+  if (p >= 0.5) swell(o, land + 0.03, root + 7, 0.018 * p, 0.6 + 0.9 * p, 0.06);
+  if (hang) {
+    const end = land + 2 * gap;
+    mallet(o, end + 0.18, E5, 0.06, 1.8, 0.2);
+    mallet(o, end + 0.24, A4, 0.055, 2.0, 0.2);
   }
 }
 
 /**
- * a 的续引信（奖励时间里来票，引信加一格）：两个音往上一抬（四度 → 主音），像又添了一把火。
- * 引信越满音越高；正好续到满格时，再跟一串往上的亮音。
+ * a 的续引信（奖励时间里来票，引信加一格）：也是三个音往上的小琶音，和声一直在 D 大调的主和弦附近（过线以后就是「到家了」），
+ * 最上面那个音随引信变满往上走（D5 → A5），越满越亮越厚。正好续到满格时，再轻轻扬到 B5（和来票一样，最高不过 B5），D 大调铺开，尾巴上闪一串软的亮音。
  */
-const FUSE_LADDER = [A5, B5, Cs6, D6, E6, Fs6];
+const FUSE_FIG: readonly (readonly [number, number, number])[] = [
+  [Fs4, A4, D5],
+  [A4, Cs5, E5],
+  [A4, D5, Fs5],
+  [B4, D5, G5],
+  [D5, Fs5, A5],
+];
 function fuseA(o: Out, t: number, x: CueArg) {
   const n = Math.max(2, x.n ?? 30);
   const k = clampN(x.k ?? 12, 1, n);
   const p = (k - 1) / (n - 1);
-  const m = FUSE_LADDER[Math.round(p * (FUSE_LADDER.length - 1))];
+  const fig = FUSE_FIG[Math.round(p * (FUSE_FIG.length - 1))];
   const land = t + LAND;
-  swish(o, t, 700, 2200, LAND, 0.05);
-  bell(o, land, m - 5, 0.09, 0.6, 2);
-  bell(o, land + 0.075, m, 0.14, 1.2, 3);
-  if (k >= n) [m + 4, m + 7, m + 12].forEach((q, i) => bell(o, land + 0.2 + i * 0.06, q, 0.07, 1.2, 2));
+  const gap = 0.07;
+  const g = 0.14 + 0.055 * p;
+  const hard = 0.35 + 0.4 * p;
+  swish(o, t, 500, 1400 + 600 * p, LAND, 0.04);
+  mallet(o, land, fig[0], g * 0.55, 0.5, hard * 0.7);
+  mallet(o, land + gap, fig[1], g * 0.72, 0.65, hard * 0.85);
+  mallet(o, land + 2 * gap, fig[2], g, 0.95 + 0.5 * p, hard);
+  swell(o, land, D5, 0.014 + 0.024 * p, 0.8 + 0.6 * p, 0.04);
+  if (k >= n) {
+    const end = land + 2 * gap;
+    mallet(o, end + gap, B5, 0.1, 1.5, 0.3);
+    swell(o, end, Fs5, 0.03, 1.9, 0.1);
+    swell(o, end + 0.05, A4, 0.03, 1.9, 0.14);
+    glint(o, end + 0.3, [A5, B5, A5, Fs5], 0.045, 0.08);
+  }
 }
+
+/* ---- a 的抽题滚轮 ---- */
+
+/**
+ * 抽题时辩题屏像老虎机滚一下（reel.ts）：ROLL_MS（1.3 秒）里滚过 14 张题卡，位置 e(k) = 1 - (1-k)^3.4（再加一点回弹），先快后慢。
+ * 每过一张卡一下很轻的木头「嗒」，时刻和画面一样算（floor(e × 14) 每加 1 就是过了一张）；停住时一声小小的落定。
+ * reel.ts 的缓动、卡数改了，这里要跟着改
+ */
+const REEL_CARDS = 14;
+/** 每过一张卡的时刻（秒，从开始滚算起）：先是 30 毫秒一下，越来越稀，最后一张在 0.93 秒左右 */
+const REEL_TICKS: readonly number[] = (() => {
+  const e = (k: number) => (k < 1 ? 1 - (1 - k) ** 3.4 + 0.035 * Math.sin(Math.PI * k) * k * k : 1);
+  const out: number[] = [];
+  let c = 0;
+  for (let ms = 0; ms <= ROLL_MS; ms += 0.5) {
+    const now = Math.floor(e(ms / ROLL_MS) * REEL_CARDS + 1e-9);
+    for (; c < now; c++) out.push(ms / 1000);
+  }
+  return out;
+})();
+/** 滚轮的「嗒嗒嗒」：硬槌、极短、不带回声；后面越来越稀的几下稍微清楚一点 */
+function reelTicks(o: Out, t: number, g = 1) {
+  REEL_TICKS.forEach((at, i) => {
+    const u = i / Math.max(1, REEL_TICKS.length - 1);
+    mallet(o, t + at, E5, (0.022 + 0.026 * u) * g, 0.05 + 0.05 * u, 1, false);
+  });
+}
+/** 滚轮停住的时刻（秒） */
+const REEL_STOP = ROLL_MS / 1000;
 
 type Bank = Record<Cue, (o: Out, t: number, x: CueArg) => void>;
 
-/** a 舱内提示 */
-const BANK_A: Bank = {
+/** 整个音效一起调响 / 调轻：在干声、混响、回声的入口前各加一道增益 */
+function scaled(o: Out, x: number): Out {
+  const via = (n: AudioNode) => {
+    const g = o.ac.createGain();
+    g.gain.value = x;
+    g.connect(n);
+    return g;
+  };
+  return { ...o, dry: via(o.dry), wet: via(o.wet), echo: o.echo ? via(o.echo) : null };
+}
+/** 给一套音效里的几个乘上响度系数 */
+function trimmed(bank: Bank, trim: Partial<Record<Cue, number>>): Bank {
+  const out: Bank = { ...bank };
+  for (const cue of Object.keys(trim) as Cue[]) {
+    const fn = bank[cue];
+    const x = trim[cue] ?? 1;
+    out[cue] = (o, t, a) => fn(scaled(o, x), t, a);
+  }
+  return out;
+}
+
+/**
+ * a 舱内提示。声音是软槌敲的木琴（mallet）+ 铺底的持续音（swell）+ 尾巴上的软亮音（glint），放在一个暖一点、长一点的空间里，
+ * 再加一点左右来回的回声（makeChain）：克制、流动，不像游戏机，也不像干巴巴的电子音。
+ * 来票、续引信最高到 B5（约 990 Hz）；大事件可以短短地、轻轻地到 D6、F#6，A6 只在完美过关、通关的尾巴上闪一下。
+ * 响度从高到低：过线、过关、完美过关、通关 ＞ 倒地、失败、复活 ＞ 最后一格 ＞ 来票、倒数 ＞ 告急、读秒、轻提示。
+ */
+const BANK_A_RAW: Bank = {
   vote: voteA,
   fuse: fuseA,
-  crossed: (o, t) => [D5, A5, D6, Fs6].forEach((m, i) => bell(o, t + i * 0.085, m, 0.26 - i * 0.02, 1.5)),
+  // 过线：嗖地一下点着引信，D 大调的琶音 D5 → F#5 → A5 → D6（接住来票悬着的属九），底下 D4、A4 垫着，铺开 D 大调，尾巴上软软地闪两下
+  crossed: (o, t) => {
+    swish(o, t, 500, 2000, 0.16, 0.045);
+    arp(o, t, [D5, Fs5, A5, D6], [0.25, 0.2, 0.2, 0.16], 1.8, 0.07, 0.6);
+    mallet(o, t, D4, 0.2, 1.8, 0.5);
+    mallet(o, t + 0.01, A4, 0.13, 1.6, 0.4);
+    swell(o, t + 0.04, D5, 0.05, 2.6, 0.1);
+    swell(o, t + 0.1, A4, 0.045, 2.6, 0.15);
+    swell(o, t + 0.16, Fs5, 0.03, 2.4, 0.2);
+    glint(o, t + 0.5, [Fs6, D6], 0.04, 0.1);
+  },
+  // 最后一格：两下提醒，C#6 和 E5 一起敲（导音，不安定），第二下重一点、长一点；底下 A4 轻轻垫着
   lastCell: (o, t) => {
-    bell(o, t, Cs6, 0.22, 0.55);
-    bell(o, t + 0.24, Cs6, 0.22, 0.7);
+    mallet(o, t, Cs6, 0.2, 0.6, 0.6);
+    mallet(o, t, E5, 0.12, 0.55, 0.5);
+    mallet(o, t + 0.24, Cs6, 0.23, 0.85, 0.6);
+    mallet(o, t + 0.24, E5, 0.13, 0.8, 0.5);
+    swell(o, t, A4, 0.035, 1.1, 0.05);
   },
+  // 过关：一个安稳的收束，G 大调 → D 大调（四级到主和弦），D 大调那一下铺开，留一点余音
   cleared: (o, t) => {
-    [D5, Fs5, A5].forEach((m, i) => bell(o, t + i * 0.06, m, 0.18, 1.4));
-    bell(o, t + 0.24, D6, 0.24, 1.8);
+    arp(o, t, [G4, B4, D5, G5], [0.12, 0.13, 0.13, 0.17], 1.0, 0.04);
+    swell(o, t, G4, 0.04, 0.9, 0.04);
+    const t2 = t + 0.32;
+    arp(o, t2, [A4, D5, Fs5, A5], [0.17, 0.16, 0.16, 0.22], 2.0, 0.045);
+    mallet(o, t2, D4, 0.18, 2.0, 0.5);
+    swell(o, t2 + 0.03, D5, 0.05, 2.5, 0.08);
+    swell(o, t2 + 0.06, A4, 0.04, 2.3, 0.12);
+    glint(o, t2 + 0.45, [D6, A5], 0.04, 0.11);
   },
+  // 完美过关：比过关多一步，G → A → D（四级、五级、主和弦），上面的旋律 B5 → C#6 → D6 往上走，最后轻轻扬到 F#6，余音更长、亮音更多
   perfect: (o, t) => {
-    [D5, Fs5, A5, D6, Fs6].forEach((m, i) => bell(o, t + i * 0.07, m, 0.18, 1.8));
-    bell(o, t + 0.42, D6, 0.18, 2.2);
-    bell(o, t + 0.42, A6, 0.12, 2.2, 2);
+    arp(o, t, [G4, D5, G5], [0.1, 0.11, 0.12], 0.9, 0.035);
+    mallet(o, t + 0.05, B5, 0.16, 1.0);
+    swell(o, t, G4, 0.036, 0.8, 0.04);
+    arp(o, t + 0.27, [A4, E5, A5], [0.1, 0.11, 0.12], 0.9, 0.035);
+    mallet(o, t + 0.32, Cs6, 0.17, 1.0);
+    swell(o, t + 0.27, A4, 0.036, 0.8, 0.04);
+    const t3 = t + 0.56;
+    arp(o, t3, [A4, D5, Fs5, A5], [0.16, 0.15, 0.15, 0.17], 2.4, 0.04);
+    mallet(o, t3, D4, 0.18, 2.2, 0.5);
+    mallet(o, t3 + 0.06, D6, 0.21, 2.6);
+    swell(o, t3, D5, 0.05, 2.9, 0.08);
+    swell(o, t3 + 0.05, A4, 0.04, 2.7, 0.12);
+    swell(o, t3 + 0.1, Fs5, 0.028, 2.5, 0.2);
+    mallet(o, t3 + 0.3, Fs6, 0.07, 1.6, 0.1);
+    glint(o, t3 + 0.75, [A6, Fs6, D6, A5], 0.03, 0.1);
   },
+  // 通关：一整句，D → G → A → D（主、四、五、主），旋律 A5 → B5 → C#6 → D6 一步一步走回家；
+  // 最后 D 大调铺满，轻轻扬到 F#6，再一串软的亮光慢慢落下，余音两三秒
   won: (o, t) => {
-    [G5, B5, D6].forEach((m, i) => bell(o, t + i * 0.07, m, 0.16, 1.0));
-    [A5, Cs6, E6].forEach((m, i) => bell(o, t + 0.45 + i * 0.07, m, 0.16, 1.0));
-    [D5, Fs5, A5, D6, Fs6].forEach((m, i) => bell(o, t + 0.9 + i * 0.05, m, 0.17, 2.4));
+    const step = 0.4;
+    const chords: readonly (readonly number[])[] = [
+      [D4, A4, D5, Fs5],
+      [G4, B4, D5, G5],
+      [A4, Cs5, E5, A5],
+    ];
+    const tune = [A5, B5, Cs6];
+    const roots = [D5, G4, A4];
+    chords.forEach((c, i) => {
+      const at = t + i * step;
+      arp(o, at, c, [0.13, 0.08, 0.08, 0.08], 1.0, 0.025, 0.4);
+      mallet(o, at + 0.04, tune[i], 0.18, 1.1);
+      swell(o, at, roots[i], 0.035, 0.9, 0.05);
+    });
+    const t4 = t + 3 * step + 0.05;
+    arp(o, t4, [D4, A4, D5, Fs5, A5], [0.18, 0.12, 0.12, 0.11, 0.11], 2.6, 0.03);
+    mallet(o, t4 + 0.04, D6, 0.24, 2.8);
+    swell(o, t4, D5, 0.055, 3.1, 0.08);
+    swell(o, t4 + 0.05, A4, 0.045, 3.1, 0.14);
+    swell(o, t4 + 0.1, Fs5, 0.03, 2.9, 0.22);
+    mallet(o, t4 + 0.3, Fs6, 0.07, 1.8, 0.1);
+    glint(o, t4 + 0.85, [A6, Fs6, D6, A5], 0.032, 0.13);
   },
-  lost: (o, t) => [B5, G5, E5].forEach((m, i) => bell(o, t + i * 0.34, m, 0.21, 1.6)),
+  // 失败：往下走的小调，G5 → F#5 → D5 → B4（e 小调落到 b 小调，G 到 F# 是一声叹气），最后 b 小调铺开，慢慢暗下去
+  lost: (o, t) => {
+    mallet(o, t, G5, 0.2, 1.2, 0.4);
+    mallet(o, t + 0.02, E5, 0.1, 1.1, 0.3);
+    swell(o, t, E5, 0.032, 0.9, 0.06);
+    mallet(o, t + 0.4, Fs5, 0.2, 1.2, 0.4);
+    mallet(o, t + 0.42, D5, 0.1, 1.1, 0.3);
+    swell(o, t + 0.4, D5, 0.028, 1.0, 0.08);
+    mallet(o, t + 0.8, D5, 0.2, 1.3, 0.4);
+    const t4 = t + 1.2;
+    mallet(o, t4, B4, 0.22, 2.4, 0.4);
+    mallet(o, t4, B3, 0.15, 2.4, 0.5);
+    mallet(o, t4 + 0.03, D5, 0.09, 2.2, 0.3);
+    mallet(o, t4 + 0.06, Fs5, 0.08, 2.2, 0.3);
+    swell(o, t4, B4, 0.055, 2.9, 0.1);
+    swell(o, t4 + 0.06, Fs5, 0.03, 2.7, 0.18);
+    swell(o, t4 + 0.12, D5, 0.028, 2.7, 0.24);
+  },
+  // 倒地：往下一沉，A5（带 E5）落到 D5（带 A4、D4），顺着一声往下的「嗖」，底下一个空五度铺着，像一处舱段断了电
   down: (o, t) => {
-    bell(o, t, A5, 0.24, 0.9);
-    bell(o, t + 0.17, D5, 0.27, 1.2);
+    swish(o, t, 2000, 500, 0.3, 0.045);
+    mallet(o, t, A5, 0.22, 0.9, 0.5);
+    mallet(o, t, E5, 0.1, 0.8, 0.4);
+    mallet(o, t + 0.17, D5, 0.26, 1.4, 0.5);
+    mallet(o, t + 0.19, A4, 0.13, 1.3, 0.4);
+    mallet(o, t + 0.19, D4, 0.16, 1.5, 0.5);
+    swell(o, t + 0.17, D5, 0.045, 1.7, 0.03);
+    swell(o, t + 0.2, A4, 0.04, 1.7, 0.06);
   },
+  // 复活：和倒地正好反过来，往上的「嗖」，D5 → F#5 → A5 → D6 一路亮起来，底下 D 大调慢慢铺开
   revive: (o, t) => {
-    bell(o, t, D5, 0.21, 0.9);
-    bell(o, t + 0.15, A5, 0.23, 1.1);
+    swish(o, t, 500, 2000, 0.25, 0.04);
+    arp(o, t, [D5, Fs5, A5], [0.15, 0.16, 0.18], 1.0, 0.09);
+    mallet(o, t + 0.27, D6, 0.2, 1.5);
+    mallet(o, t, D4, 0.1, 1.4, 0.4);
+    swell(o, t + 0.05, D5, 0.035, 1.7, 0.15);
+    swell(o, t + 0.1, A4, 0.03, 1.7, 0.2);
+    glint(o, t + 0.55, [Fs6, D6], 0.035);
   },
   grace: (o, t) => {
-    bell(o, t, B5, 0.19, 0.6);
-    bell(o, t, E6, 0.14, 0.6);
+    mallet(o, t, B5, 0.21, 0.6, 0.5);
+    mallet(o, t, E6, 0.15, 0.6, 0.4);
   },
-  graceTick: (o, t) => bell(o, t, B5, 0.26, 0.22, 1),
-  graceLast: (o, t) => bell(o, t, E6, 0.27, 0.35, 2),
+  graceTick: (o, t) => mallet(o, t, B5, 0.28, 0.25, 0.3),
+  graceLast: (o, t) => mallet(o, t, E6, 0.29, 0.38, 0.4),
   lowTime: (o, t) => {
-    bell(o, t, Fs6, 0.11, 0.25, 1);
-    bell(o, t + 0.13, Fs6, 0.11, 0.3, 1);
+    mallet(o, t, Fs6, 0.12, 0.28, 0.2);
+    mallet(o, t + 0.13, Fs6, 0.12, 0.32, 0.2);
   },
-  topicStart: (o, t) => bell(o, t, D6, 0.15, 1.0),
+  // 倒数（剩 5、4、3、2 秒）：硬一点的槌，D5 和 A5 一起敲，短、脆、不带回声（读秒是 B5 单音，分得开），剩得越少越响一点
+  countdown: (o, t, x) => {
+    const u = (5 - clampN(x.k ?? 3, 2, 5)) / 3;
+    mallet(o, t, A5, 0.24 + 0.05 * u, 0.42, 1, false);
+    mallet(o, t, D5, 0.17 + 0.035 * u, 0.42, 1, false);
+  },
+  // 倒数最后 1 秒：往上一格（A5 + D6，底下 D5），长一点；下一下就是倒地
+  countdownLast: (o, t) => {
+    mallet(o, t, D6, 0.27, 0.65, 1, false);
+    mallet(o, t, A5, 0.2, 0.6, 1, false);
+    mallet(o, t, D5, 0.17, 0.6, 1, false);
+  },
+  topicStart: (o, t) => mallet(o, t, D6, 0.17, 1.0),
+  // 抽题：辩题屏滚一下，每过一张题卡轻轻「嗒」一下、越来越慢；停住时 D5、A5 轻轻落定
   draw: (o, t) => {
-    bell(o, t, A5, 0.08, 0.5, 2);
-    bell(o, t + 0.08, D6, 0.08, 0.6, 2);
+    reelTicks(o, t);
+    const s = t + REEL_STOP;
+    mallet(o, s, D5, 0.09, 0.9, 0.4);
+    mallet(o, s + 0.05, A5, 0.08, 1.0, 0.4);
+    swell(o, s, D5, 0.016, 1.2, 0.05);
   },
-  matchStart: (o, t) => [D5, A5, E6].forEach((m, i) => bell(o, t + i * 0.12, m, 0.14, 1.5)),
+  // 开赛（同时抽出第一题，辩题屏也滚）：按下去先起一层铺底，跟着滚轮「嗒嗒」，停住的那一下才是开赛的三个音 D5 → A5 → E6
+  matchStart: (o, t) => {
+    swell(o, t, D5, 0.03, 1.6, 0.25);
+    swell(o, t + 0.05, A4, 0.026, 1.6, 0.3);
+    reelTicks(o, t, 0.9);
+    [D5, A5, E6].forEach((m, i) => mallet(o, t + REEL_STOP + i * 0.12, m, 0.16, 1.5));
+  },
   skip: (o, t) => {
-    bell(o, t, D6, 0.1, 0.4, 2);
-    bell(o, t + 0.1, A5, 0.1, 0.5, 2);
+    mallet(o, t, D6, 0.11, 0.4, 0.4);
+    mallet(o, t + 0.1, A5, 0.11, 0.5, 0.4);
   },
   pause: (o, t) => {
-    bell(o, t, B5, 0.08, 0.4, 2);
-    bell(o, t + 0.09, Fs5, 0.08, 0.5, 2);
+    mallet(o, t, B5, 0.09, 0.4, 0.4);
+    mallet(o, t + 0.09, Fs5, 0.09, 0.5, 0.4);
   },
   resume: (o, t) => {
-    bell(o, t, Fs5, 0.08, 0.4, 2);
-    bell(o, t + 0.09, B5, 0.08, 0.5, 2);
+    mallet(o, t, Fs5, 0.09, 0.4, 0.4);
+    mallet(o, t + 0.09, B5, 0.09, 0.5, 0.4);
   },
 };
+
+/** a 的响度微调（renderCue 离线量过）：大事件比最后一票高 3 dB 左右，倒数、告急、轻提示听得清但不抢 */
+const BANK_A = trimmed(BANK_A_RAW, {
+  crossed: 1.27,
+  cleared: 1.2,
+  perfect: 1.16,
+  won: 1.2,
+  lost: 1.12,
+  down: 1.05,
+  revive: 1.18,
+  lastCell: 1.25,
+  countdown: 1.4,
+  countdownLast: 1.4,
+  lowTime: 1.35,
+  grace: 1.2,
+  graceTick: 1.08,
+  graceLast: 1.2,
+  topicStart: 1.2,
+  skip: 1.2,
+  pause: 1.2,
+  resume: 1.2,
+});
 
 /** b 仪表蜂鸣：音高都在 1 kHz 的整比上（750 / 1000 / 1250 / 1500 / 2000） */
 const BANK_B: Bank = {
@@ -363,6 +745,8 @@ const BANK_B: Bank = {
     beep(o, t, 1500, 0.045, 0.085);
     beep(o, t + 0.1, 1500, 0.045, 0.085);
   },
+  countdown: (o, t) => beep(o, t, 1250, 0.05, 0.13),
+  countdownLast: (o, t) => beep(o, t, 2000, 0.09, 0.15),
   topicStart: (o, t) => beep(o, t, 1000, 0.14, 0.11),
   draw: (o, t) => beep(o, t, 1500, 0.04, 0.085),
   matchStart: (o, t) => [750, 1000, 1500].forEach((f, i) => beep(o, t + i * 0.13, f, i === 2 ? 0.18 : 0.08, 0.15)),
@@ -417,6 +801,8 @@ const BANK_C: Bank = {
     chord(o, t, [Fs5, B5], 0.055, 0.3, 0, 0.005);
     chord(o, t + 0.15, [Fs5, B5], 0.055, 0.35, 0, 0.005);
   },
+  countdown: (o, t) => chord(o, t, [A5, D6], 0.1, 0.3, 0, 0.005),
+  countdownLast: (o, t) => chord(o, t, [D6, A6], 0.11, 0.5, 0, 0.005),
   topicStart: (o, t) => chord(o, t, [D5, A5], 0.09, 1.1, 0.02),
   draw: (o, t) => pluck(o, t, A5, 0.09, 0.55),
   matchStart: (o, t) => chord(o, t, [D5, A5, E6], 0.09, 1.7, 0.06),
@@ -436,9 +822,19 @@ const BANK_C: Bank = {
 
 const BANKS: Record<SetId, Bank> = { a: BANK_A, b: BANK_B, c: BANK_C };
 
-/** 每套的「舱」：混响长度（秒）、送多少、整套的响度补偿（离线量过：三套的大事件响度差不多齐） */
-const ROOM: Record<SetId, { sec: number; send: number; trim: number }> = {
-  a: { sec: 1.2, send: 0.22, trim: 1 },
+/**
+ * 每套的「舱」：混响长度（秒）、送多少、整套的响度补偿（离线量过：三套的大事件响度差不多齐）。
+ * a 另有：warm = 用暖一点、长一点的混响（warmImpulse）；echo = 乒乓回声（左右来回，time 秒一下，fb 每下剩多少，level 多响，lp 每下过一道低通）
+ */
+interface RoomDef {
+  sec: number;
+  send: number;
+  trim: number;
+  warm?: boolean;
+  echo?: { time: number; fb: number; level: number; lp: number };
+}
+const ROOM: Record<SetId, RoomDef> = {
+  a: { sec: 2.3, send: 0.26, trim: 1, warm: true, echo: { time: 0.23, fb: 0.3, level: 0.2, lp: 2000 } },
   b: { sec: 0.5, send: 0.06, trim: 1 },
   c: { sec: 1.7, send: 0.28, trim: 1.8 },
 };
@@ -455,6 +851,27 @@ function impulse(ac: BaseAudioContext, sec: number): AudioBuffer {
     for (let i = pre; i < n; i++) {
       y += 0.4 * (Math.random() * 2 - 1 - y);
       d[i] = y * (1 - i / n) ** 3;
+    }
+  }
+  return buf;
+}
+
+/**
+ * a 的混响：更长、更暖。噪声按指数衰减（sec 秒差不多掉 60 dB），一阶低通越到后面越暗（高频散得比低频快，像真的房间），
+ * 前面留 18 毫秒空白，左右两路各自随机（宽一点）
+ */
+function warmImpulse(ac: BaseAudioContext, sec: number): AudioBuffer {
+  const rate = ac.sampleRate;
+  const n = Math.max(2, Math.floor(rate * sec));
+  const pre = Math.floor(rate * 0.018);
+  const buf = ac.createBuffer(2, n, rate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    let y = 0;
+    for (let i = pre; i < n; i++) {
+      const x = (i - pre) / (n - pre);
+      y += 0.55 * Math.exp(-2.4 * x) * (Math.random() * 2 - 1 - y);
+      d[i] = y * Math.exp(-6.9 * x);
     }
   }
   return buf;
@@ -493,23 +910,55 @@ function master(ac: BaseAudioContext, dest: AudioNode): { input: AudioNode; vol:
   return { input: hp, vol };
 }
 
-/** 一套音效的「舱」：干声入口 + 混响。stop() 换一份新的，旧的连同还在响的尾巴一起断开 */
+/** 一套音效的「舱」：干声入口 + 混响（+ a 的回声）。stop() 换一份新的，旧的连同还在响的尾巴一起断开 */
 interface Chain {
   input: GainNode;
   send: GainNode;
   conv: ConvolverNode;
+  /** 回声的入口（没有就是 null） */
+  echo: AudioNode | null;
+  /** 回声里的节点（断开用） */
+  parts: AudioNode[];
 }
 function makeChain(ac: BaseAudioContext, into: AudioNode, set: SetId): Chain {
+  const R = ROOM[set];
   const input = ac.createGain();
-  input.gain.value = ROOM[set].trim;
+  input.gain.value = R.trim;
   const send = ac.createGain();
-  send.gain.value = ROOM[set].send;
+  send.gain.value = R.send;
   const conv = ac.createConvolver();
-  conv.buffer = impulse(ac, ROOM[set].sec);
+  conv.buffer = R.warm ? warmImpulse(ac, R.sec) : impulse(ac, R.sec);
   send.connect(conv);
   conv.connect(input);
   input.connect(into);
-  return { input, send, conv };
+  if (!R.echo) return { input, send, conv, echo: null, parts: [] };
+  // 乒乓回声：入口 → 低通 → 左延时（出在左边）→ 右延时（出在右边）→ 打折 → 回到低通。每转一圈更暗、更轻；回声也送一点进混响
+  const e = R.echo;
+  const echo = ac.createGain();
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = e.lp;
+  lp.Q.value = 0.5;
+  const dl = ac.createDelay(1);
+  dl.delayTime.value = e.time;
+  const dr = ac.createDelay(1);
+  dr.delayTime.value = e.time;
+  const fb = ac.createGain();
+  fb.gain.value = e.fb;
+  echo.connect(lp).connect(dl).connect(dr).connect(fb).connect(lp);
+  const parts: AudioNode[] = [echo, lp, dl, dr, fb];
+  const tap = (from: AudioNode, pan: number) => {
+    const g = ac.createGain();
+    g.gain.value = e.level;
+    from.connect(g);
+    const out = panned(ac, g, pan);
+    out.connect(input);
+    out.connect(send);
+    parts.push(g, out);
+  };
+  tap(dl, -0.6);
+  tap(dr, 0.6);
+  return { input, send, conv, echo, parts };
 }
 
 /** 音量滑块（0 到 1）→ 增益：平方，听感上更均匀 */
@@ -522,7 +971,7 @@ export async function renderCue(set: SetId, cue: Cue, seconds = 4, rate = 44100,
   const m = master(ac, ac.destination);
   m.vol.gain.value = gainOf(DEFAULT_VOLUME);
   const c = makeChain(ac, m.input, set);
-  BANKS[set][cue]({ ac, dry: c.input, wet: c.send, wave: softWave(ac) }, 0.01, arg);
+  BANKS[set][cue]({ ac, dry: c.input, wet: c.send, echo: c.echo, wave: softWave(ac) }, 0.01, arg);
   return ac.startRendering();
 }
 
@@ -559,8 +1008,9 @@ function cueOf(e: Emitted, near: readonly Emitted[], votes: boolean, lim: { thr:
     case 'matchStart':
       return ['matchStart', 0];
     case 'draw':
-      // 开赛、跳题都会顺带抽题：只响开赛 / 跳题
-      return along('matchStart') || along('skip') ? null : ['draw', 0];
+      // 开赛会顺带抽题：开赛的音效里已经带了滚轮。跳题也顺带抽题：大屏先亮 1.5 秒「正方跳题」再滚，滚轮声跟着晚 1.5 秒
+      if (along('matchStart')) return null;
+      return ['draw', along('skip') ? SKIP_HOLD : 0];
     case 'topicStart':
       return ['topicStart', 0];
     case 'skip':
@@ -581,6 +1031,15 @@ function manualTime(events: readonly Emitted[], side: Side, now: number): boolea
     if (e.side === side && (e.type === 'setRemaining' || (e.type === 'revive' && e.manual)) && Math.abs(now - e.at) < 3000) return true;
   }
   return false;
+}
+
+/** 这一方最近一次「改时间」（主控改的，或撤销改时间）的时刻；事件表的最后一段里没有就是 -Infinity */
+function lastSet(events: readonly Emitted[], side: Side): number {
+  for (let i = events.length - 1, n = 0; i >= 0 && n < 64; i--, n++) {
+    const e = events[i];
+    if (e.type === 'setRemaining' && e.side === side) return e.at;
+  }
+  return -Infinity;
 }
 
 /* ================================================================== 对外 */
@@ -631,10 +1090,12 @@ export function createSound(set0: SetId, opts: SoundOptions = {}): Sound {
 
   /** 播过（或解锁前丢掉）的事件 */
   let played: { id: string; at: number }[] = [];
-  /** 推出来的三样：上一帧读秒还剩几秒、各方是否告急、是否倒地（undefined = 还没看过，第一帧不响） */
+  /** 推出来的四样：上一帧读秒还剩几秒、各方是否告急、是否倒地、倒数用的上一帧（undefined = 还没看过，第一帧不响） */
   let graceSec: number | null = null;
   const low: Partial<Record<Side, boolean>> = {};
   const down: Partial<Record<Side, boolean>> = {};
+  /** rem / at：上一帧的剩余时间和时刻；set：看到过的最近一次改时间；last：最近响过的那一秒（Infinity = 还没响） */
+  const count: Partial<Record<Side, { rem: number; at: number; set: number; last: number }>> = {};
 
   function ensure(): AudioContext | null {
     if (ac || failed) return ac;
@@ -662,6 +1123,7 @@ export function createSound(set0: SetId, opts: SoundOptions = {}): Sound {
     if (chain) {
       chain.input.disconnect();
       chain.conv.disconnect();
+      for (const n of chain.parts) n.disconnect();
     }
     chain = makeChain(ac, bus.input, set);
   }
@@ -683,7 +1145,7 @@ export function createSound(set0: SetId, opts: SoundOptions = {}): Sound {
   function play(cue: Cue, delay = 0, arg: CueArg = {}) {
     const c = ensure();
     if (!c || !chain || !wave) return;
-    BANKS[set][cue]({ ac: c, dry: chain.input, wet: chain.send, wave }, c.currentTime + 0.015 + Math.max(0, delay), arg);
+    BANKS[set][cue]({ ac: c, dry: chain.input, wet: chain.send, echo: chain.echo, wave }, c.currentTime + 0.015 + Math.max(0, delay), arg);
     api.onCue?.(cue, delay, arg);
   }
 
@@ -730,15 +1192,51 @@ export function createSound(set0: SetId, opts: SoundOptions = {}): Sound {
     }
 
     for (const side of SIDES) {
-      // 时间告急：发言方的时间正在走、跌破阈值的那一下（改时间改到阈值以下不响）
+      // 最后 5 秒倒数；顺便知道这一帧这一方的时间是不是被主控改过（跳过去的）
+      const jumped = countdown(side, now, s, events, live);
+      // 时间告急：发言方的时间正在走、跌破阈值的那一下（改时间改到阈值以下不响，说着话被改的也不响）
       const l = isLowTime(s, side);
-      if (low[side] === false && l && s.phase === 'PLAY' && s.speaker === side && !s.paused && live) play('lowTime');
+      if (low[side] === false && l && s.phase === 'PLAY' && s.speaker === side && !s.paused && !jumped && live) play('lowTime');
       low[side] = l;
-      // 复活：奖励时间里倒地方被回血（主控改时间的复活不响）
+      // 复活：奖励时间里倒地方的剩余时间回复（主控改时间的复活不响）
       const d = isDown(s, side) && s.phase !== 'LOBBY';
       if (down[side] === true && !d && s.phase === 'BONUS' && live && !(events && manualTime(events, side, now))) play('revive');
       down[side] = d;
     }
+  }
+
+  /**
+   * 最后 5 秒倒数：这一方是发言方、时间真的在走（闯关阶段、没暂停；奖励时间里发言方的时间不减，不倒数），
+   * 剩余时间往下跨过 5、4、3、2、1 秒的那一下各响一下（这一刻大屏上向上取整的数字正好跳到这一秒）；跨过 1 秒换一个音，归零是倒地。
+   * - 只算真的走过去的：这一帧少掉的时间和两帧之间过去的时间对得上，而且这期间没有新的改时间事件。主控把时间改到 5 秒以内的那一下不响
+   *   （这一方正说着话时，落到的那一秒也不补响）；改成正好 3 秒、这一方再开口，3、2、1 照样响（从 3000 毫秒往下走就是跨过了 3 秒）。
+   * - 暂停就停；时间回升到响过的那一秒之上（奖励时间里回复、主控加时间），之后能重新倒数。
+   * 返回：这一帧这一方的时间是不是跳过去的（变了、又不是真的走过去的），告急也看它。只在闯关阶段有意义：
+   * 那时剩余时间只会因为发言变少，变多、少得太快、有新的改时间事件，都是主控改的；奖励时间里的回复也算「跳」，但那时两样都不响。
+   */
+  function countdown(side: Side, now: number, s: State, events: readonly Emitted[] | undefined, live: boolean): boolean {
+    const r = s[side].remaining;
+    const c = count[side];
+    const set = Math.max(events ? lastSet(events, side) : -Infinity, c ? c.set : -Infinity);
+    let last = c ? c.last : Infinity;
+    let jumped = false;
+    if (r >= last * 1000 + REARM) last = Infinity;
+    if (c) {
+      /** 这一帧往下跨过的最低那一秒 */
+      const v = Math.floor(r / 1000) + 1;
+      const run = s.phase === 'PLAY' && s.speaker === side && !s.paused;
+      const real = r < c.rem && c.rem - r <= now - c.at + JUMP_SLACK && set <= c.set;
+      jumped = r !== c.rem && !real;
+      if (run && real && v <= COUNT_FROM && c.rem >= v * 1000 && v < last && v * 1000 - r <= LATE) {
+        if (live) play(v === 1 ? 'countdownLast' : 'countdown', 0, { k: v, n: COUNT_FROM });
+        last = v;
+      } else if (run && jumped) {
+        // 说着话被改了时间：落到的这一秒算响过了（改成正好 3 秒，下一帧往下走也不响 3，接着响 2、1）
+        last = Math.ceil(r / 1000 - 1e-6);
+      }
+    }
+    count[side] = { rem: r, at: now, set, last };
+    return jumped;
   }
 
   const api: Sound = {

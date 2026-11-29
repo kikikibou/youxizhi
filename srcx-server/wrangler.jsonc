@@ -17,8 +17,9 @@
   // 测试版页面：打包在 public/<不公开的路径>/ 下（public/ 不进仓库）。路径对不上的请求交给 Worker，Worker 只认 /api/，其他一律 404。
   "assets": { "directory": "./public", "not_found_handling": "none" },
   "vars": {
-    // 新房间建在哪个地区（Durable Object 的 locationHint，方案 2.5）。等国内探针结果再定：apac / apac-se / wnam
-    "ROOM_LOCATION": "apac"
+    // 新房间建在哪个地区（Durable Object 的 locationHint，方案 2.5）。2026-11-29 国内 6 份探针结果：手机流量都从西雅图 / 阿姆斯特丹接入，
+    // 美西（wnam，实测在圣何塞 SJC）在 5 份里比亚太（KIX）快 5–25%、1 份持平，所以改成美西。晚高峰结果出来再看一次
+    "ROOM_LOCATION": "wnam"
   },
   "observability": { "enabled": true }
 }

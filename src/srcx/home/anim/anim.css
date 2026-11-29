@@ -1,0 +1,470 @@
+/* 赛制介绍里的小动画：一台缩小的操作台。零件和颜色来自 ../../control/parts.css；
+   回复橙 #FFA634（剩余时间回复）、倒数红 #FF5446（发言方最后 5 秒）见 src/srcx/DESIGN.md。 */
+
+.mc {
+  margin: 18px auto 22px;
+  max-width: 720px;
+}
+.mc-pn {
+  padding: 14px 18px 14px;
+  display: grid;
+  gap: 10px;
+}
+.mc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 0 10px;
+}
+.mc-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mc-btn {
+  flex: none;
+}
+.mc-ff {
+  flex: none;
+}
+.mc-ff.is-idle {
+  visibility: hidden;
+}
+.mc-head .eng {
+  font-size: 13px;
+}
+.mc-sp {
+  flex: 1;
+}
+.mc-ff[hidden] {
+  display: none;
+}
+.mc-btn .cap {
+  min-width: 56px;
+}
+
+/* ---- 双方计时屏 ---- */
+.mc-clocks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.mc-side {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.mc-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+}
+.mc-con .mc-name {
+  flex-direction: row-reverse;
+}
+.mc-glass {
+  position: relative;
+  border-radius: 6px;
+  padding: 8px 6px 7px;
+  text-align: center;
+  background: radial-gradient(ellipse 115% 95% at 50% 32%, #181d21 0, #121619 55%, #0d1013 100%);
+  box-shadow:
+    0 0 0 1.5px #0a0c0e,
+    0 0 0 4px #e2e6e8,
+    0 0 0 5px #bcc3c8;
+  margin: 4px;
+  transition: box-shadow 0.15s;
+}
+/* 发言中：玻璃外一圈白框 */
+.mc-glass.is-spk {
+  box-shadow:
+    0 0 0 1.5px #0a0c0e,
+    0 0 0 4px #fff,
+    0 0 0 5.5px rgba(150, 186, 216, 0.95),
+    0 0 14px 3px rgba(140, 182, 220, 0.75);
+}
+.mc-dg {
+  display: inline-block;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: clamp(28px, 7.4vw, 50px);
+  line-height: 1.05;
+  letter-spacing: 0;
+  color: var(--digit);
+  font-variant-numeric: tabular-nums;
+}
+/* 剩余时间回复：数字变成回复橙 */
+.is-heal .mc-dg {
+  color: #ffa634;
+  text-shadow: 0 0 10px rgba(255, 159, 46, 0.55);
+}
+/* 发言方最后 5 秒：倒数红 */
+.is-last .mc-dg {
+  color: #ff5446;
+  text-shadow: 0 0 8px rgba(255, 74, 61, 0.5);
+}
+/* 倒地：压暗的 00:00，仍然看得清 */
+.is-down .mc-dg {
+  color: var(--standby);
+}
+.mc-sl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-height: 28px;
+}
+.mc-con .mc-sl {
+  justify-content: flex-end;
+}
+.mc .lamp {
+  height: 20px;
+  padding: 0 7px;
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+}
+
+/* ---- 辩题屏 ---- */
+.mc-topic {
+  border-radius: 5px;
+  padding: 7px 12px;
+  text-align: center;
+  background: linear-gradient(180deg, #1a1f22 0, var(--glass) 100%);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.7),
+    0 0 0 1px #0a0c0e,
+    0 0 0 4px #f8f9fa,
+    0 0 0 5px var(--seam);
+  margin: 4px;
+  overflow: hidden;
+}
+.mc-topic-t {
+  display: block;
+  font-family: var(--cn);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: #eef2f4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- 状态灯 ---- */
+.mc-lamps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 2px;
+}
+/* 读秒灯里会出现秒数，先留好宽度 */
+.mc .mc-l-grace {
+  min-width: 4.8em;
+}
+
+/* ---- 票数条（30 格）---- */
+.mc-barw {
+  padding: 0 2px;
+}
+.mc-bar {
+  --pad: 3px;
+  --gap: 2px;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: var(--gap);
+  padding: var(--pad);
+  border-radius: 6px;
+  background: linear-gradient(180deg, #c9cfd3, #dadfe2);
+  box-shadow: var(--well);
+  transition: box-shadow 0.25s;
+}
+.mc-bar.is-crossed {
+  box-shadow:
+    var(--well),
+    0 0 0 2px rgba(255, 177, 59, 0.85),
+    0 0 16px 4px rgba(255, 162, 31, 0.55);
+}
+/* 过线标记 */
+.mc-bar::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  left: calc(var(--pad) + (100% - 2 * var(--pad) + var(--gap)) * var(--th) / var(--n) - var(--gap) / 2 - 1px);
+  width: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+.mc-bar .c {
+  position: relative;
+  height: 30px;
+  border-radius: 2.5px;
+  background: linear-gradient(180deg, #fff 0, #f8f9fa 42%, #ebeef0 100%);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -1.5px 0 rgba(44, 56, 64, 0.09),
+    0 1px 1px rgba(24, 32, 38, 0.24);
+}
+.mc-bar .c.x {
+  background: linear-gradient(180deg, #eef1f2, #e2e6e8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 0 0 0.5px rgba(24, 32, 38, 0.14);
+}
+.mc-bar .c.v {
+  background: linear-gradient(180deg, #a9cbff 0, #6fa4ff 55%, #4d8cfa 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 4px 1px rgba(77, 140, 250, 0.45);
+}
+.mc-bar .c.f {
+  background: linear-gradient(180deg, #ffd28e 0, #ffb947 55%, #ffaa2e 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 4px 1px rgba(255, 177, 59, 0.5);
+}
+/* 正在烧的一格：左边烧掉，火头往右走 */
+.mc-bar .c.b {
+  --p: 0;
+  background: linear-gradient(
+    90deg,
+    #e3e7e9 0 calc(var(--p) * 100%),
+    #fff3d6 calc(var(--p) * 100%) calc(var(--p) * 100% + 1.5px),
+    #ff7a3d calc(var(--p) * 100% + 1.5px),
+    #ffaa2e 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 6px 1px rgba(255, 140, 50, 0.6);
+}
+/* 最后一格：变红 */
+.mc-bar .c.f.r {
+  background: linear-gradient(180deg, #ff9184 0, #ff5b4d 55%, #ff4a3d 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 6px 1px rgba(255, 74, 61, 0.6);
+}
+.mc-bar .c.b.r {
+  background: linear-gradient(
+    90deg,
+    #e3e7e9 0 calc(var(--p) * 100%),
+    #ffe1dc calc(var(--p) * 100%) calc(var(--p) * 100% + 1.5px),
+    #ff4a3d calc(var(--p) * 100% + 1.5px),
+    #ff6b5e 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 7px 1px rgba(255, 74, 61, 0.7);
+}
+.mc-bar .c.o {
+  background: linear-gradient(180deg, #e9ecee, #dfe3e6);
+  box-shadow: inset 0 1px 2px rgba(24, 32, 38, 0.14);
+}
+/* 刚到的一票：白光一闪 */
+.mc-bar .c.hit {
+  box-shadow:
+    0 0 0 1.5px #fff,
+    0 0 9px 3px rgba(148, 184, 216, 0.95);
+}
+.mc-scale {
+  position: relative;
+  height: 16px;
+  margin-top: 6px;
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 10px;
+  color: var(--lbl);
+}
+.mc-scale span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+.mc-scale span:first-child {
+  left: 4px;
+}
+.mc-scale span:last-child {
+  right: 2px;
+}
+.mc-scale .mc-th {
+  left: calc(100% * var(--th) / var(--n));
+  transform: translateX(-50%);
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--engrave);
+}
+
+/* ---- 评委票位 ---- */
+.mc-judges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 10px;
+}
+.mc-judges .eng {
+  font-size: 12px;
+  margin-right: 2px;
+}
+.mc-j {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 5px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #c9cfd3, #dadfe2);
+  box-shadow: var(--well);
+  transition: box-shadow 0.12s;
+}
+.mc-j.hit {
+  box-shadow:
+    var(--well),
+    0 0 0 1.5px #fff,
+    0 0 8px 2px rgba(148, 184, 216, 0.95);
+}
+.mc-j b {
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 10px;
+  color: var(--engrave);
+  margin-right: 1px;
+}
+.mc-j .sl {
+  --p: 0;
+  position: relative;
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #30373c 0, #1f2529 60%, #191d20 100%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+.mc-j .sl.on {
+  background: linear-gradient(180deg, #a9cbff 0, #6fa4ff 55%, #4d8cfa 100%);
+  box-shadow: 0 0 4px 1px rgba(77, 140, 250, 0.5);
+}
+/* 回充中：从下往上慢慢亮 */
+.mc-j .sl.chg::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--p) * 100%);
+  background: linear-gradient(180deg, rgba(111, 164, 255, 0.85), rgba(77, 140, 250, 0.6));
+}
+
+/* ---- 字幕 ---- */
+.mc-cap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* 留够两行字的高度：字幕换行时下面的内容不跳 */
+  min-height: calc(2 * 1.5em + 16px);
+  padding: 8px 14px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #1a1f22 0, var(--glass) 100%);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.7),
+    0 0 0 1px #0a0c0e,
+    0 0 0 4px #f8f9fa,
+    0 0 0 5px var(--seam);
+  margin: 4px 4px 0;
+}
+.mc-cap .dot {
+  flex: none;
+}
+.mc-cap-t {
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--digit);
+}
+.dot-heal {
+  background: #ffa634;
+  box-shadow: 0 0 0 1px rgba(255, 166, 52, 0.7), 0 0 5px 1px rgba(255, 159, 46, 0.6);
+}
+.mc-prog {
+  height: 2px;
+  margin: 2px 6px 0;
+  border-radius: 1px;
+  background: rgba(24, 32, 38, 0.1);
+  overflow: hidden;
+}
+.mc-prog i {
+  display: block;
+  height: 100%;
+  background: var(--engrave);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+.mc .mc-note {
+  margin: 0 6px;
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .mc {
+    margin-left: -6px;
+    margin-right: -6px;
+  }
+  .mc-pn {
+    padding: 12px 10px 12px;
+    gap: 8px;
+  }
+  .mc-head {
+    padding: 0 6px;
+    gap: 6px;
+  }
+  .mc-head .eng-en {
+    display: none;
+  }
+  .mc-btn .cap {
+    min-width: 44px;
+  }
+  .mc-clocks {
+    gap: 8px;
+  }
+  .mc-glass {
+    padding: 6px 2px 5px;
+  }
+  .mc .lamp {
+    height: 19px;
+    padding: 0 4px;
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+    margin: 3px 2px;
+  }
+  .mc .mc-l-grace {
+    min-width: 4.3em;
+  }
+  .mc-bar {
+    --pad: 2px;
+    --gap: 1px;
+  }
+  .mc-bar .c {
+    height: 24px;
+    border-radius: 1.5px;
+  }
+  .mc-cap-t {
+    font-size: 14px;
+  }
+  .mc-judges {
+    gap: 5px 4px;
+  }
+  .mc-judges .eng {
+    display: none;
+  }
+  .mc-j {
+    padding: 3px 3px;
+    gap: 2px;
+  }
+  .mc-j .sl {
+    width: 6px;
+    height: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-glass,
+  .mc-bar,
+  .mc-j {
+    transition: none;
+  }
+}

@@ -5,7 +5,7 @@
 
 export const NS = 'http://www.w3.org/2000/svg';
 /** 运行时文字（辩题、人名、立场字）：系统字体栈 */
-export const SYS = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+export const SYS = '"SRCX CN","Noto Sans SC Variable","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 /** 面板中文刻字 */
 export const CN = '"SRCX CN",' + SYS;
 /** 英文刻字 */

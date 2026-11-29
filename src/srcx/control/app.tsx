@@ -16,7 +16,7 @@ import { RoomView } from './room.tsx';
 import { defaultDraft, draftError, fromDraft, ParamsPanel, TopicsPanel, type Draft } from './setup.tsx';
 import { PHASE_NAME } from './text.ts';
 import { Eng, Key, Lamp, Modal, Panel, Stk } from './ui.tsx';
-import { embedCreds, pickText, randomSeed, saveCreds, savedCreds, savedMode, saveMode, useFitZoom, type Mode, type RemoteCreds } from './util.ts';
+import { embedCreds, pickText, randomSeed, SANDBOX, saveCreds, savedCreds, savedMode, saveMode, toSim, useFitZoom, type Mode, type RemoteCreds } from './util.ts';
 
 type View = { k: 'mode' } | { k: 'create'; mode: Mode } | { k: 'join' } | { k: 'room' };
 
@@ -41,6 +41,8 @@ export function boot(): Boot {
     (window as unknown as { __srcxCtl?: { host: Host } }).__srcxCtl = { host };
     return { host, creds: e, view: { k: 'room' }, notice: null };
   }
+  // 模拟器里：每次都从选模式开始（不接着用本机记着的房间）
+  if (SANDBOX) return { host: null, creds: null, view: { k: 'mode' }, notice: null };
   const mode = savedMode();
   if (mode === 'remote') {
     const c = savedCreds();
@@ -70,6 +72,12 @@ export function App({ initial }: { initial?: Boot }) {
   const [notice, setNotice] = useState<string | null>(b.notice);
   const [dlg, setDlg] = useState<AppDialog>(null);
   useFitZoom();
+
+  // 模拟器：房间变了就告诉外面（外面据此开大屏、评委手机的小窗口）
+  useEffect(() => {
+    if (!SANDBOX) return;
+    toSim({ kind: 'room', mode: host?.mode ?? null, creds: host?.mode === 'remote' ? creds : null });
+  }, [host, creds]);
 
   const swap = (next: Host | null) => {
     const cur = hostRef.current;

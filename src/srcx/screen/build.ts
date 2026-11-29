@@ -380,18 +380,19 @@ export function build(stage: HTMLElement, L: Layout): UI {
   const sparkG = sv(dg, 'circle', { cy: FY, r: 12, fill: '#FF8A2A', filter: 'url(#bl7)', opacity: 0 });
   const sparkC = sv(dg, 'circle', { cy: FY, r: 4, fill: '#FFF6E6', opacity: 0 });
   const mkXf = (d: string): XfUI => {
-    const edge = sv(dg, 'path', { d, stroke: '#3FD68A', 'stroke-width': 7, filter: 'url(#bl3)', opacity: 0 });
-    const dots = sv(dg, 'path', { d, stroke: '#2FBF76', 'stroke-width': 3, 'stroke-dasharray': '8 14', opacity: 0 });
-    const pg = sv(dg, 'path', { d, stroke: '#3FD68A', 'stroke-width': 12, filter: 'url(#bl3)', opacity: 0 });
-    const pc = sv(dg, 'path', { d, stroke: '#E9FFF2', 'stroke-width': 4, opacity: 0 });
+    // 剩余时间回复的流光：和计时屏上回复中的数字同一种橙（原来是绿，站主 2026-11-29 改）
+    const edge = sv(dg, 'path', { d, stroke: '#FF9F2E', 'stroke-width': 7, filter: 'url(#bl3)', opacity: 0 });
+    const dots = sv(dg, 'path', { d, stroke: '#F08A1C', 'stroke-width': 3, 'stroke-dasharray': '8 14', opacity: 0 });
+    const pg = sv(dg, 'path', { d, stroke: '#FF9F2E', 'stroke-width': 12, filter: 'url(#bl3)', opacity: 0 });
+    const pc = sv(dg, 'path', { d, stroke: '#FFF1DC', 'stroke-width': 4, opacity: 0 });
     return { dots, edge, pg, pc, L: 0 };
   };
   const xf: [XfUI, XfUI] = [mkXf(XF_D), mkXf(XF_R)];
   const mkG = sv(dg, 'path', { d: `M${mkX},${CY - 8} V${FY + 8}`, stroke: '#B9D0E4', 'stroke-width': 9, filter: 'url(#bl3)', opacity: 0 });
   const mkC = sv(dg, 'path', { d: `M${mkX},${CY - 8} V${FY + 8}`, stroke: '#FFFFFF', 'stroke-width': 3, opacity: 0 });
   const xfHit = {
-    pro: sv(dg, 'circle', { cx: RX.pro, cy: 350, r: 16, fill: '#3FD68A', filter: 'url(#bl7)', opacity: 0 }),
-    con: sv(dg, 'circle', { cx: RX.con, cy: 350, r: 16, fill: '#3FD68A', filter: 'url(#bl7)', opacity: 0 }),
+    pro: sv(dg, 'circle', { cx: RX.pro, cy: 350, r: 16, fill: '#FF9F2E', filter: 'url(#bl7)', opacity: 0 }),
+    con: sv(dg, 'circle', { cx: RX.con, cy: 350, r: 16, fill: '#FF9F2E', filter: 'url(#bl7)', opacity: 0 }),
   };
   const mkRing = (side: Side): RingUI => {
     const d = ogD[side];
@@ -427,7 +428,7 @@ export function build(stage: HTMLElement, L: Layout): UI {
   const perfect = mkLamp(parts, 1316, 400, 80, 60, [{ txt: '完美', font: `500 22px ${CN}`, col: 'orange', lens: true, ins: [5, 5], ls: '.2em' }]);
   const gPerfect = mkGuard(parts, 1311, 397, 90, 66);
   ink(parts, 960, 456, 'X-FEED', { lat: true, fs: 9, dim: true, align: 'c' });
-  sticker(parts, 1000, 399, 'XF', '回血', { y: true, cn: true });
+  sticker(parts, 1000, 399, 'XF', '剩余时间回复', { y: true, cn: true });
   // 扶手、魔术贴
   for (const [a, b] of [
     [70, 330],

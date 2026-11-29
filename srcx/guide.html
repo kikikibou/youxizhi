@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#EEF0F1" />
+    <meta name="robots" content="noindex" />
+    <title>双人成行 · 使用教程 · 游戏之致西柚</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  </head>
+  <body>
+    <!-- 来源：docs/shuangrenchengxing-rehearsal.md、src/srcx/tour/script.ts、control/keys.ts 和 dialogs.tsx 的热键表、setup.tsx、net.tsx、judge/app.tsx。截图：node src/srcx/home/shots.mjs -->
+    <main class="doc">
+      <header class="pn doc-top">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <div class="pn-h">
+          <a class="stk doc-back" href="./"><b>←</b><span class="cn">双人成行</span></a>
+          <span class="eng-en">Operator guide</span>
+        </div>
+        <h1 class="doc-h1">使用教程<span class="eng-en">Guide</span></h1>
+        <p class="doc-lede">用这套工具办一场「双人成行」：一台电脑接投影，主席或计时员用键盘操作主控台；评委用自己的手机投票，没有手机也可以由主控代投。规则本身见<a href="./rules.html">赛制介绍</a>。</p>
+        <div class="tip go">
+          <p><b>最快的了解方式：全流程导览。</b>一个页面里同时摆着大屏、主控台和两台评委手机，自动演完两关和一次读秒失败，每一步都写着该看哪里，约 2 分半。</p>
+          <a class="key lit lit-white" href="./tour.html"><span class="cap">打开全流程导览 →</span></a>
+        </div>
+        <nav class="toc" aria-label="目录">
+          <span class="eng">目录<span class="eng-en">Contents</span></span>
+          <ol>
+            <li><a href="#prepare"><span class="n">01</span>准备什么</a></li>
+            <li><a href="#modes"><span class="n">02</span>单机还是联网</a></li>
+            <li><a href="#new"><span class="n">03</span>建房：参数和题库</a></li>
+            <li><a href="#screen"><span class="n">04</span>打开大屏</a></li>
+            <li><a href="#seats"><span class="n">05</span>评委入座（联网）</a></li>
+            <li><a href="#console"><span class="n">06</span>比赛中：主控台</a></li>
+            <li><a href="#keys"><span class="n">07</span>热键表</a></li>
+            <li><a href="#judge"><span class="n">08</span>评委手机</a></li>
+            <li><a href="#fix"><span class="n">09</span>出了岔子怎么办</a></li>
+            <li><a href="#logs"><span class="n">10</span>赛后：日志和快照</a></li>
+            <li><a href="#options"><span class="n">11</span>大屏的网址选项</a></li>
+            <li><a href="#network"><span class="n">12</span>现场网络</a></li>
+          </ol>
+        </nav>
+        <p class="note doc-hint">截图都是演示画面，点开能看大图。</p>
+      </header>
+
+      <!-- ============================================================ 01 -->
+      <section class="pn doc-sec" id="prepare">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">01</span>准备什么<span class="eng-en">Checklist</span></h2>
+        <ul>
+          <li><b>一台电脑，接投影或 LED 屏。</b>大屏和主控台是这台电脑上的两个浏览器窗口：大屏放到投影上，主控台留在电脑自己的屏幕上。</li>
+          <li><b>一位操作员</b>（主席或计时员），用键盘。主席控场，辩手说完坐下，操作员切换下一位发言。</li>
+          <li><b>题库</b>：一行一道题的文字，建房时贴进去。</li>
+          <li><b>音箱</b>（建议）：大屏有提示音，接上现场的音箱。</li>
+          <li>联网模式另外要：<b>评委的手机</b>（微信或手机自带的浏览器都行），以及现场能上网（手机流量或 Wi-Fi）。</li>
+        </ul>
+      </section>
+
+      <!-- ============================================================ 02 -->
+      <section class="pn doc-sec" id="modes">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">02</span>单机还是联网<span class="eng-en">Two modes</span></h2>
+        <div class="setup">
+          <div>
+            <h3>单机</h3>
+            <figure class="dg">
+              <svg viewBox="0 0 360 196" role="img" aria-labelledby="dg-local-t">
+                <title id="dg-local-t">单机：一台电脑开主控台和大屏两个窗口，大屏窗口拖到投影上</title>
+                <defs><marker id="ah-local" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#737D84" /></marker></defs>
+                <rect x="12" y="20" width="196" height="128" rx="8" fill="#F6F7F7" stroke="#C9CED2" />
+                <rect x="24" y="32" width="84" height="104" rx="4" fill="#FFFFFF" stroke="#C9CED2" />
+                <path d="M24 46 V36 a4 4 0 0 1 4 -4 H104 a4 4 0 0 1 4 4 V46 z" fill="#E3E6E8" />
+                <text x="66" y="80" text-anchor="middle" class="t-w">主控台</text>
+                <rect x="36" y="96" width="18" height="16" rx="3" fill="#15191C" /><text x="45" y="108" text-anchor="middle" font-size="10" fill="#F6F7F7" font-family="B612, sans-serif" font-weight="700">A</text>
+                <rect x="58" y="96" width="18" height="16" rx="3" fill="#15191C" /><text x="67" y="108" text-anchor="middle" font-size="10" fill="#F6F7F7" font-family="B612, sans-serif" font-weight="700">L</text>
+                <rect x="80" y="96" width="18" height="16" rx="3" fill="#15191C" /><text x="89" y="108" text-anchor="middle" font-size="10" fill="#F6F7F7" font-family="B612, sans-serif" font-weight="700">1</text>
+                <text x="66" y="128" text-anchor="middle" class="t-s">键盘操作</text>
+                <rect x="116" y="32" width="80" height="104" rx="4" fill="#FFFFFF" stroke="#C9CED2" />
+                <path d="M116 46 V36 a4 4 0 0 1 4 -4 H192 a4 4 0 0 1 4 4 V46 z" fill="#E3E6E8" />
+                <rect x="124" y="56" width="64" height="38" rx="3" fill="#121619" />
+                <text x="156" y="80" text-anchor="middle" font-size="13" fill="#F3F6F8" font-family="'Martian Mono', monospace">12:00</text>
+                <text x="156" y="122" text-anchor="middle" class="t-w">大屏</text>
+                <path d="M196 76 H244" fill="none" stroke="#D2D7DB" stroke-width="7" stroke-linecap="round" />
+                <path d="M196 76 H244" fill="none" stroke="#737D84" stroke-width="1.8" marker-end="url(#ah-local)" />
+                <rect x="252" y="40" width="96" height="62" rx="3" fill="#121619" stroke="#0A0C0E" stroke-width="2" />
+                <text x="300" y="77" text-anchor="middle" font-size="15" fill="#F3F6F8" font-family="'Martian Mono', monospace">12:00</text>
+                <path d="M300 102 V114 M282 116 H318" stroke="#9AA3A9" stroke-width="3" stroke-linecap="round" />
+                <text x="300" y="138" text-anchor="middle" class="t-w">投影 / LED 屏</text>
+                <text x="300" y="156" text-anchor="middle" class="t-s">大屏窗口拖过来</text>
+                <text x="300" y="172" text-anchor="middle" class="t-s">按 F 全屏</text>
+                <text x="110" y="170" text-anchor="middle" class="t-w">一台电脑</text>
+                <text x="110" y="188" text-anchor="middle" class="t-s">两个窗口，不联网</text>
+                              </svg>
+            </figure>
+            <p>一台电脑开两个窗口，不联网。评委的票由主控按数字键 1–9 代投，按几就是几号评委。用来<b>排练</b>，也是现场网络出问题时的<b>兜底</b>。房间存在这台电脑的浏览器里，刷新、关掉重开都能接着用。</p>
+          </div>
+          <div>
+            <h3>联网</h3>
+            <figure class="dg">
+              <svg viewBox="0 0 360 196" role="img" aria-labelledby="dg-net-t">
+                <title id="dg-net-t">联网：电脑上的主控台和大屏、评委手机都连房间服务器</title>
+                <rect x="12" y="20" width="124" height="128" rx="8" fill="#F6F7F7" stroke="#C9CED2" />
+                <rect x="20" y="32" width="54" height="104" rx="4" fill="#FFFFFF" stroke="#C9CED2" />
+                <path d="M20 44 V36 a4 4 0 0 1 4 -4 H70 a4 4 0 0 1 4 4 V44 z" fill="#E3E6E8" />
+                <text x="47" y="84" text-anchor="middle" class="t-s" style="fill: #15191c">主控台</text>
+                <rect x="80" y="32" width="48" height="104" rx="4" fill="#FFFFFF" stroke="#C9CED2" />
+                <path d="M80 44 V36 a4 4 0 0 1 4 -4 H124 a4 4 0 0 1 4 4 V44 z" fill="#E3E6E8" />
+                <rect x="86" y="56" width="36" height="24" rx="2" fill="#121619" />
+                <text x="104" y="104" text-anchor="middle" class="t-s" style="fill: #15191c">大屏</text>
+                <!-- 连线：嵌在面板里的光导，两头一个小接头 -->
+                <g fill="none" stroke-linecap="round">
+                  <path d="M136 84 H162 M222 84 H252" stroke="#D2D7DB" stroke-width="7" />
+                  <path d="M136 84 H162 M222 84 H252" stroke="#737D84" stroke-width="1.8" />
+                </g>
+                <g fill="#F8F9FA" stroke="#9AA3A9" stroke-width="1.2"><circle cx="139" cy="84" r="3.2" /><circle cx="159" cy="84" r="3.2" /><circle cx="225" cy="84" r="3.2" /><circle cx="249" cy="84" r="3.2" /></g>
+                <rect x="162" y="52" width="60" height="64" rx="8" fill="#F6F7F7" stroke="#C9CED2" />
+                <path d="M172 68 H212 M172 82 H212 M172 96 H212" stroke="#BCC3C8" stroke-width="5" stroke-linecap="round" />
+                <circle cx="206" cy="68" r="2.6" fill="#3FD68A" />
+                <text x="192" y="138" text-anchor="middle" class="t-w">房间服务器</text>
+                <g fill="#FFFFFF" stroke="#C9CED2">
+                  <rect x="252" y="46" width="28" height="50" rx="5" /><rect x="286" y="46" width="28" height="50" rx="5" /><rect x="320" y="46" width="28" height="50" rx="5" />
+                </g>
+                <g fill="#4D8CFA"><rect x="256" y="74" width="20" height="12" rx="2" /><rect x="290" y="74" width="20" height="12" rx="2" /><rect x="324" y="74" width="20" height="12" rx="2" /></g>
+                <text x="300" y="120" text-anchor="middle" class="t-w">评委手机</text>
+                <text x="300" y="138" text-anchor="middle" class="t-s">微信或浏览器扫码</text>
+                <text x="74" y="170" text-anchor="middle" class="t-w">一台电脑</text>
+                <text x="74" y="188" text-anchor="middle" class="t-s">主控台 + 大屏</text>
+                              </svg>
+            </figure>
+            <p>评委用手机扫码入座、投票；大屏和主控台都连房间服务器。没手机或者手机断线的评委，主控照样可以代投。主控电脑坏了，在另一台电脑上凭<b>房间号和主控口令</b>接管。</p>
+          </div>
+        </div>
+        <figure class="shot">
+          <div class="shot-img"><img src="/src/srcx/home/img/ctl-mode.webp" width="1000" height="315" alt="主控台的第一屏：左边单机，右边联网" /></div>
+          <figcaption>打开主控台（入口页的「开设房间」）的第一屏：左边单机，右边联网。上次的房间还在时，这里会多一个「继续上次的房间」。</figcaption>
+        </figure>
+      </section>
+
+      <!-- ============================================================ 03 -->
+      <section class="pn doc-sec" id="new">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">03</span>建房：参数和题库<span class="eng-en">New room</span></h2>
+        <p>点「新建单机房间」或「新建联网房间」，出来一张表：左边参数，右边题库。填好按 <span class="hk"><kbd>Ctrl</kbd><kbd>Enter</kbd></span> 建房。</p>
+        <figure class="shot">
+          <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/ctl-new.webp" width="1500" height="850" alt="新建单机房间的表：左边参数，右边题库" /></div>
+          <figcaption>新建房间：参数都是默认值；题库里贴了 5 道题，其中 2 道写了立场字。参数表下面算好了过线票数、单题奖励最长多久、最长发言总时长。</figcaption>
+        </figure>
+        <h3>参数</h3>
+        <ul>
+          <li>每一项都能改，含义和默认值见<a href="./rules.html#params">赛制介绍第 10 节</a>。</li>
+          <li>表下面有检查：引信上限不大于过线票数时<b>不能建房</b>；评委人数 × 每格秒数 不大于回票间隔时会提醒，仍然可以建。</li>
+          <li>建好以后，在入场阶段（比赛开始前）还能改参数和题库，改完按「应用」。开赛以后只有评委人数能改，而且只能在题与题之间改，下一题生效。</li>
+        </ul>
+        <h3>题库</h3>
+        <ul>
+          <li>一行一道题。写成 <code>辩题｜正方立场｜反方立场</code>，大屏会显示立场字；不写也可以。</li>
+          <li>抽题是随机的，不重复：用过的题（包括跳过的、重抽换掉的）本场不再出现。题库抽空了可以手动输题。</li>
+        </ul>
+        <h3>名单</h3>
+        <p>建好房以后，在主控台「文件和设备」里点「名单」：填比赛名（大屏入场画面的大字，不填就写「双人成行」）、双方和评委的名字，也可以传照片。照片在大屏上统一显示成冷色单色。</p>
+        <div class="tip">
+          <div class="tip-h">排练时用快速参数</div>
+          <p>每方时间改成 <code>1:00</code>、目标关数 <code>2</code>、每格秒数 <code>2</code>，其他不动，一局几分钟就能打完。</p>
+        </div>
+      </section>
+
+      <!-- ============================================================ 04 -->
+      <section class="pn doc-sec" id="screen">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">04</span>打开大屏<span class="eng-en">Main display</span></h2>
+        <ol class="steps">
+          <li>在主控台按 <span class="hk"><kbd>B</kbd></span>：大屏在新的标签页（或窗口）里打开。浏览器拦住了弹窗的话，允许本站打开新窗口。</li>
+          <li>把大屏拖出来成单独的窗口，放到投影上。</li>
+          <li>在大屏上按 <span class="hk"><kbd>F</kbd></span> 全屏（双击画面也行）。</li>
+          <li><b>这一下同时打开声音。</b>浏览器要先有一次按键或点按才肯出声，所以全屏之前大屏没有声音；之前发生的事也不会补响。</li>
+        </ol>
+        <figure class="shot">
+          <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-lobby.webp" width="1200" height="675" alt="大屏的入场画面" /></div>
+          <figcaption>入场画面：辩题屏上是比赛名（没填就是「双人成行」），下面写着一共几关、每方多少时间。</figcaption>
+        </figure>
+        <ul>
+          <li>大屏只显示，不接受操作。大屏窗口关掉了，主控台再按 <span class="hk"><kbd>B</kbd></span>，马上回到当前画面。</li>
+          <li>联网房间的大屏链接带着大屏口令，只在<b>建房的那台电脑</b>上有（「房间 · 座位」里可以复制）。</li>
+          <li>大屏不显示评委的入座二维码。</li>
+          <li>想换音量、关声音、开低配模式，见第 11 节。</li>
+        </ul>
+      </section>
+
+      <!-- ============================================================ 05 -->
+      <section class="pn doc-sec" id="seats">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">05</span>评委入座（联网）<span class="eng-en">Seats</span></h2>
+        <p>主控台「文件和设备」→「房间 · 座位」：上面是房间号、主控口令和大屏链接，下面每个座位一个二维码和一条专属链接。</p>
+        <figure class="shot">
+          <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/ctl-seats.webp" width="1000" height="940" alt="房间和座位：房间号、主控口令、大屏链接和每个座位的二维码" /></div>
+          <figcaption>房间和座位（演示）。每个座位写着在线、离线还是未绑定；点二维码可以放大给评委扫。</figcaption>
+        </figure>
+        <ul>
+          <li><b>主控口令请另存一份</b>（抄下来或截图）。换电脑接管时要用。</li>
+          <li>评委用<b>微信扫码</b>，或者用<b>手机自带的浏览器</b>打开，都可以，不需要登录。</li>
+          <li>一个座位只绑定<b>第一台打开的手机</b>。所以座位码要私下给：让评委到主控电脑前扫，或者复制链接单独发给本人。</li>
+          <li><b>从微信换到手机浏览器</b>：在评委页底下点「复制链接」，粘到浏览器里打开，直接连回同一个座位。不要重新扫码：重新扫码会被当成另一台手机。</li>
+          <li><b>评委换手机</b>：主控在这个座位上点「重置」，新手机再扫码。评委手里的票不变。</li>
+        </ul>
+        <div class="phones">
+          <figure class="shot shot-phone">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/judge-taken.webp" width="540" height="595" alt="评委页：这个座位已在另一台设备上打开" /></div>
+            <figcaption>同一个座位被第二台手机打开（或者换浏览器时重新扫了码），会看到这一页。照着上面写的做就行。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- ============================================================ 06 -->
+      <section class="pn doc-sec" id="console">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">06</span>比赛中：主控台<span class="eng-en">Console</span></h2>
+        <figure class="shot">
+          <div class="shot-img">
+            <img loading="lazy" decoding="async" src="/src/srcx/home/img/ctl-play.webp" width="1440" height="900" alt="比赛中的主控台" />
+            <span class="mk" style="--x: 20.83%; --y: 2.44%">1</span>
+            <span class="mk" style="--x: 86.94%; --y: 2.44%">2</span>
+            <span class="mk" style="--x: 2.36%; --y: 8.89%">3</span>
+            <span class="mk" style="--x: 26.67%; --y: 8.89%">4</span>
+            <span class="mk" style="--x: 2.36%; --y: 40.67%">5</span>
+            <span class="mk" style="--x: 54.65%; --y: 41.33%">6</span>
+            <span class="mk" style="--x: 2.36%; --y: 55.56%">7</span>
+            <span class="mk" style="--x: 48.61%; --y: 58.22%">8</span>
+            <span class="mk" style="--x: 2.36%; --y: 64.67%">9</span>
+            <span class="mk" style="--x: 79.65%; --y: 8.89%">10</span>
+            <span class="mk" style="--x: 79.65%; --y: 69.78%">11</span>
+          </div>
+          <figcaption>
+            比赛中的主控台（单机，第 2 关闯关中）。每个键帽上都印着热键。
+            <ol class="mk-list">
+              <li><span class="mk-n">1</span>现在是哪个阶段：入场、抽题、闯关、奖励、过关、成功、失败、暂停</li>
+              <li><span class="mk-n">2</span><span><span class="hk"><kbd>B</kbd></span>打开大屏，<span class="hk"><kbd>H</kbd></span>看热键表</span></li>
+              <li><span class="mk-n">3</span>正方：剩余时间、发言、跳题、改时间（反方在右边）</li>
+              <li><span class="mk-n">4</span>当前辩题，和下一步该按什么</li>
+              <li><span class="mk-n">5</span>票数：已经几票、过线几票</li>
+              <li><span class="mk-n">6</span>奖励时间、最后一格、读秒、已满的灯；手动票、强制过关</li>
+              <li><span class="mk-n">7</span>无人发言、暂停、评委人数、撤销</li>
+              <li><span class="mk-n">8</span>提示条：按键被拒绝时，这里说明为什么</li>
+              <li><span class="mk-n">9</span>评委：每人手里的票，代投和减票</li>
+              <li><span class="mk-n">10</span>最近发生的事</li>
+              <li><span class="mk-n">11</span>文件和设备：名单、座位、日志、快照</li>
+            </ol>
+          </figcaption>
+        </figure>
+        <h3>一场的按键顺序</h3>
+        <ol class="steps">
+          <li><span class="hk"><kbd>Enter</kbd></span> 开始比赛。评委没坐满时会问一句，再按一次 <span class="hk"><kbd>Enter</kbd></span> 确认。抽出第一题。</li>
+          <li>这道题不合适：<span class="hk"><kbd>R</kbd></span> 重抽（不算跳题），或者 <span class="hk"><kbd>I</kbd></span> 手动输一道。</li>
+          <li><span class="hk"><kbd>Enter</kbd></span> 开始本题，进入闯关。</li>
+          <li>指定发言方：<span class="hk"><kbd>A</kbd></span> 正方、<span class="hk"><kbd>L</kbd></span> 反方、<span class="hk"><kbd>Space</kbd></span> 无人。每题开始时都是无人发言，要先指定一方。辩手说完坐下，按下一位。</li>
+          <li>评委在手机上投票。没手机的评委，按数字键代投：<span class="hk"><kbd>1</kbd></span>–<span class="hk"><kbd>9</kbd></span> 就是 1–9 号评委。</li>
+          <li>过线、引信烧完、过关，都是自动的，不用按。奖励时间里照样用 <span class="hk"><kbd>A</kbd></span> <span class="hk"><kbd>L</kbd></span> <span class="hk"><kbd>Space</kbd></span> 换人。</li>
+          <li>过关以后 <span class="hk"><kbd>Enter</kbd></span> 抽下一题，再 <span class="hk"><kbd>Enter</kbd></span> 开始本题……</li>
+          <li>最后一关过关以后按 <span class="hk"><kbd>Enter</kbd></span>：挑战成功。</li>
+        </ol>
+        <p>任何时候 <span class="hk"><kbd>P</kbd></span> 暂停，所有计时一起停；再按一次继续。</p>
+        <div class="tip">
+          <div class="tip-h">按键小提示</div>
+          <ul>
+            <li>在输入框里打字时热键不起作用，先按 <span class="hk"><kbd>Esc</kbd></span> 离开输入框。中文输入法开着也能用。</li>
+            <li>跳题和强制过关要 2 秒内<b>按两下</b>：第一下只是提示「再按一次确认」，按 <span class="hk"><kbd>Esc</kbd></span> 取消。</li>
+            <li>按了没反应时，看提示条（图中 8）：它会说明为什么不行，比如倒地的一方在闯关阶段不能发言。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ============================================================ 07 -->
+      <section class="pn doc-sec" id="keys">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">07</span>热键表<span class="eng-en">Hotkeys</span></h2>
+        <p>主控台上按 <span class="hk"><kbd>H</kbd></span> 随时能看。<span class="hk"><kbd>⇧</kbd></span> 是 Shift。</p>
+        <div class="keys">
+          <div>
+            <h3>流程</h3>
+            <div class="krow"><span class="hk"><kbd>Enter</kbd></span><span>开始比赛（要确认）/ 开始本题 / 下一题 / 确认通关</span></div>
+            <div class="krow"><span class="hk"><kbd>P</kbd></span><span>暂停 / 继续，所有计时一起停</span></div>
+            <div class="krow"><span class="hk"><kbd>R</kbd></span><span>重抽（开始本题之前）</span></div>
+            <div class="krow"><span class="hk"><kbd>I</kbd></span><span>手动输题（开始本题之前）</span></div>
+            <div class="krow"><span class="hk"><kbd>J</kbd></span><span>评委人数（入场，或题与题之间）</span></div>
+            <h3>发言</h3>
+            <div class="krow"><span class="hk"><kbd>A</kbd></span><span>正方发言（左手）</span></div>
+            <div class="krow"><span class="hk"><kbd>L</kbd></span><span>反方发言（右手）</span></div>
+            <div class="krow"><span class="hk"><kbd>Space</kbd></span><span>无人发言，所有钟停</span></div>
+            <h3>其他</h3>
+            <div class="krow"><span class="hk"><kbd>B</kbd></span><span>打开大屏窗口</span></div>
+            <div class="krow"><span class="hk"><kbd>H</kbd><kbd>?</kbd></span><span>热键表</span></div>
+            <div class="krow"><span class="hk"><kbd>Esc</kbd></span><span>取消等确认的操作 / 关掉对话框</span></div>
+          </div>
+          <div>
+            <h3>票</h3>
+            <div class="krow"><span class="hk"><kbd>1–9</kbd></span><span>代投：替这个座位的评委投一票（小键盘也行）</span></div>
+            <div class="krow"><span class="hk"><kbd>⇧</kbd><kbd>1–9</kbd></span><span>减票：撤掉这位评委最近的一票</span></div>
+            <div class="krow"><span class="hk"><kbd>M</kbd></span><span>手动票：不属于任何评委，只做应急</span></div>
+            <div class="krow"><span class="hk"><kbd>⇧</kbd><kbd>M</kbd></span><span>减掉最近一张手动票</span></div>
+            <h3>兜底（要确认）</h3>
+            <div class="krow"><span class="hk"><kbd>⇧</kbd><kbd>A</kbd></span><span>正方跳题：2 秒内按两下</span></div>
+            <div class="krow"><span class="hk"><kbd>⇧</kbd><kbd>L</kbd></span><span>反方跳题：2 秒内按两下</span></div>
+            <div class="krow"><span class="hk"><kbd>G</kbd></span><span>强制过关：2 秒内按两下</span></div>
+            <div class="krow"><span class="hk"><kbd>T</kbd></span><span>改时间：打开对话框，A / L 选哪一方</span></div>
+            <div class="krow"><span class="hk"><kbd>Ctrl</kbd><kbd>Z</kbd></span><span>撤销最近一步</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ 08 -->
+      <section class="pn doc-sec" id="judge">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">08</span>评委手机<span class="eng-en">Judge phone</span></h2>
+        <p>可以把这一节转给评委看。</p>
+        <div class="phones">
+          <figure class="shot shot-phone">
+            <div class="shot-img">
+              <img loading="lazy" decoding="async" src="/src/srcx/home/img/judge-play.webp" width="540" height="1218" alt="评委手机：闯关中" />
+              <span class="mk" style="--x: 3.2%; --y: 3.41%">1</span>
+              <span class="mk" style="--x: 3.2%; --y: 8.18%">2</span>
+              <span class="mk" style="--x: 3.2%; --y: 25.91%">3</span>
+              <span class="mk" style="--x: 3.2%; --y: 33.18%">4</span>
+              <span class="mk" style="--x: 3.2%; --y: 52.27%">5</span>
+              <span class="mk" style="--x: 3.2%; --y: 66.14%">6</span>
+              <span class="mk" style="--x: 70.77%; --y: 92.61%">7</span>
+            </div>
+            <figcaption>闯关中。</figcaption>
+          </figure>
+          <figure class="shot shot-phone">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/judge-bonus.webp" width="540" height="1218" alt="评委手机：奖励时间" /></div>
+            <figcaption>奖励时间：上面换成迷你引信和剩余秒数；三个票位分别是有票、回充中、已用。</figcaption>
+          </figure>
+        </div>
+        <ol class="mk-list">
+          <li><span class="mk-n">1</span>自己的座位号和名字；右上角是第几关</li>
+          <li><span class="mk-n">2</span>辩题和双方立场</li>
+          <li><span class="mk-n">3</span>现在是什么阶段，哪一方在发言</li>
+          <li><span class="mk-n">4</span>全场的票数条，竖线是过线</li>
+          <li><span class="mk-n">5</span>自己的 3 张票：亮蓝是有票</li>
+          <li><span class="mk-n">6</span>投票键</li>
+          <li><span class="mk-n">7</span>复制链接：换到手机浏览器时用；左边是连接状态</li>
+        </ol>
+        <h3>给评委的说明</h3>
+        <ul>
+          <li><b>听到好内容就按「投票」。</b>每道题 3 票，换题时回满。</li>
+          <li>闯关阶段票用完就没了；奖励时间里用掉的票会慢慢回来，回充中的票位慢慢变亮。</li>
+          <li>奖励时间里每一票，给引信续 4 秒。引信满了，按钮显示「已满」；只剩最后一格时手机上会提示（支持的手机会震动），这时候的一票最关键。</li>
+          <li>不能投票的时候按钮是灰的，下面写着原因。</li>
+          <li>锁屏、断网以后会自动重连，手里的票不会丢。</li>
+        </ul>
+      </section>
+
+      <!-- ============================================================ 09 -->
+      <section class="pn doc-sec" id="fix">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">09</span>出了岔子怎么办<span class="eng-en">Fallbacks</span></h2>
+        <dl class="qa">
+          <dt>评委按错了，多投了一票</dt>
+          <dd>按 <span class="hk"><kbd>⇧</kbd></span> + 座位号「减票」：撤掉这位评委最近的一票，票退回给他。奖励时间里从引信末尾减一格；剩不到一格时不能减。已经过线的，减票不会退回闯关阶段。评委自己投的票不能用撤销撤掉，只能减票。</dd>
+
+          <dt>评委的手机没电、连不上</dt>
+          <dd>按数字键代投，和他自己投完全一样：扣他手里的票，受同样的限制。离线不影响他的票，回票照常累积；重新连上以后和大屏一致。</dd>
+
+          <dt>需要加一票，但不属于任何评委</dt>
+          <dd><span class="hk"><kbd>M</kbd></span> 手动票，不占任何人的票，只做应急；<span class="hk"><kbd>⇧</kbd><kbd>M</kbd></span> 减掉最近一张。</dd>
+
+          <dt>主控按错了</dt>
+          <dd>
+            <span class="hk"><kbd>Ctrl</kbd><kbd>Z</kbd></span> 撤销最近一步（只保证一步）。能撤的有：跳题、强制过关、代投、手动票、减票、改时间、重抽、手动输题。切换发言方和暂停不算，再按一次就行。
+            <ul>
+              <li>撤销<b>不倒流时间</b>：之后走掉的发言时间、评委之后投的票都保留。</li>
+              <li>跳题和强制过关，只能在下一题开始之前撤销。撤销跳题以后，回到原来那道题，发言方是空的，要重新指定；中间新抽出来的那道题算用过。</li>
+              <li>撤销一张让比赛过了线的票，引信从末尾减一格，不会退回闯关阶段。</li>
+            </ul>
+          </dd>
+
+          <dt>时间不对</dt>
+          <dd><span class="hk"><kbd>T</kbd></span> 改时间，直接设定任一方的剩余时间。改成 0 就是倒地；倒地的一方改成正数就是复活（大屏只更新数字，不放动画）；读秒中改成正数，读秒取消。改错了 <span class="hk"><kbd>Ctrl</kbd><kbd>Z</kbd></span> 退回。</dd>
+
+          <dt>想直接结束这道题</dt>
+          <dd><span class="hk"><kbd>G</kbd></span> 按两下强制过关，闯关中、奖励时间里都能用，不算完美过关。</dd>
+
+          <dt>大屏窗口关掉了</dt>
+          <dd>主控台再按 <span class="hk"><kbd>B</kbd></span>（联网房间也可以用大屏链接），马上回到当前画面。</dd>
+
+          <dt>主控台刷新了、浏览器关了</dt>
+          <dd>单机：房间存在这台电脑的浏览器里，回来以后是<b>暂停</b>状态，确认双方时间和票数没问题，按 <span class="hk"><kbd>P</kbd></span> 继续。联网：第一屏点「回到房间」重新连上（不抢操作权：别的电脑接管过的话，这台是只读）。</dd>
+
+          <dt>主控电脑坏了，或者要换一台（联网）</dt>
+          <dd>另一台电脑打开主控台，点「凭房间号和口令接管」，输入房间号和主控口令。新电脑拿到操作权，原来那台变成只读。主控断线期间比赛计时照常走，接管以后需要的话先按 <span class="hk"><kbd>P</kbd></span> 暂停。</dd>
+
+          <dt>评委换了手机</dt>
+          <dd>「房间 · 座位」里点这个座位的「重置」，新手机重新扫码。</dd>
+
+          <dt>现场网络断了（联网）</dt>
+          <dd>「文件和设备」→「导出快照」，在单机模式里「导入快照继续」，评委的票改由主控代投。</dd>
+        </dl>
+      </section>
+
+      <!-- ============================================================ 10 -->
+      <section class="pn doc-sec" id="logs">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">10</span>赛后：日志和快照<span class="eng-en">Logs</span></h2>
+        <div class="two">
+          <div>
+            <ul>
+              <li>主控台右下角「文件和设备」里有<b>日志 JSON</b>、<b>日志 CSV</b> 和<b>导出快照</b>。CSV 用 Excel 直接打开，中文不乱码。</li>
+              <li>日志记下每一票：哪位评委、当时什么阶段、谁在发言，还有 <b>3 秒前</b>谁在发言（评委按键有延迟，方便赛后看这一票是冲着谁的话投的）。代投和手动票都带标记。</li>
+              <li>这是新赛制，默认数值都要靠实战来调：第 11 票一般在开题后多久到、奖励时间一般多长、评委是不是在时间见底时集中投票，日志里都看得出来。<b>每场比完都存一份。</b></li>
+              <li>快照是整个房间此刻的状态，可以在另一台电脑的单机模式里「导入快照继续」。</li>
+            </ul>
+          </div>
+          <figure class="shot">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/ctl-files.webp" width="600" height="545" alt="主控台的文件和设备面板" /></div>
+            <figcaption>文件和设备。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- ============================================================ 11 -->
+      <section class="pn doc-sec" id="options">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">11</span>大屏的网址选项<span class="eng-en">Display options</span></h2>
+        <p>在大屏窗口的网址后面加上这些，回车重新打开：</p>
+        <table class="tbl">
+          <thead>
+            <tr><th>加上</th><th>作用</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>lite</code></td><td class="k">低配模式：关掉最吃性能的动效，信息一样不少。投影电脑是集显笔记本、动画卡的时候用。</td></tr>
+            <tr><td><code>sound=off</code></td><td class="k">不要声音。</td></tr>
+            <tr><td><code>votes=0</code></td><td class="k">只关来票声，其他提示音照常。</td></tr>
+            <tr><td><code>vol=60</code></td><td class="k">音量，0 到 100，默认 80。</td></tr>
+          </tbody>
+        </table>
+        <p><b>怎么加：</b>网址里还没有 <code>?</code> 的，第一个用 <code>?</code>，后面的用 <code>&amp;</code> 连起来。</p>
+        <ul>
+          <li>单机：<code>…/screen.html</code> → <code>…/screen.html?lite&amp;vol=60</code></li>
+          <li>联网（网址里已经有 <code>?room=…</code>）：在最后加 <code>&amp;lite</code>、<code>&amp;votes=0</code></li>
+        </ul>
+        <p>每个提示音什么时候响，可以先在<a href="./sounds.html">音效试听页</a>听一遍。</p>
+      </section>
+
+      <!-- ============================================================ 12 -->
+      <section class="pn doc-sec" id="network">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">12</span>现场网络<span class="eng-en">Network</span></h2>
+        <p class="note">这一节是经验建议，还没在很多现场实测过，看情况用。</p>
+        <ul>
+          <li><b>赛前试一次</b>：找两台手机，一台用流量、一台连现场 Wi-Fi，评委页在微信里和手机浏览器里各打开一次，投几票，看大屏是不是 1 秒内就有反应。</li>
+          <li><b>微信里打不开评委页，或者一直连不上</b>：把链接复制到手机浏览器里打开。页面能打开时点底下的「复制链接」；打不开时向主控要座位链接（「房间 · 座位」里的「复制链接」）。</li>
+          <li><b>大屏和主控台那台电脑最要紧</b>：它掉线比一台评委手机掉线影响大。网络不稳的场地，提前想好单机兜底：导出快照 → 单机导入 → 主控代投。</li>
+          <li>排练可以先全程用单机，不依赖网络。</li>
+        </ul>
+      </section>
+
+      <nav class="pn doc-foot" aria-label="接下来">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <span class="eng">接下来<span class="eng-en">Next</span></span>
+        <a class="key lit lit-white" href="./control.html"><span class="cap">开设房间 →</span></a>
+        <a class="key" href="./tour.html"><span class="cap">全流程导览</span></a>
+        <a class="key" href="./rules.html"><span class="cap">赛制介绍</span></a>
+        <a class="key" href="./"><span class="cap">← 入口</span></a>
+      </nav>
+    </main>
+    <script type="module" src="/src/srcx/home/doc.ts"></script>
+  </body>
+</html>

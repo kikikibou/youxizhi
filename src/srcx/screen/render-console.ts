@@ -26,8 +26,9 @@ import {
   type Aft,
   type Lv,
 } from './lamps.ts';
-import { ARR, CX0, cellEnd, cellX } from './layout.ts';
+import { ARR, CX0, cellEnd, cellX, FINAL_MS } from './layout.ts';
 import type { Frame, Renderer } from './render.ts';
+import { buildReel, renderReel } from './reel.ts';
 import { att, clamp, cls, digitSize, ease, lerp, op, rnd, sty, txt } from './util.ts';
 
 const fin = (x: number) => Number.isFinite(x);
@@ -59,8 +60,15 @@ export function renderConsole(R: Renderer, f: Frame) {
   const testB = testLevel()[0];
 
   /* ================================================================ 告警板 C&W */
-  // WARNING：倒地闪 1.5 秒；读秒时每一秒闪一下；挑战失败后常亮
+  // WARNING：倒地闪 1.5 秒；读秒时、发言方最后 5 秒倒数时每一秒闪一下；挑战失败后常亮
   let mwL: Lv = OFF;
+  for (const side of ['pro', 'con'] as Side[]) {
+    const rem = v[side].remaining;
+    if (phase === 'PLAY' && v.speaker === side && !v.paused && rem > 0 && rem <= FINAL_MS) {
+      const a = (Math.ceil(rem / 1000) * 1000 - rem) / 1000;
+      mwL = mx2(mwL, a < 0.3 ? [ignite(a, 1.15, 0), igWarm(a)] : aftArr(a - 0.3));
+    }
+  }
   for (const side of ['pro', 'con'] as Side[]) {
     const dm = idx.down[side];
     if (!dm.manual && fin(dm.at) && now >= dm.at && now < dm.at + 2200) mwL = mx2(mwL, flash(dm.at, dm.at + 1500, now));
@@ -554,10 +562,26 @@ function drawTopic(R: Renderer, f: Frame) {
     o = clamp(aftArr(a)[0] / 0.8);
   } else if (a >= 0.17 && a < 0.22) o = 0;
   else if (a >= 0.22) o = clamp(ignite(a - 0.22));
+  // 抽到新题：辩题屏先滚一下再停在新题上（reel.ts）。新题就是这一刻的 l1，开始滚的时刻就是换字的时刻
+  const v = f.v;
+  const rollAt = v.phase === 'DRAW' && v.topic && T.l1 === v.topic.text && fin(T.at) ? T.at : NaN;
+  if (Number.isFinite(rollAt) && now - rollAt < 1600) {
+    // 滚的时候直接排好新题（滚轮的最后一张照抄它的字号）
+    s1 = T.l1;
+    s2 = T.l2;
+  }
   const sk = s1 + '\n' + s2;
   if (T.shown !== sk) {
     T.shown = sk;
     setTopicText(R, s1, s2);
+  }
+  if (Number.isFinite(rollAt) || R.reel) {
+    R.reel ??= buildReel(R.ui.topic.box);
+    const r = renderReel(R.reel, now, rollAt, [T.prev1, T.prev2], [T.l1, T.l2], R.ui.topic.l1);
+    if (r.hideBox) {
+      op(R.ui.topic.box, r.boxOp);
+      return;
+    }
   }
   op(R.ui.topic.box, o);
 }

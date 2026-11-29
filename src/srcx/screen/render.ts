@@ -18,6 +18,7 @@ import {
 } from '../engine/index.ts';
 import type { UI } from './build.ts';
 import type { Idx } from './idx.ts';
+import type { ReelUI } from './reel.ts';
 import {
   AFT_TEST,
   OFF,
@@ -36,10 +37,10 @@ import {
   testLevel,
   type Lv,
 } from './lamps.ts';
-import { ARR, GLASS_H } from './layout.ts';
+import { ARR, FINAL_MS, GLASS_H } from './layout.ts';
 import type { Model } from './model.ts';
 import { renderConsole } from './render-console.ts';
-import { att, clamp, digitSize, ease, lerp, op, sty, txt } from './util.ts';
+import { att, clamp, cls, digitSize, ease, lerp, op, sty, txt } from './util.ts';
 
 export interface Frame {
   now: number;
@@ -135,6 +136,8 @@ export class Renderer {
   rosterVer = -1;
   /** 辩题屏 */
   topic = { key: '', l1: '', l2: '', prev1: '', prev2: '', at: -Infinity, init: false, shown: '' };
+  /** 抽题的滚轮（第一次抽题时才搭） */
+  reel: ReelUI | null = null;
   lvShown = '';
   lvAt = -Infinity;
 
@@ -284,8 +287,10 @@ export class Renderer {
         break;
       }
     }
-    // 发言方之外的那一方（双方都有时间时）压暗一点，谁在说一眼分得清
-    const quietOn = voting && v.speaker !== 'none' && v.speaker !== side && !down;
+    // 剩余时间回复中（奖励时间里对方在说）：数字换成橙色、不压暗，一眼看出这一方的时间在涨（站主 2026-11-29）
+    cls(S.litL, 'heal', healing && !down);
+    // 发言方之外的那一方（双方都有时间时）压暗一点，谁在说一眼分得清；正在回复时间的那一方除外
+    const quietOn = voting && v.speaker !== 'none' && v.speaker !== side && !down && !healing;
     const q = this.sw.quiet[side].set(quietOn, now, fin(idx.speakerAt) ? idx.speakerAt : undefined);
     const qa = clamp((now - q.at) / 250);
     const qk = q.on ? lerp(1, QUIET, qa) : lerp(QUIET, 1, qa);
@@ -329,7 +334,7 @@ export class Renderer {
     op(S.wash, ww);
     op(S.washR, wr);
 
-    // 回血：每到一秒，收血那一方的屏边缘亮一圈绿
+    // 剩余时间回复：每到一秒，回复的那一方屏边缘亮一圈橙
     let eg = 0;
     if (v.phase === 'BONUS' && v.speaker === other(side) && P.healRate > 0) {
       const b = v.burned;
@@ -340,9 +345,20 @@ export class Renderer {
     }
     op(S.edge, eg);
 
-    // 时间告急：走字时每一秒，屏边缘亮一圈琥珀
+    // 最后 5 秒倒数（站主 2026-11-29）：发言方的时间走到 5 秒以内，数字变红，每过一秒「跳」一下，屏边缘的光换成红色
+    const final = running && rem <= FINAL_MS;
+    cls(S.litL, 'final', final);
+    cls(S.edgeA, 'fin', final);
+    const pop = final ? Math.exp(-age / 180) : 0;
+    // 三层数字（亮字、暗字、88 底纹）一起放大，不然底下的暗字会从边上露出来
+    const popT = pop > 0.01 ? `scale(${(1 + 0.07 * pop).toFixed(3)})` : 'none';
+    sty(S.litL, 'transform', popT);
+    sty(S.dimL, 'transform', popT);
+    sty(S.ghost, 'transform', popT);
+
+    // 时间告急：走字时每一秒，屏边缘亮一圈琥珀（最后 5 秒是红的，更亮）
     let ea = 0;
-    if (running && isLowTime(v, side)) ea = 0.25 + 0.7 * Math.exp(-age / 320);
+    if (running && (isLowTime(v, side) || final)) ea = final ? 0.5 + 0.5 * Math.exp(-age / 260) : 0.25 + 0.7 * Math.exp(-age / 320);
     op(S.edgeA, ea);
 
     op(S.ghost, 0.045 + 0.05 * clamp(testB));

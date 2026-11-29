@@ -188,6 +188,13 @@
   box-shadow: 0 0 0 1.5px #9aa3a9, 0 0 0 4px #ffffff, 0 0 0 5px #a9c4dc, 0 0 12px 4px rgba(140, 182, 220, 0.75), inset 0 0 0 1px #262c30;
 }
 /* 倒地：00:00 落到待机灰，仍然读得出 */
+/* 剩余时间回复中：橙（和大屏一样）；最后 5 秒倒数：红 */
+.dgs.is-heal .dg-lit {
+  color: #ffa634;
+}
+.dgs.is-final .dg-lit {
+  color: #ff5446;
+}
 .dgs.is-standby .dg-lit {
   color: #8a949b;
 }

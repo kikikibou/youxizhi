@@ -7,8 +7,11 @@
  */
 
 import '../fonts.css';
+// 运行时的字（辩题、人名……）用的 Noto Sans SC 分片，见 style 里的 --sys
+import '@fontsource-variable/noto-sans-sc';
 import './style.css';
 import { build, type UI } from './build.ts';
+import { buildFx, renderFx, type FxUI } from './fx.ts';
 import { H, W, makeLayout } from './layout.ts';
 import { resetMetrics } from './metrics.ts';
 import { Model } from './model.ts';
@@ -40,6 +43,7 @@ const sound = soundFromQuery(q);
 
 let ui: UI | null = null;
 let R: Renderer | null = null;
+let fx: FxUI | null = null;
 let key = '';
 
 function frame() {
@@ -51,8 +55,10 @@ function frame() {
     key = L.key;
     ui = build(stage, L);
     R = new Renderer(ui);
+    fx = buildFx(stage);
   }
   R.render({ now, v, idx: model.idx, m: model, lite, mode: src.mode });
+  if (fx) renderFx(fx, { now, v, idx: model.idx, lite });
   sound?.frame(now, v, model.timeline);
 }
 
@@ -70,6 +76,10 @@ requestAnimationFrame(loop);
 
 /* ---- 正式字体到了以后：重新量数字的尺寸，整个画面重建一次（字体 swap，之前先用后备字体） ---- */
 const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+// 辩题的字是按需加载的分片：每到一批，辩题屏按新字形重新排一次（字号是量出来的）
+fonts?.addEventListener?.('loadingdone', () => {
+  if (R) R.topic.shown = '';
+});
 if (fonts?.load) {
   Promise.all([fonts.load('500 100px "Martian Mono"'), fonts.load('700 12px "B612"'), fonts.load('500 12px "SRCX CN"', '入场')])
     .then(() => {

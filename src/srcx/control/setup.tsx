@@ -21,7 +21,7 @@ const FIELDS: { k: NumKey; cn: string; unit: string; kind: 'clock' | 'int' | 'nu
   { k: 'cellSeconds', cn: '每格秒数', unit: '秒', kind: 'num' },
   { k: 'maxCells', cn: '引信上限', unit: '格（含起步）', kind: 'int' },
   { k: 'rechargeSeconds', cn: '回票间隔', unit: '秒', kind: 'num' },
-  { k: 'healRate', cn: '回血倍率', unit: '× 每秒', kind: 'num' },
+  { k: 'healRate', cn: '时间回复倍率', unit: '× 每秒', kind: 'num' },
   { k: 'skipsPerSide', cn: '每方跳题', unit: '次', kind: 'int' },
   { k: 'graceSeconds', cn: '归零读秒', unit: '秒（0 = 关）', kind: 'num' },
   { k: 'lowTimeSeconds', cn: '告急阈值', unit: '秒', kind: 'num' },

@@ -234,7 +234,7 @@ async function newRoom() {
   const creds = { roomId: r.roomId, controlKey: r.controlKey, screenKey: r.screenKey, seats: r.seats, colo: r.colo };
   const tok = (n: number) => r.seats.find((s) => s.seat === n)?.token ?? '';
   const q = (o: Record<string, string>) => new URLSearchParams(o).toString();
-  frames.screen.iframe.src = `./?${q({ room: r.roomId, key: r.screenKey })}`;
+  frames.screen.iframe.src = `./screen${EXT}?${q({ room: r.roomId, key: r.screenKey })}`;
   // 查询里带上房间号：换房间时只改 # 后面的话，浏览器不会重新加载
   frames.control.iframe.src = `./control${EXT}?embed&r=${r.roomId}#${encodeURIComponent(JSON.stringify(creds))}`;
   frames.j1.iframe.src = `./judge${EXT}?${q({ room: r.roomId, seat: '1', token: tok(1) })}`;
@@ -417,9 +417,9 @@ function finish() {
   const a = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
   gWatch.replaceChildren(
     h('span', { class: 'stk stk-y tg-look' }, h('b', {}, '还有'), h('span', { class: 'cn' }, '演示画面')),
-    a('./?demo=perfect&t=-1700&run', '完美过关'),
+    a(`./screen${EXT}?demo=perfect&t=-1700&run`, '完美过关'),
     '　',
-    a('./?demo', '大屏自动演示'),
+    a(`./screen${EXT}?demo`, '大屏自动演示'),
     '　',
     a(`./sounds${EXT}`, '音效试听'),
   );

@@ -10,8 +10,17 @@ import type { DispatchResult, Feed, Host, HostEvent } from './host.ts';
 
 export type { Feed } from './host.ts';
 
-const CHANNEL = 'srcx-local';
-const STORE = 'srcx:local:doc';
+/** 网址带 ?ns=xxx 时（比如模拟器里的 ns=sim）单机房间另存一份、另开一条广播，不碰平常用的那一份 */
+const NS = (() => {
+  try {
+    const n = new URLSearchParams(location.search).get('ns') ?? '';
+    return /^[a-z0-9-]{1,16}$/.test(n) ? n : '';
+  } catch {
+    return '';
+  }
+})();
+const CHANNEL = NS ? `srcx-local:${NS}` : 'srcx-local';
+const STORE = NS ? `srcx:local:doc:${NS}` : 'srcx:local:doc';
 /** 大屏要放动效的事件：最近这么多毫秒 */
 export const RECENT_MS = 120_000;
 

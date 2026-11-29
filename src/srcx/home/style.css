@@ -1,0 +1,971 @@
+/* 「双人成行」入口页、赛制介绍、使用教程。零件和颜色来自 ../control/parts.css（白色飞船操作台，src/srcx/DESIGN.md）。
+   灯色只亮在灯里：蓝 = 票，琥珀 = 引信 / 奖励时间，绿 = 复活 / 可用，红 = 倒地 / 读秒 / 告警，橙 = 过关。 */
+
+html {
+  background: var(--cabin);
+}
+body {
+  min-height: 100vh;
+  background-color: var(--cabin);
+  background-image: var(--grain), linear-gradient(180deg, #f2f3f4, #eaedee);
+  background-attachment: fixed;
+}
+p,
+li,
+dd,
+figcaption {
+  text-wrap: pretty;
+}
+a {
+  color: inherit;
+}
+a.key {
+  text-decoration: none;
+  color: inherit;
+}
+img {
+  display: block;
+  max-width: 100%;
+}
+
+/* ================================================================== 入口页：操作台的前面板 */
+
+.fp {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  grid-template-areas:
+    'hd view'
+    'keys keys'
+    'more more';
+  gap: 10px;
+}
+.fp > .pn {
+  padding: 22px 26px 24px;
+}
+.fp-hd {
+  grid-area: hd;
+  display: flex;
+  flex-direction: column;
+}
+.fp-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-right: 14px;
+}
+.fp-t {
+  margin: 26px 0 0;
+  font-family: var(--cn);
+  font-weight: 700;
+  font-size: clamp(44px, 6.4vw, 76px);
+  line-height: 1;
+  letter-spacing: 0.16em;
+  color: var(--ink);
+}
+.fp-t-en {
+  display: block;
+  margin-top: 12px;
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  color: var(--lbl);
+}
+.fp-lede {
+  margin: 26px 0 0;
+  font-size: 16.5px;
+  line-height: 1.85;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  max-width: 30em;
+}
+.fp-sub {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--engrave);
+  max-width: 32em;
+}
+.fp-hd .fp-sp {
+  flex: 1;
+}
+/* 面板下沿一排告示灯：三个端 */
+.fp-lamps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 22px;
+}
+.fp-lamps .lamp {
+  margin: 4px;
+}
+.fp-lamps .note {
+  margin-left: 4px;
+}
+
+/* 大屏的样子：嵌在面板里的一块显示器 */
+.fp-view {
+  grid-area: view;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fp-view .pn-h {
+  padding-right: 14px;
+  margin-bottom: 0;
+}
+.fp-view .bz {
+  margin: 8px 6px 4px;
+}
+.fp-view .gls {
+  aspect-ratio: 16 / 9;
+}
+.fp-view .gls img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fp-cap {
+  margin: 4px 0 0;
+}
+
+/* 三个大键 */
+.fp-keys {
+  grid-area: keys;
+}
+.fp-keys .pn-h {
+  padding-right: 14px;
+}
+.fp-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.fp-key {
+  display: flex;
+}
+.fp-key .cap {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0;
+  min-height: 150px;
+  padding: 14px 18px 16px;
+  white-space: normal;
+  text-align: left;
+  letter-spacing: 0.04em;
+}
+.fp-k-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.fp-k-top .eng-en {
+  margin-left: auto;
+}
+.fp-k-t {
+  margin-top: 16px;
+  font-family: var(--cn);
+  font-weight: 700;
+  font-size: 25px;
+  letter-spacing: 0.16em;
+  color: var(--ink);
+  line-height: 1.1;
+}
+.fp-k-d {
+  margin-top: 10px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  letter-spacing: 0.03em;
+  color: var(--engrave);
+}
+.fp-k-go {
+  margin-top: auto;
+  padding-top: 12px;
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--lbl);
+}
+.fp-key:hover .fp-k-go,
+.fp-key:focus-visible .fp-k-go {
+  color: var(--ink);
+}
+.fp-key:active .cap {
+  transform: translateY(2px);
+}
+
+/* 底下一排小键：导览、演示、试听 */
+.fp-more {
+  grid-area: more;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.fp > .fp-more {
+  padding: 14px 26px 16px;
+}
+.fp-more .eng {
+  margin-right: 6px;
+}
+.fp-more .key .cap {
+  min-height: 38px;
+  padding: 6px 14px;
+}
+
+@media (max-width: 880px) {
+  .fp {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'hd' 'keys' 'view' 'more';
+    padding: 10px;
+  }
+  .fp > .pn {
+    padding: 18px 18px 20px;
+  }
+  .fp-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fp-key .cap {
+    min-height: 0;
+  }
+  .fp-k-t {
+    margin-top: 12px;
+    font-size: 22px;
+  }
+  .fp-t {
+    margin-top: 20px;
+  }
+  .fp-lede {
+    margin-top: 18px;
+    font-size: 15.5px;
+  }
+  .fp > .fp-more {
+    padding: 14px 18px 16px;
+  }
+}
+
+/* ================================================================== 长文页：赛制介绍、使用教程 */
+
+.doc {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 16px 16px 40px;
+  display: grid;
+  gap: 10px;
+}
+.doc > .pn {
+  padding: 26px 34px 30px;
+}
+
+/* 顶上：返回、标题、目录 */
+.doc-top .pn-h {
+  flex-wrap: wrap;
+  padding-right: 14px;
+}
+.doc-back {
+  text-decoration: none;
+}
+.doc-back:hover b {
+  background: var(--engrave);
+}
+.doc-h1 {
+  margin: 22px 0 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-family: var(--cn);
+  font-weight: 700;
+  font-size: 34px;
+  letter-spacing: 0.14em;
+  line-height: 1.15;
+}
+.doc-h1 .eng-en {
+  font-size: 11px;
+  letter-spacing: 0.24em;
+}
+.doc-lede {
+  margin: 20px 0 0;
+  font-size: 16.5px;
+  line-height: 1.85;
+  letter-spacing: 0.03em;
+}
+.toc {
+  margin: 22px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid rgba(24, 32, 38, 0.12);
+}
+.toc ol {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 18px;
+}
+.doc .toc li {
+  margin: 0;
+  line-height: 1.4;
+}
+.toc a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 4px;
+  border-radius: 3px;
+  text-decoration: none;
+  font-size: 14.5px;
+  letter-spacing: 0.04em;
+  color: var(--engrave);
+}
+.toc a:hover {
+  background: rgba(24, 32, 38, 0.05);
+  color: var(--ink);
+}
+.toc .n,
+.doc-h2 .n {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--pnl);
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+}
+.doc-hint {
+  margin: 14px 0 0;
+}
+
+/* 每一节一块面板 */
+.doc-sec {
+  scroll-margin-top: 12px;
+}
+.doc-h2 {
+  margin: 0 0 16px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding-right: 14px;
+  font-family: var(--cn);
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+}
+.doc-h2 .n {
+  height: 22px;
+  font-size: 11px;
+}
+.doc-h2 .eng-en {
+  font-size: 10px;
+}
+.doc h3 {
+  margin: 26px 0 8px;
+  font-family: var(--cn);
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+}
+.doc p,
+.doc li,
+.doc dd {
+  font-size: 15.5px;
+  line-height: 1.85;
+  letter-spacing: 0.02em;
+}
+.doc p {
+  margin: 0 0 12px;
+}
+.doc ul,
+.doc ol.steps {
+  margin: 0 0 14px;
+  padding-left: 1.3em;
+}
+.doc li {
+  margin: 4px 0;
+}
+.doc li::marker {
+  color: var(--lbl);
+}
+.doc b,
+.doc strong {
+  font-weight: 700;
+}
+.doc .note {
+  font-size: 13px;
+  line-height: 1.75;
+}
+.doc-sec > :last-child {
+  margin-bottom: 0;
+}
+.doc code {
+  font-family: 'Cascadia Mono', Consolas, Menlo, monospace;
+  font-size: 0.9em;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(24, 32, 38, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(24, 32, 38, 0.1);
+  overflow-wrap: anywhere;
+}
+/* 正文里的热键贴纸 */
+.doc .hk {
+  vertical-align: 1px;
+  margin: 0 2px;
+}
+.doc .hk kbd {
+  height: 19px;
+  min-width: 19px;
+  font-size: 10.5px;
+}
+/* 正文里的告示灯（小一号） */
+.doc .lamp.sm {
+  height: 20px;
+  padding: 0 7px;
+  font-size: 11.5px;
+  margin: 0 5px;
+  vertical-align: 1px;
+}
+
+/* 左文右图（窄屏上下排） */
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 26px;
+  align-items: start;
+}
+.two > * {
+  min-width: 0;
+}
+
+/* 提示块：嵌在面板里的一块浅槽 */
+.tip {
+  margin: 16px 0;
+  padding: 12px 16px;
+  border-radius: 6px;
+  background: rgba(24, 32, 38, 0.035);
+  box-shadow: inset 0 1px 2px rgba(24, 32, 38, 0.14), inset 0 0 0 1px rgba(24, 32, 38, 0.07);
+}
+.tip p,
+.tip li {
+  font-size: 14.5px;
+}
+.tip > :last-child {
+  margin-bottom: 0;
+}
+.tip-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-weight: 700;
+  font-size: 14.5px;
+  letter-spacing: 0.06em;
+}
+
+/* 导览入口：一块大键 */
+.go {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+.go p {
+  flex: 1 1 280px;
+  margin: 0;
+}
+.go .key .cap {
+  min-height: 44px;
+  padding: 6px 18px;
+  font-size: 15px;
+}
+
+/* ------------------------------------------------------------------ 截图 + 编号圈 */
+
+.shot {
+  margin: 18px 0 20px;
+}
+.shot-img {
+  position: relative;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--seam), 0 3px 10px rgba(40, 52, 60, 0.12);
+}
+.shot-img img {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  cursor: zoom-in;
+}
+.shot-phone {
+  max-width: 300px;
+}
+.shot-phone .shot-img,
+.shot-phone .shot-img img {
+  border-radius: 14px;
+}
+.shot figcaption {
+  margin-top: 10px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--engrave);
+  letter-spacing: 0.02em;
+}
+.shot figcaption .src {
+  color: var(--lbl);
+}
+/* 并排的两张（窄屏上下排） */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 16px;
+  align-items: start;
+}
+.pair .shot {
+  margin-bottom: 12px;
+}
+.phones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.phones .shot {
+  flex: 1 1 240px;
+}
+
+/* 编号圈：黑底编号贴纸，外面一圈白边，压在截图上 */
+.mk,
+.mk-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0;
+  line-height: 1;
+}
+.mk {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px #fff, 0 2px 4px 1px rgba(10, 12, 14, 0.4);
+  pointer-events: none;
+}
+.mk-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 20px;
+}
+.mk-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--engrave);
+}
+.mk-list .mk-n {
+  flex: none;
+  margin-top: 1px;
+}
+.mk-list.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 点开看大图 */
+.lb {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: auto;
+  background: rgba(21, 25, 28, 0.86);
+  cursor: zoom-out;
+  -webkit-overflow-scrolling: touch;
+}
+.lb-in {
+  min-width: 100%;
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  width: max-content;
+}
+.lb img {
+  max-width: none;
+  border-radius: 4px;
+  box-shadow: 0 6px 30px rgba(0, 0, 0, 0.5);
+}
+.lb-x {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 61;
+}
+
+/* ------------------------------------------------------------------ 表格 */
+
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 14px;
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+.tbl th,
+.tbl td {
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid rgba(24, 32, 38, 0.1);
+}
+.tbl th {
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  color: var(--lbl);
+  border-bottom-color: rgba(24, 32, 38, 0.22);
+}
+.tbl td:first-child {
+  white-space: nowrap;
+  font-weight: 700;
+}
+.tbl .num {
+  font-family: var(--mono);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.tbl .hk {
+  margin: 0;
+}
+.tbl td.k {
+  font-weight: 400;
+}
+
+/* 热键表：分组，每组一张小表 */
+.keys {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 28px;
+}
+.keys h3 {
+  margin-top: 14px;
+}
+.krow {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(24, 32, 38, 0.08);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+.krow .hk {
+  flex-wrap: wrap;
+}
+
+/* 问答：出了岔子怎么办 */
+.qa {
+  margin: 0;
+}
+.qa dt {
+  margin: 18px 0 4px;
+  font-weight: 700;
+  font-size: 15.5px;
+  letter-spacing: 0.04em;
+  line-height: 1.6;
+}
+.qa dt:first-child {
+  margin-top: 0;
+}
+.qa dd {
+  margin: 0;
+  color: var(--ink);
+}
+
+/* ------------------------------------------------------------------ 图：一道题怎么走（竖着的一根光导，节点是告示灯） */
+
+.flow {
+  list-style: none;
+  margin: 8px 0 4px;
+  padding: 0;
+  position: relative;
+}
+.fl,
+.fl-edge {
+  position: relative;
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 0 16px;
+}
+/* 光导：浅灰槽、烟色芯 */
+.fl::before,
+.fl-edge::before {
+  content: '';
+  position: absolute;
+  left: 48.5px;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  background: linear-gradient(90deg, #d2d7db 0, #d2d7db 1.3px, #bcc3c8 1.3px, #bcc3c8 5.7px, #d2d7db 5.7px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+.fl::after,
+.fl-edge::after {
+  content: '';
+  position: absolute;
+  left: 51.1px;
+  top: 0;
+  bottom: 0;
+  width: 1.8px;
+  background: var(--standby);
+}
+.fl:first-child::before,
+.fl:first-child::after {
+  top: 22px;
+}
+.fl.end::before,
+.fl.end::after {
+  bottom: auto;
+  height: 22px;
+}
+.fl-node {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  padding-top: 8px;
+}
+.fl-node .lamp {
+  width: 92px;
+  height: 30px;
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: 0.14em;
+}
+.fl-txt {
+  padding: 8px 0 14px;
+}
+.fl-txt h3 {
+  margin: 4px 0 4px;
+}
+.fl-txt p,
+.fl-txt li {
+  font-size: 15px;
+}
+.fl-txt ul {
+  margin-bottom: 4px;
+  list-style: disc;
+}
+.two > div > h3:first-child {
+  margin-top: 4px;
+}
+.fl-edge {
+  min-height: 46px;
+}
+.fl-edge .arw {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  align-self: center;
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 9px solid var(--standby);
+}
+.fl-edge span:last-child {
+  align-self: center;
+  font-size: 13.5px;
+  letter-spacing: 0.06em;
+  color: var(--engrave);
+}
+.fl-edge b {
+  font-weight: 700;
+}
+/* 岔路：虚线 */
+.fl-edge.alt::before {
+  background: repeating-linear-gradient(180deg, #bcc3c8 0 6px, transparent 6px 11px);
+  box-shadow: none;
+}
+.fl-edge.alt::after {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ SVG 图 */
+
+.dg {
+  margin: 10px 0 18px;
+}
+.dg svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.dg-narrow {
+  max-width: 420px;
+}
+.dg text {
+  font-family: var(--cn);
+}
+.dg .t-l {
+  font-size: 14px;
+  fill: var(--engrave);
+  letter-spacing: 0.02em;
+}
+.dg .t-s {
+  font-size: 12px;
+  fill: var(--lbl);
+}
+.dg .t-k {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+}
+.dg .t-w {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--ink);
+  letter-spacing: 0.06em;
+}
+.dg-cap {
+  margin-top: 8px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--engrave);
+}
+.setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px 22px;
+  margin: 6px 0 4px;
+}
+.setup .dg {
+  margin: 0 0 10px;
+}
+.setup h3 {
+  margin-top: 6px;
+}
+
+/* 页脚：去别的页面 */
+.doc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  align-items: center;
+}
+.doc > .doc-foot {
+  padding: 16px 34px 18px;
+}
+.doc-foot .key .cap {
+  min-height: 38px;
+  padding: 6px 14px;
+}
+
+@media (max-width: 720px) {
+  .doc {
+    padding: 10px 10px 32px;
+  }
+  .doc > .pn {
+    padding: 20px 18px 22px;
+  }
+  .doc > .doc-foot {
+    padding: 14px 18px 16px;
+  }
+  .doc-h1 {
+    font-size: 28px;
+  }
+  .doc-h2 {
+    font-size: 19px;
+  }
+  .doc p,
+  .doc li,
+  .doc dd {
+    font-size: 15px;
+  }
+  .toc ol,
+  .mk-list,
+  .two,
+  .pair,
+  .keys,
+  .setup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fl,
+  .fl-edge {
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 0 12px;
+  }
+  .fl::before,
+  .fl-edge::before {
+    left: 38.5px;
+  }
+  .fl::after,
+  .fl-edge::after {
+    left: 41.1px;
+  }
+  .fl-node .lamp {
+    width: 78px;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    padding: 0 4px;
+  }
+  .shot-phone {
+    max-width: 280px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .krow {
+    grid-template-columns: 78px minmax(0, 1fr);
+  }
+  .tbl th,
+  .tbl td {
+    padding: 7px 6px;
+  }
+  .tbl {
+    font-size: 14px;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+  .doc > .pn {
+    box-shadow: none;
+    border: 1px solid #ccc;
+    break-inside: avoid-page;
+  }
+  .dz {
+    display: none;
+  }
+}

@@ -260,9 +260,20 @@
     }
   }
 
+  /** 丢掉现在这条连接（不管它处在什么状态），按断线处理、马上重连 */
+  function dropNow(why) {
+    var old = ws;
+    if (old) {
+      old.onopen = old.onmessage = old.onclose = old.onerror = null;
+      try { old.close(); } catch (e) { /* ignore */ }
+    }
+    onDown(why);
+  }
+
   function onDown(why) {
     if (finished) return;
-    var fg = !document.hidden;
+    // 刚从后台回来那几秒里断的，算后台断线（锁屏造成的），不算「页面开着时断线」
+    var fg = !document.hidden && !(bgReturnAt && now() - bgReturnAt < 6000);
     if (everOpen && downAt == null) {
       downAt = now();
       if (fg) R.ws.fgDrops++; else R.ws.bgDrops++;
@@ -312,6 +323,8 @@
       R.bg.survived = false;
       R.bg.text = '断了，正在重连…';
       row('bg', R.bg.text, 'warn');
+      // 关到一半（2）或已经关了（3）：手机上 onclose 可能迟迟不来，不等它，马上换一条新的（和正式评委页一样）
+      if (ws && (ws.readyState === 2 || ws.readyState === 3)) dropNow('回前台时连接已关');
       return;
     }
     var before = lastPong;
@@ -325,9 +338,10 @@
         R.bg.survived = false;
         R.bg.text = '断了，正在重连…';
         row('bg', R.bg.text, 'warn');
-        try { ws.close(); } catch (e) { /* ignore */ }
+        // 看着开着其实断了：close() 之后 onclose 可能永远不来，直接换一条
+        dropNow('回前台时没有回音');
       }
-    }, 4000);
+    }, 3000);
   });
 
   /* ---------------------------------------------------------------- 上报（同一次测试反复上报会覆盖，长测中途每 5 分钟一次） */

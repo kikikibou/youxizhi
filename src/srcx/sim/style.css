@@ -1,0 +1,246 @@
+/* 多窗口模拟器：舱外浅灰的墙上挂着几块「显示器」（主控台、入口页、大屏、评委手机），右边一块侧栏。零件来自 ../control/parts.css。 */
+
+html,
+body {
+  height: 100%;
+}
+body {
+  overflow: hidden;
+  background: var(--outside);
+  color: var(--ink);
+  font-family: var(--cn);
+}
+
+.sm {
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 22vw, 340px);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px;
+}
+
+/* ---- 顶栏 ---- */
+.sm-top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 18px;
+}
+.sm-h1 {
+  margin: 0;
+}
+.sm-hint {
+  font-size: 12px;
+  color: var(--lbl);
+  letter-spacing: 0.04em;
+}
+.sm-sp {
+  flex: 1;
+}
+.sm-top .key .cap {
+  min-height: 30px;
+  font-size: 12px;
+}
+.key:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---- 小窗口区 ---- */
+.sm-area {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.sw {
+  position: absolute;
+  transition:
+    left 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    top 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* 标题栏：贴在面板上的编号标签 + 几个小按键 */
+.sw-bar {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 2px;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sw-sp {
+  flex: 1;
+}
+.sw-btns {
+  display: inline-flex;
+  gap: 4px;
+}
+.sw-b {
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fff 0, #eef0f2 100%);
+  box-shadow: var(--capshadow);
+  font-family: var(--cn);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--legend);
+  cursor: pointer;
+}
+.sw-b:hover {
+  background: #fff;
+}
+.sw-view {
+  position: absolute;
+  top: 28px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--seam),
+    0 3px 10px rgba(40, 52, 60, 0.14);
+  transition:
+    left 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.2s;
+}
+.sw-judge .sw-view {
+  border-radius: 12px;
+}
+.sw iframe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  border: 0;
+  background: #fff;
+  transform-origin: 0 0;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* 缩略图（聚焦模式下的小窗口）整块是按钮：点了放大 */
+.sw-hit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.sw.is-live .sw-hit {
+  display: none;
+}
+.sw.is-focus .sw-view {
+  box-shadow:
+    0 0 0 2px var(--amber),
+    0 3px 10px rgba(40, 52, 60, 0.14);
+}
+.sw:not(.is-live) .sw-btns {
+  display: none;
+}
+
+/* ---- 侧栏 ---- */
+.sm-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+  padding: 16px 18px;
+}
+.sm-sec h2 {
+  margin: 0 0 8px;
+}
+.sm-grow {
+  flex: 1;
+}
+.sm-room .note {
+  margin: 6px 0 0;
+}
+.sm-kv {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.sm-k {
+  font-size: 12px;
+  color: var(--lbl);
+}
+.sm-v {
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sm-mini .cap {
+  min-height: 24px;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+.sm-checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  counter-reset: c;
+}
+.sm-checks li {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 6px;
+  align-items: start;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--engrave);
+}
+.sm-checks input {
+  margin: 3px 0 0;
+  accent-color: #f26a1b;
+}
+.sm-checks input:checked + label {
+  color: var(--lbl);
+  text-decoration: line-through;
+  text-decoration-color: rgba(107, 116, 123, 0.5);
+}
+.sm-notes {
+  width: 100%;
+  resize: vertical;
+  font-family: var(--sys);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.sm-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* 窄屏（平板竖着）：侧栏挪到下面 */
+@media (max-width: 980px) {
+  body {
+    overflow: auto;
+  }
+  .sm {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+  }
+  .sm-area {
+    height: 78vh;
+  }
+}

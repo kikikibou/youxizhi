@@ -10,6 +10,8 @@ export const H = 1080;
 
 /** 一票的光从评委跑到票数条要多久（毫秒） */
 export const ARR = 110;
+/** 发言方的时间剩这么多毫秒以内开始倒数（数字变红、每秒跳一下、告警灯闪；站主 2026-11-29 要从 5 秒开始） */
+export const FINAL_MS = 5000;
 
 /* 票数条 */
 export const CX0 = 422;

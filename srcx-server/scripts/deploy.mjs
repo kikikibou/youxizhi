@@ -36,5 +36,9 @@ if (!process.argv.includes('--build')) {
 const base = `https://srcx.yxzzxy.com/${secret}/srcx/`;
 console.log('\n测试链接（不要公开）：');
 console.log(`  主控台  ${base}control.html`);
-console.log(`  大屏    ${base}            （联网时用主控台上给的大屏链接）`);
-console.log(`  演示    ${base}?demo`);
+console.log(`  入口    ${base}`);
+console.log(`  大屏    ${base}screen            （联网时用主控台上给的大屏链接）`);
+console.log(`  演示    ${base}screen?demo`);
+console.log(`  导览    ${base}tour`);
+console.log(`  规则动画 ${base}explain`);
+console.log(`  模拟器  ${base}sim`);

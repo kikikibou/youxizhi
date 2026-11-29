@@ -17,7 +17,7 @@ const SETS: { id: SetId; name: string; en: string; note: string }[] = [
   { id: 'c', name: '和弦', en: 'CHORD', note: '暖一些的叠音，大事件是一个短和弦' },
 ];
 
-/** 灯色跟大屏一样，一种颜色一种意思：蓝 = 票，琥珀 = 引信 / 注意，红 = 告警，绿 = 回血，橙 = 过关，白 = 其他提示 */
+/** 灯色跟大屏一样，一种颜色一种意思：蓝 = 票，琥珀 = 引信 / 注意，红 = 告警，绿 = 复活，橙 = 过关，白 = 其他提示 */
 type Lamp = 'white' | 'blue' | 'amber' | 'red' | 'green' | 'orange';
 interface Row {
   /** grace = 整段读秒（开始 + 每秒一下） */
@@ -45,7 +45,7 @@ const GROUPS: Group[] = [
       { cue: 'won', name: '通关', code: 'won', lamp: 'orange', when: '过完最后一题，主控按下一题。' },
       { cue: 'lost', name: '失败', code: 'lost', lamp: 'red', when: '双方都倒地，读秒走完。' },
       { cue: 'down', name: '倒地', code: 'down', lamp: 'red', when: '发言方的时间走到 00:00。' },
-      { cue: 'revive', name: '复活', code: 'revive', lamp: 'green', when: '奖励时间里对方发言，倒地的一方被回血、又有了时间。' },
+      { cue: 'revive', name: '复活', code: 'revive', lamp: 'green', when: '奖励时间里对方发言，倒地一方的剩余时间回复、又有了时间。' },
     ],
   },
   {
@@ -55,16 +55,23 @@ const GROUPS: Group[] = [
       { cue: 'lastCell', name: '最后一格', code: 'lastCell', lamp: 'amber', when: '奖励时间里引信只剩一格。续上又烧到最后一格，会再响。' },
       { cue: 'grace', name: '读秒', code: 'grace', lamp: 'red', when: '双方都倒地，5 秒读秒开始，之后每秒一下（这里连着放完 5 秒）。暂停时停。' },
       { cue: 'lowTime', name: '时间告急', code: '大屏推算', lamp: 'amber', when: '发言方的剩余时间跌破告急线（默认 30 秒）的那一下。' },
+      {
+        cue: 'countdown',
+        name: '最后 5 秒',
+        code: '大屏推算',
+        lamp: 'red',
+        when: '发言方的时间走到最后 5 秒：剩 5、4、3、2 秒各「嗒」一下（硬一点的槌，短、脆，不带回声），最后 1 秒高一格、长一点，归零是倒地。暂停时停；主控把时间改到 5 秒以内的那一下不响，之后走起来照样倒数。试听：5 到 1，再倒地。',
+      },
     ],
   },
   {
     title: '轻提示',
     en: 'ADVISORY',
     rows: [
-      { cue: 'matchStart', name: '开赛', code: 'matchStart', lamp: 'white', when: '主控按开始比赛（同时抽出第一题，只响这一个）。' },
-      { cue: 'draw', name: '抽题', code: 'draw', lamp: 'white', when: '下一题、重抽，或主控手动输入题目。' },
+      { cue: 'matchStart', name: '开赛', code: 'matchStart', lamp: 'white', when: '主控按开始比赛，同时抽出第一题：先起一层铺底，跟着辩题屏滚轮的「嗒嗒」，停住时响开赛的三个音（抽题声不另外响）。' },
+      { cue: 'draw', name: '抽题', code: 'draw', lamp: 'white', when: '下一题、重抽，或主控手动输入题目。辩题屏像老虎机滚一下：每过一张题卡轻轻「嗒」一下，越来越慢，1.3 秒停住时一声落定。' },
       { cue: 'topicStart', name: '本题开始', code: 'topicStart', lamp: 'white', when: '主控按开始本题。' },
-      { cue: 'skip', name: '跳题', code: 'skip', lamp: 'white', when: '一方用掉跳题权，直接换下一题。' },
+      { cue: 'skip', name: '跳题', code: 'skip', lamp: 'white', when: '一方用掉跳题权，直接换下一题。大屏先亮 1.5 秒「正方跳题」再滚出新题，滚轮声跟着那时候响。试听：跳题，1.5 秒后滚出新题。' },
       { cue: 'pause', name: '暂停', code: 'pause', lamp: 'white', when: '主控按暂停。' },
       { cue: 'resume', name: '继续', code: 'resume', lamp: 'white', when: '主控取消暂停。' },
     ],
@@ -79,14 +86,14 @@ const GROUPS: Group[] = [
         name: '来票',
         code: 'vote',
         lamp: 'blue',
-        when: '闯关阶段评委投出一票。一票比一票高、越接近过线越亮；只差一票时悬着一个没落地的和声，过线的那一下把它接住。试听：连着放 10 票，再过线（11 票过线）。',
+        when: '闯关阶段评委投出一票：落地时软槌敲出三个音往上走的小琶音，一票比一票高（从 G4 到 A5，评委再多也不会更高）；越接近过线槌越硬、越亮、越厚，琶音也快一点。只差一票时停在一个没落地的和声上（最高 B5），底下轻轻一抖一抖，过线的那一下把它接回来。试听：连着放 10 票，再过线（11 票过线）。',
       },
       {
         cue: 'fuse',
         name: '续引信',
         code: 'vote · BONUS',
         lamp: 'amber',
-        when: '奖励时间里来票，引信加一格：两个音往上一抬，引信越满越高；续到满格时多一串亮音。试听：12、18、24 格，再续满 30 格。',
+        when: '奖励时间里来票，引信加一格：也是软槌敲的三个音往上的小琶音（D5 到 A5），引信越满越高、越亮；续到满格时再轻轻扬一下，带一串软的亮音。试听：12、18、24 格，再续满 30 格。',
       },
     ],
   },
@@ -98,6 +105,7 @@ const SILENT = [
   '最后一格解除、读秒取消',
   '主控减票、撤销、改时间',
   '主控改时间引起的倒地和复活',
+  '主控把时间改到 5 秒以内的那一下（之后真走起来照样倒数）',
 ];
 
 /** 读秒：开始 + 剩 4、3、2 秒各一下 + 最后 1 秒（大屏上每一秒跟着读秒走，这里按 1 秒一下排） */
@@ -123,7 +131,18 @@ const FUSE_RUN: Step[] = [
   [1.8, 'fuse', { k: 24, n: 30 }],
   [2.9, 'fuse', { k: 30, n: 30 }],
 ];
-const DEMO: Partial<Record<Cue, Step[]>> = { vote: VOTE_RUN, fuse: FUSE_RUN };
+/** 最后 5 秒：剩 5、4、3、2 秒，最后 1 秒，然后归零倒地 */
+const COUNT_RUN: Step[] = [
+  ...[5, 4, 3, 2].map((k, i): Step => [i, 'countdown', { k, n: 5 }]),
+  [4, 'countdownLast', { k: 1, n: 5 }],
+  [5, 'down'],
+];
+/** 跳题：大屏先亮 1.5 秒「正方跳题」，再滚出新题 */
+const SKIP_RUN: Step[] = [
+  [0, 'skip'],
+  [1.5, 'draw'],
+];
+const DEMO: Partial<Record<Cue, Step[]>> = { vote: VOTE_RUN, fuse: FUSE_RUN, countdown: COUNT_RUN, skip: SKIP_RUN };
 
 const SEQS: { name: string; note: string; steps: Step[] }[] = [
   {
@@ -131,30 +150,35 @@ const SEQS: { name: string; note: string; steps: Step[] }[] = [
     note: '抽题 → 开始 → 来票（从第 7 票到只差一票）→ 过线 → 续一格 → 最后一格 → 过关',
     steps: [
       [0, 'draw'],
-      [1.5, 'topicStart'],
-      [2.7, 'vote', { k: 7, n: 11 }],
-      [3.4, 'vote', { k: 8, n: 11 }],
-      [4.0, 'vote', { k: 9, n: 11 }],
-      [4.8, 'vote', { k: 10, n: 11 }],
-      [6.0, 'crossed'],
-      [7.6, 'fuse', { k: 12, n: 30 }],
-      [8.9, 'lastCell'],
-      [10.8, 'cleared'],
+      [2.6, 'topicStart'],
+      [3.8, 'vote', { k: 7, n: 11 }],
+      [4.5, 'vote', { k: 8, n: 11 }],
+      [5.1, 'vote', { k: 9, n: 11 }],
+      [5.9, 'vote', { k: 10, n: 11 }],
+      [7.1, 'crossed'],
+      [8.7, 'fuse', { k: 12, n: 30 }],
+      [10.0, 'lastCell'],
+      [11.9, 'cleared'],
     ],
   },
   {
     name: '倒地到失败',
-    note: '告急 → 一方倒地 → 另一方倒地，读秒 5 秒 → 失败',
+    note: '告急 → 最后 5 秒 → 一方倒地 → 另一方倒地，读秒 5 秒 → 失败',
     steps: [
       [0, 'lowTime'],
-      [1.6, 'down'],
-      [3.6, 'down'],
-      [4.05, 'grace'],
-      [4.6, 'graceTick'],
-      [5.6, 'graceTick'],
-      [6.6, 'graceTick'],
-      [7.6, 'graceLast'],
-      [8.6, 'lost'],
+      [1.4, 'countdown', { k: 5, n: 5 }],
+      [2.4, 'countdown', { k: 4, n: 5 }],
+      [3.4, 'countdown', { k: 3, n: 5 }],
+      [4.4, 'countdown', { k: 2, n: 5 }],
+      [5.4, 'countdownLast', { k: 1, n: 5 }],
+      [6.4, 'down'],
+      [8.4, 'down'],
+      [8.85, 'grace'],
+      [9.4, 'graceTick'],
+      [10.4, 'graceTick'],
+      [11.4, 'graceTick'],
+      [12.4, 'graceLast'],
+      [13.4, 'lost'],
     ],
   },
   {
@@ -173,7 +197,8 @@ const SEQS: { name: string; note: string; steps: Step[] }[] = [
 
 const CUE_ROW = new Map<Cue, Row>();
 for (const g of GROUPS) for (const r of g.rows) CUE_ROW.set(r.cue, r);
-const TICK_ROW: Partial<Record<Cue, Cue>> = { graceTick: 'grace', graceLast: 'grace' };
+/** 归到别的行上亮灯的音效（读秒的每一秒、倒数的最后一秒） */
+const TICK_ROW: Partial<Record<Cue, Cue>> = { graceTick: 'grace', graceLast: 'grace', countdownLast: 'countdown' };
 
 /* ------------------------------------------------------------------ 设置（本机记住） */
 
@@ -246,7 +271,7 @@ root.append(
       h('span', { class: 'stk' }, h('b', {}, 'SRCX'), h('span', { class: 'cn' }, '双人成行')),
       h('h1', { class: 'eng' }, '音效试听', h('span', { class: 'eng-en' }, 'SOUND CHECK')),
     ),
-    h('p', { class: 'note' }, '大屏用 A「舱内提示」（2026-11-29 定的），来票声改成了一级一级往上走的钟声。B、C 留着对比。声音都是现场合成的，没有音频文件。'),
+    h('p', { class: 'note' }, '大屏用 A「舱内提示」（2026-11-29 定的）：软槌敲木琴的声音，放在一个暖一点、长一点的空间里，带一点左右来回的回声。来票是三个音往上走的小琶音，一票比一票高、最高不过 B5；大事件是一小句旋律，带铺底和余音；抽题时跟着辩题屏的滚轮「嗒嗒」；发言方最后 5 秒会倒数。B、C 留着对比。声音都是现场合成的，没有音频文件。'),
     h('div', { class: 'sd-read', role: 'status', 'aria-live': 'polite' }, readLamp, readText, readCode),
   ),
 );
@@ -372,7 +397,7 @@ const demoLinks = h(
   'div',
   { class: 'sd-links' },
   ...SETS.map((s) =>
-    h('a', { class: 'stk sd-link', href: `./?demo&sound=${s.id}`, target: '_blank', rel: 'noopener' }, h('b', {}, s.id.toUpperCase()), h('span', { class: 'cn' }, `演示 · ${s.name}`)),
+    h('a', { class: 'stk sd-link', href: `./screen.html?demo&sound=${s.id}`, target: '_blank', rel: 'noopener' }, h('b', {}, s.id.toUpperCase()), h('span', { class: 'cn' }, `演示 · ${s.name}`)),
   ),
 );
 root.append(
@@ -413,7 +438,7 @@ function runSteps(steps: Step[], respectVotes: boolean) {
   for (const [at, cue, arg] of steps) {
     if (respectVotes && !prefs.votes && (cue === 'vote' || cue === 'fuse')) continue;
     sound.play(cue, at, arg);
-    timers.push(setTimeout(() => light(cue), at * 1000));
+    timers.push(setTimeout(() => light(cue, arg), at * 1000));
     last = Math.max(last, at);
   }
   timers.push(
@@ -425,13 +450,14 @@ function runSteps(steps: Step[], respectVotes: boolean) {
   );
 }
 
-function light(cue: Cue) {
+function light(cue: Cue, arg?: CueArg) {
   const rc = TICK_ROW[cue] ?? cue;
   const row = CUE_ROW.get(rc);
   if (!row) return;
   const color = `dot dot-${row.lamp}`;
   readLamp.className = color;
-  readText.textContent = cue === 'graceTick' || cue === 'graceLast' ? `${row.name} · 每秒` : row.name;
+  readText.textContent =
+    cue === 'graceTick' || cue === 'graceLast' ? `${row.name} · 每秒` : rc === 'countdown' && arg?.k ? `${row.name} · ${arg.k}` : row.name;
   readCode.textContent = cue;
   const lamp = rowLamps.get(rc);
   if (lamp) {

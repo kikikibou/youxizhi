@@ -18,7 +18,7 @@ import { RosterPanel } from './roster.tsx';
 import { fromDraft, ParamsPanel, poolText, sameParams, toDraft, TopicsPanel, type Draft } from './setup.tsx';
 import { describe, eventTone, PHASE_NAME, primaryLabel, sideName, wallTime } from './text.ts';
 import { Dot, Eng, Key, Lamp, Modal, Panel, Stk } from './ui.tsx';
-import { download, stamp, useTicker, useWakeLock, voteId, type RemoteCreds } from './util.ts';
+import { download, toSim, type RemoteCreds, SANDBOX, stamp, useTicker, useWakeLock, voteId } from './util.ts';
 
 export interface RoomCallbacks {
   /** 新建房间（同一种模式） */
@@ -93,8 +93,13 @@ export function RoomView({ host, creds, notice, onNotice, cb }: { host: Host; cr
   };
 
   const openScreen = () => {
-    const url = remote ? screenLink(creds, host.net) : pageUrl('index.html', {});
+    const url = remote ? screenLink(creds, host.net) : pageUrl('screen.html', {});
     if (!url) return msg('reject', '这台电脑没有大屏口令（不是在这里建的房）：请到建房的电脑上复制大屏链接');
+    if (SANDBOX) {
+      // 模拟器里：大屏开成模拟器里的一个小窗口
+      toSim({ kind: 'screen', url });
+      return msg('info', '大屏开在模拟器的「大屏」小窗口里（真用时是一个新窗口，拖到投影上按 F 全屏）');
+    }
     const w = window.open(url, 'srcx-screen');
     if (!w) return msg('reject', '浏览器拦住了弹出窗口：请允许本站打开新窗口');
     msg('info', '大屏窗口已打开：把它拖到投影上，在那边按 F 全屏（按了大屏才有声音）');
