@@ -60,9 +60,23 @@ function emblemSvg() {
 }
 
 /**
+ * 大国小国's emblem: 大 and 小 as two countries, three solid slashes of border
+ * between them. The same shapes scripts/dgxg-globe.py prints on the turning
+ * globe (game/client/globe.svg), in their own units: 155 wide, centred on
+ * (77.6, 52.9) where the globe has them at its first frame.
+ */
+const ATLAS_LOGO = {
+  big: 'M30.86,6.49 Q30.86,3.50 33.64,3.82 L56.26,6.38 Q58.74,6.66 58.74,9.47 L58.74,25.07 L86.57,27.00 L83.05,48.22 L72.13,48.06 L79.62,68.99 L75.69,92.69 L57.74,94.42 Q56.42,94.55 55.68,93.36 L45.25,76.62 L34.29,95.37 Q33.47,96.77 31.98,96.91 L3.18,99.69 Q0.00,100.00 0.00,96.80 L0.00,72.89 Q0.00,72.00 0.46,71.22 L14.54,47.21 L3.18,47.05 Q0.00,47.00 0.00,43.80 L0.00,24.20 Q0.00,21.00 3.18,21.22 L30.86,23.14 Z',
+  small:
+    'M122.54,26.00 Q122.54,22.81 124.80,23.92 L137.20,30.02 Q138.35,30.59 138.35,32.28 L138.35,47.61 L139.72,44.93 Q140.35,43.70 141.39,44.10 L153.98,48.86 Q155.09,49.28 155.09,50.97 L155.09,69.29 Q155.09,70.18 154.66,70.84 L151.85,75.16 Q151.41,75.83 150.79,75.87 L141.16,76.51 Q140.35,76.57 139.87,75.67 L138.35,72.80 L138.35,84.37 Q138.35,86.64 136.73,86.79 L124.30,87.99 Q122.54,88.16 122.54,85.79 L122.54,73.68 L120.85,76.90 Q120.32,77.91 119.41,77.98 L107.52,78.77 Q106.99,78.81 106.54,78.50 L98.63,73.03 L102.49,48.51 L119.14,43.45 Q120.32,43.09 121.03,44.43 L122.54,47.32 Z',
+  border:
+    'M97.91,3.13 Q98.03,2.38 98.65,2.47 L101.80,2.90 Q102.71,3.02 102.53,4.12 L95.99,44.90 Q95.87,45.66 95.24,45.65 L91.98,45.58 Q91.03,45.56 91.21,44.40 Z M90.05,51.59 Q90.17,50.81 90.82,50.81 L94.10,50.84 Q95.04,50.85 94.86,52.00 L94.15,56.39 Q94.03,57.16 93.39,57.17 L90.10,57.19 Q89.14,57.20 89.32,56.03 Z M88.15,63.29 Q88.27,62.50 88.93,62.49 L92.24,62.42 Q93.19,62.39 93.00,63.55 L86.13,106.45 Q86.00,107.26 85.34,107.35 L81.90,107.82 Q80.90,107.96 81.09,106.74 Z',
+};
+
+/**
  * 大国小国's globe (the one turning at the top of its first page,
- * game/client/globe.svg), drawn still: the sea under a graticule, 大 and 小
- * as two countries with a border between them, in a ring of the
+ * game/client/globe.svg), drawn still: the sea under a graticule, its emblem
+ * (ATLAS_LOGO) as it stands at the globe's first frame, in a ring of the
  * black-and-white degree scale its map frames have. SVG elements centred on
  * (cx, cy), the ball r across, the ring 8 more; `id` keeps its defs apart
  * from another copy's on the same page.
@@ -87,11 +101,11 @@ function atlasGlobe(id, cx, cy, r) {
     <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id}-sea)"/>
     <g clip-path="url(#${id}-ball)">
       <g fill="none" stroke="#5f8f93" stroke-width="${0.6 * k}" opacity="0.7">${meridians}${parallels.join('')}</g>
-      <g font-family="'Noto Sans SC Variable', 'Noto Sans SC', sans-serif" font-weight="900" stroke="#1e1b17" stroke-width="${1.3 * k}" paint-order="stroke" stroke-linejoin="round">
-        <text x="${cx - 15 * k}" y="${cy + 13 * k}" font-size="${40 * k}" text-anchor="middle" fill="#efc965" transform="rotate(-8 ${cx - 15 * k} ${cy})">大</text>
-        <text x="${cx + 19 * k}" y="${cy + 14 * k}" font-size="${30 * k}" text-anchor="middle" fill="#a9cf8f" transform="rotate(6 ${cx + 19 * k} ${cy})">小</text>
+      <g transform="translate(${cx} ${cy}) scale(${((r * 142) / 155.1 / 100).toFixed(4)}) translate(-77.6 -52.92)" stroke="#1e1b17" stroke-width="2.6" stroke-linejoin="round">
+        <path d="${ATLAS_LOGO.big}" fill="#efc965"/>
+        <path d="${ATLAS_LOGO.small}" fill="#a9cf8f"/>
+        <path d="${ATLAS_LOGO.border}" fill="#1e1b17" stroke="none"/>
       </g>
-      <path d="M${cx + 3 * k} ${cy - r} Q${cx - 2 * k} ${cy - 8 * k} ${cx + 4 * k} ${cy + 4 * k} T${cx + k} ${cy + r}" fill="none" stroke="#1e1b17" stroke-width="${k}" stroke-dasharray="${3 * k} ${2 * k}"/>
     </g>
     <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1e1b17" stroke-width="${1.3 * k}"/>`;
 }
