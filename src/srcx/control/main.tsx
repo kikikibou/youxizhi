@@ -1,0 +1,22 @@
+// 「双人成行」主控台入口（/srcx/control.html）。单机和联网两种模式，见 app.tsx。
+import '../fonts.css';
+import './parts.css';
+import './layout.css';
+
+import { render } from 'preact';
+import { App, type Boot } from './app.tsx';
+
+const root = document.getElementById('app')!;
+const q = new URLSearchParams(location.search);
+
+async function start() {
+  let initial: Boot | undefined;
+  // 开发服务器里 ?demo=<场景>：摆一个内存里的房间给截图用（不存盘、不广播）
+  if (import.meta.env.DEV && q.has('demo')) {
+    const { demoBoot } = await import('./demo.ts');
+    initial = demoBoot(q.get('demo') || 'play', q);
+  }
+  render(<App initial={initial} />, root);
+}
+
+void start();

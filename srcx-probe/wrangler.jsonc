@@ -1,0 +1,21 @@
+{
+  "$schema": "../game/server/node_modules/wrangler/config-schema.json",
+  // 「双人成行」实时后端的连通性探针：一个 WebSocket 回声页，让国内的人用微信扫码实测。
+  // 不是正式代码。探针结论出来以后整个文件夹可以删掉（顺手在 Cloudflare 后台删掉 srcx-probe 这个 Worker）。
+  // 部署：在 game/server 里运行 npx wrangler deploy -c ../../srcx-probe/wrangler.jsonc（借用那里装好的 wrangler）
+  "name": "srcx-probe",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  // 和《大国小国》、大辩题库同一个账号（拥有 yxzzxy.com 的那个）。
+  "account_id": "83052ed0cde1cf2042578364bf32a5da",
+  // workers.dev 在国内打不开，只挂自己的域名。
+  "workers_dev": false,
+  "routes": [{ "pattern": "probe.yxzzxy.com", "custom_domain": true }],
+  // 一个 Durable Object 当回声服务器兼存测试结果，和正式方案里「一个房间一个 Durable Object」走同一条路。
+  "durable_objects": {
+    "bindings": [{ "name": "PROBE", "class_name": "Probe" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Probe"] }],
+  // 查看结果的口令是密钥 PROBE_KEY：echo <口令> | npx wrangler secret put PROBE_KEY -c ../../srcx-probe/wrangler.jsonc
+  "observability": { "enabled": true }
+}

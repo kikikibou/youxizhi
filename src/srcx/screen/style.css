@@ -1,0 +1,1098 @@
+/* 「双人成行」大屏 · 白色飞船操作台（样张 13 的部件，搬进正式页面）。
+   字体：正式字体还没下载，先按 DESIGN.md 写字体栈，后面跟本机字体。 */
+:root {
+  --cabin: #eef0f1;
+  --pnl: #f6f7f7;
+  --seam: #c9ced2;
+  --lbl: #6b747b;
+  --ink: #15191c;
+  --glass: #121619;
+  --sys: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  --cn: 'SRCX CN', var(--sys);
+  --lat: 'B612', 'Segoe UI', Arial, sans-serif;
+  --mono: 'Martian Mono', ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* 哑光复合材料的细颗粒 */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .30 0 0 0 0 .35 0 0 0 0 .39 .5 0 0 0 -.215'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* 魔术贴的绒面 */
+  --loop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.7' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .38 0 0 0 0 .42 0 0 0 0 .45 1.5 0 0 0 -.55'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #e3e6e8;
+}
+body.idle {
+  cursor: none;
+}
+/* 声音还没打开：右下角一张编号标签样的小条。只在鼠标动的时候（body 不是 idle）露出来 */
+.snd-hint {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 10px 0 0;
+  background: #fdfdfd;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #b4bcc1, 0 2px 6px rgba(40, 52, 60, 0.18);
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: #15191c;
+  pointer-events: none;
+}
+.snd-hint b {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 3px 0 0 3px;
+  background: #f26a1b;
+  color: #fff;
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
+body:not(.idle) .snd-hint.snd-locked {
+  display: flex;
+}
+#app {
+  position: absolute;
+  inset: 0;
+}
+#stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: 0 0;
+  overflow: hidden;
+  background: var(--cabin);
+  user-select: none;
+}
+#stage ::selection {
+  background: rgba(242, 106, 27, 0.9);
+  color: #fff;
+}
+#stage * {
+  box-sizing: border-box;
+}
+.ly {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  pointer-events: none;
+  overflow: visible;
+}
+/* 光导、引信线、回血流光这层 SVG 几乎每帧都在变：单独一个合成层，免得每帧连带重画底下有纹理的面板和几百盏灯。
+   集显实测（AMD Radeon 集显，1080p，奖励时间）：45 → 130 帧/秒。 */
+#stage > svg.ly {
+  will-change: transform;
+}
+
+/* ---- 舱壁与横梁 ---- */
+.wall {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  background-color: var(--cabin);
+  background-image: var(--grain), linear-gradient(180deg, #f2f3f4 0, #eef0f1 35%, #eaedee 100%);
+}
+.rib {
+  position: absolute;
+  left: 0;
+  top: 367px;
+  width: 1920px;
+  height: 22px;
+  background: linear-gradient(180deg, #d3d8db 0, #e6e9eb 2px, #f5f6f7 7px, #eef1f2 13px, #dadfe2 19px, #c6ccd0 22px);
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.9), 0 2px 3px rgba(40, 52, 60, 0.1);
+}
+
+/* ---- 白色复合材料面板 ---- */
+.pn {
+  position: absolute;
+  border-radius: 10px;
+  background-color: var(--pnl);
+  background-image: var(--grain), linear-gradient(180deg, #fbfbfb 0, #f6f7f7 32%, #f1f3f3 100%);
+  box-shadow: 0 0 0 1px #c9ced2, 0 2px 3px rgba(40, 52, 60, 0.12), 0 7px 16px rgba(40, 52, 60, 0.07), inset 0 1px 0 #fff,
+    inset 0 -1.5px 0 rgba(60, 72, 80, 0.07);
+}
+/* 自锁紧固件：圆头、六角凹槽，坐在浅沉孔里 */
+.dz {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #ffffff 0, #eff2f3 38%, #d3d9dd 76%, #bac2c7 100%);
+  box-shadow: 0 0 0 1px #a9b2b8, 0 0 0 3.5px #e7eaec, 0 0 0 4.5px rgba(140, 150, 158, 0.42), 0 1.5px 2px 3.5px rgba(40, 52, 60, 0.1);
+}
+.dz i {
+  position: absolute;
+  left: 4.5px;
+  top: 4.5px;
+  width: 7px;
+  height: 7px;
+  background: #5c666d;
+  clip-path: polygon(25% 6%, 75% 6%, 100% 50%, 75% 94%, 25% 94%, 0 50%);
+}
+.scr {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #c9d0d4 70%, #a7b0b6);
+  box-shadow: 0 0 0 0.75px #959ea4;
+}
+.scr::after {
+  content: '';
+  position: absolute;
+  left: 1.5px;
+  top: 3px;
+  width: 4px;
+  height: 1px;
+  background: #6b747b;
+}
+
+/* ---- 面板刻字 ---- */
+.ink {
+  position: absolute;
+  color: #262d32;
+  font-family: var(--cn);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ink.lat {
+  font-family: var(--lat);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.ink.dim {
+  color: var(--lbl);
+}
+/* 贴着的编号标签 */
+.stk {
+  position: absolute;
+  height: 20px;
+  padding: 0 7px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #fdfdfd;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #b4bcc1, 0 1px 1px rgba(40, 52, 60, 0.14);
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #15191c;
+  white-space: nowrap;
+  line-height: 1;
+}
+.stk b {
+  display: flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 5px;
+  background: #15191c;
+  color: #f6f7f7;
+  border-radius: 2px 0 0 2px;
+  letter-spacing: 0.06em;
+}
+.stk.y {
+  background: #f2ce3b;
+  box-shadow: 0 0 0 1px #c4a21e, 0 1px 1px rgba(40, 52, 60, 0.14);
+}
+.stk .cn {
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+
+/* ---- 实体按键：白色半透明键帽 ---- */
+.lp {
+  position: absolute;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #c9cfd3, #dadfe2);
+  box-shadow: inset 0 1.5px 2.5px rgba(24, 32, 38, 0.3), inset 0 -1px 0 rgba(255, 255, 255, 0.75), 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+.hal {
+  position: absolute;
+  opacity: 0;
+  border-radius: 6px;
+}
+.cap {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  right: 3px;
+  bottom: 3px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #ffffff 0, #f8f9fa 42%, #ebeef0 100%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -2px 0 rgba(44, 56, 64, 0.09), 0 1.5px 2px rgba(24, 32, 38, 0.26), 0 0 0 0.5px rgba(24, 32, 38, 0.22);
+}
+.sg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+}
+.sg.dv {
+  border-top: 1px solid rgba(24, 32, 38, 0.17);
+}
+.lg,
+.on,
+.wm,
+.hot,
+.alt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.on,
+.wm,
+.hot,
+.alt,
+.spl {
+  opacity: 0;
+}
+.tx {
+  display: block;
+  line-height: 1;
+  white-space: nowrap;
+  text-align: center;
+}
+.tx + .tx {
+  margin-top: 5px;
+}
+.bar {
+  display: block;
+  border-radius: 1px;
+}
+.lg .tx {
+  color: #1c2226;
+}
+.lg .bar {
+  background: #3a4247;
+}
+/* 亮：灯色从键帽里面透出来 */
+.on.white {
+  background: linear-gradient(180deg, #ffffff, #f2f6f8);
+}
+.on.amber,
+.alt.amber {
+  background: linear-gradient(180deg, #ffd28e 0, #ffb947 55%, #ffaa2e 100%);
+}
+.on.green {
+  background: linear-gradient(180deg, #90eebd 0, #55de98 55%, #3fd68a 100%);
+}
+.on.red,
+.alt.red {
+  background: linear-gradient(180deg, #ff9184 0, #ff5b4d 55%, #ff4a3d 100%);
+}
+.on.orange {
+  background: linear-gradient(180deg, #ff9c60 0, #f87b30 55%, #f26a1b 100%);
+}
+/* 票灯：蓝。白光照在白键帽上远处分不出亮没亮，票数要一眼数得出 */
+.on.blue {
+  background: linear-gradient(180deg, #a9cbff 0, #6fa4ff 55%, #4d8cfa 100%);
+}
+.on .tx {
+  color: #15191c;
+}
+.on .bar {
+  background: #15191c;
+}
+.on.amber .tx,
+.alt.amber .tx {
+  color: #3b2300;
+}
+.on.amber .bar {
+  background: #3b2300;
+}
+.on.green .tx {
+  color: #05361d;
+}
+.on.green .bar {
+  background: #05361d;
+}
+.on.red .tx,
+.alt.red .tx {
+  color: #3a0703;
+}
+.on.red .bar {
+  background: #3a0703;
+}
+.on.orange .tx {
+  color: #3a1100;
+}
+.on.blue .tx {
+  color: #06214a;
+}
+.on.blue .bar {
+  background: #06214a;
+}
+.wm.white {
+  background: rgba(255, 255, 255, 0.55);
+}
+.wm.amber {
+  background: rgba(255, 177, 59, 0.5);
+}
+.wm.green {
+  background: rgba(63, 214, 138, 0.5);
+}
+.wm.red {
+  background: rgba(255, 74, 61, 0.5);
+}
+.wm.orange {
+  background: rgba(242, 106, 27, 0.5);
+}
+.wm.blue {
+  background: rgba(77, 140, 250, 0.5);
+}
+.hot {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 253, 248, 0.8));
+}
+/* 键帽边缘和面板之间那一圈柔光 */
+/* 光晕、渗光、泛光原来用 filter: blur()。改成「元素本身挪到画面外，用影子把同样形状、同样颜色的模糊投回原处」：
+   box-shadow 的模糊值 = 2σ，所以 blur(1.2px) 等于影子模糊 2.4px，看起来一样；
+   但浏览器画圆角矩形的模糊影子有快速通道，filter 要给每个元素单独开一张离屏画布。
+   集显实测：过关灯测试时一百多盏灯一起亮，filter 版本会卡两下约 0.15 秒，之后十几帧。 */
+.hal,
+.spl,
+.bloom {
+  translate: -4000px 0;
+}
+.hal {
+  box-shadow: 4000px 0 2.4px 0 var(--c);
+}
+.hal.white {
+  --c: #f4f9fd;
+  /* 原来还有一圈 1px 的 rgba(150,186,216,.55) 描边一起被模糊：用扩 1px 的第二层影子垫在下面 */
+  box-shadow:
+    4000px 0 2.4px 0 var(--c),
+    4000px 0 2.4px 1px rgba(150, 186, 216, 0.55);
+}
+.hal.amber {
+  --c: #ffb13b;
+}
+.hal.green {
+  --c: #3fd68a;
+}
+.hal.red {
+  --c: #ff4a3d;
+}
+.hal.orange {
+  --c: #f26a1b;
+}
+.hal.blue {
+  --c: #4d8cfa;
+}
+/* 烟色透镜窗：不亮时是暗的，亮起时整窗透光 */
+.win {
+  position: absolute;
+  border-radius: 3px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #30373c 0, #1f2529 60%, #191d20 100%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(24, 32, 38, 0.42), 0 1px 0 0.5px rgba(255, 255, 255, 0.9);
+}
+.win .lg .tx {
+  color: #7f8990;
+}
+.win .lg .bar {
+  background: #58626a;
+}
+/* 透镜亮起时，光从半透明白键帽里渗出来一圈 */
+.spl {
+  position: absolute;
+  margin: -5px;
+  border-radius: 8px;
+  /* 模糊 3px：见上面 .hal 的说明 */
+  box-shadow: 4000px 0 6px 0 var(--c);
+}
+.spl.white {
+  --c: rgba(140, 180, 214, 0.5);
+}
+.spl.amber {
+  --c: rgba(255, 177, 59, 0.55);
+}
+.spl.green {
+  --c: rgba(63, 214, 138, 0.5);
+}
+.spl.red {
+  --c: rgba(255, 74, 61, 0.5);
+}
+.spl.blue {
+  --c: rgba(77, 140, 250, 0.5);
+}
+.spl.orange {
+  --c: rgba(242, 106, 27, 0.55);
+}
+/* 票数键帽：上段白（亮琥珀 FUSE），下段烟色透镜（亮蓝 VOTE） */
+.vc .tx {
+  letter-spacing: 0;
+}
+.spare .cap {
+  background: linear-gradient(180deg, #f4f6f7, #e6eaec);
+}
+.spare .tx {
+  visibility: hidden;
+}
+.spare .win {
+  background: linear-gradient(180deg, #a3acb2, #8f989e);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(24, 32, 38, 0.22);
+}
+.spare .sg.dv {
+  border-top-color: rgba(24, 32, 38, 0.09);
+}
+.ember {
+  position: absolute;
+  left: -2px;
+  width: 7px;
+  height: 44px;
+  border-radius: 3px;
+  opacity: 0;
+  background: linear-gradient(90deg, rgba(255, 120, 40, 0), rgba(255, 200, 130, 0.9) 30%, #fff7e8 50%, rgba(255, 200, 130, 0.9) 70%, rgba(255, 120, 40, 0));
+}
+
+/* ---- 嵌在白面板里的深色玻璃屏 ---- */
+.bz {
+  position: absolute;
+  border-radius: 9px;
+  background: #0a0c0e;
+  box-shadow: 0 0 0 1.5px #9aa3a9, 0 0 0 4.5px #e2e6e8, 0 0 0 5.5px #bcc3c8, 0 2px 0 5px rgba(255, 255, 255, 0.8), inset 0 0 0 1px #262c30;
+}
+/* 发言方：屏幕外框里嵌的一圈光导亮白 */
+.spkr {
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  right: -8px;
+  bottom: -8px;
+  border-radius: 15px;
+  opacity: 0;
+  border: 4px solid #ffffff;
+  box-shadow: 0 0 14px 5px rgba(148, 184, 216, 0.85), inset 0 0 6px rgba(148, 184, 216, 0.8);
+}
+.gls {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  right: 7px;
+  bottom: 7px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: radial-gradient(ellipse 115% 95% at 50% 32%, #181d21 0, #121619 55%, #0d1013 100%);
+}
+.gl {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+.refl {
+  position: absolute;
+  top: 0;
+  left: -200px;
+  width: 1200px;
+  height: 100%;
+  will-change: transform;
+  background: linear-gradient(113deg, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0.05) 38.4%, rgba(255, 255, 255, 0.03) 47%, rgba(255, 255, 255, 0) 47.4%);
+}
+.swp {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 360px;
+  height: 100%;
+  opacity: 0;
+  background: linear-gradient(103deg, rgba(255, 255, 255, 0) 20%, rgba(255, 255, 255, 0.14) 46%, rgba(255, 255, 255, 0.2) 50%, rgba(255, 255, 255, 0.14) 54%, rgba(255, 255, 255, 0) 80%);
+}
+.wash {
+  opacity: 0;
+}
+.dg {
+  position: absolute;
+  font-family: var(--mono);
+  font-weight: 500;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+.dlit .dg {
+  color: #f3f6f8;
+}
+.ddim .dg {
+  color: #737d84;
+}
+.dgh .dg {
+  color: #ffffff;
+}
+.edge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 4px;
+  opacity: 0;
+  border: 3px solid #3fd68a;
+  background: radial-gradient(ellipse 75% 70% at 50% 50%, rgba(63, 214, 138, 0) 70%, rgba(63, 214, 138, 0.22) 100%);
+}
+/* 发言方：玻璃边缘一圈白光（边缘照明），黑玻璃上的白框远处也看得清 */
+.spke {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 4px;
+  opacity: 0;
+  border: 4px solid #f3f6f8;
+  box-shadow: inset 0 0 16px rgba(148, 184, 216, 0.6);
+}
+.lite .spke {
+  box-shadow: none;
+}
+/* 时间告急：同一圈边，琥珀 */
+.edge.amb {
+  border: 4px solid #ffb13b;
+  background: radial-gradient(ellipse 75% 70% at 50% 50%, rgba(255, 177, 59, 0) 68%, rgba(255, 177, 59, 0.24) 100%);
+}
+.bootl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6px;
+  margin-top: -3px;
+  opacity: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.55) 35%, #ffffff 50%, rgba(255, 255, 255, 0.55) 65%, rgba(255, 255, 255, 0));
+}
+
+/* ---- 乘员照片位 ---- */
+.pwin {
+  position: absolute;
+  width: 200px;
+  height: 260px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #fefefe, #edf0f1);
+  box-shadow: 0 0 0 1px #bcc3c8, 0 2px 3px rgba(24, 32, 38, 0.16), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(44, 56, 64, 0.08);
+}
+.glass {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  width: 180px;
+  height: 240px;
+  overflow: hidden;
+  background: #1a1f22;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #2b3236;
+}
+.glass img,
+.jfr img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: url(#cool);
+}
+.glass > svg,
+.jfr svg.npl {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.rim {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+.gsheen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(128deg, rgba(255, 255, 255, 0.12) 0, rgba(255, 255, 255, 0.05) 16%, rgba(255, 255, 255, 0) 17%);
+}
+.dimov {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: #0f1316;
+  opacity: 0;
+}
+.flsh {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: #ffffff;
+  opacity: 0;
+}
+/* 换内容时滑下来的白色盖板 */
+.shut {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  transform: translateY(-100%);
+  background: linear-gradient(180deg, #fcfcfc 0, #f2f4f5 70%, #e4e8ea 100%);
+  box-shadow: 0 3px 4px rgba(24, 32, 38, 0.28), inset 0 -1px 0 rgba(44, 56, 64, 0.18);
+}
+.shut::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  width: 56px;
+  height: 8px;
+  margin-left: -28px;
+  border-radius: 4px;
+  background: #d2d8db;
+  box-shadow: inset 0 1.5px 2px rgba(24, 32, 38, 0.35), 0 1px 0 #fff;
+}
+/* 立场字：印在白标签上的大字 */
+.plq {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: none;
+  background: linear-gradient(180deg, #ffffff, #f3f5f6);
+}
+.plq::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: 7px;
+  bottom: 7px;
+  border: 1px solid #c3cad0;
+  border-radius: 2px;
+}
+.plq .pt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.plq .pt span {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-family: var(--sys);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: #15191c;
+}
+.plq .crew {
+  position: absolute;
+  right: 12px;
+  bottom: 11px;
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: #6b747b;
+}
+/* 读秒：照片窗翻成一块小读数屏 */
+.grd {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: none;
+  background: radial-gradient(ellipse 115% 95% at 50% 40%, #181d21 0, #121619 55%, #0d1013 100%);
+}
+.grd .gk {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 14px;
+  text-align: center;
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 18px;
+  letter-spacing: 0.3em;
+  color: #9aa3a9;
+  line-height: 1;
+}
+.grd .gl2 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  text-align: center;
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: #737d84;
+  line-height: 1;
+}
+.grd .dg {
+  left: 0;
+  right: 0;
+  color: #f3f6f8;
+}
+.pname {
+  position: absolute;
+  font-family: var(--sys);
+  font-weight: 600;
+  font-size: 25px;
+  color: #15191c;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* ---- 橙色半透明翻盖保护罩 ---- */
+.gd {
+  position: absolute;
+}
+.gdf {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  right: -5px;
+  bottom: -5px;
+  border-radius: 7px;
+  border: 1px solid rgba(242, 106, 27, 0.55);
+}
+.gdc {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 0;
+  border-radius: 3px 3px 8px 8px;
+  background: linear-gradient(118deg, rgba(255, 170, 112, 0.62) 0, rgba(250, 128, 54, 0.58) 22%, rgba(242, 106, 27, 0.6) 55%, rgba(214, 84, 14, 0.74) 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(166, 58, 6, 0.62), inset 0 -7px 0 rgba(176, 62, 8, 0.3), 0 2px 3px rgba(70, 28, 4, 0.3);
+}
+.gdc::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  right: 3px;
+  height: 40%;
+  border-radius: 2px;
+  background: linear-gradient(170deg, rgba(255, 236, 220, 0.42), rgba(255, 236, 220, 0) 70%);
+}
+.gdc.back {
+  background: linear-gradient(180deg, rgba(150, 50, 6, 0.88), rgba(206, 80, 14, 0.82));
+  box-shadow: inset 0 0 0 1.5px rgba(120, 40, 4, 0.7), 0 1px 2px rgba(70, 28, 4, 0.3);
+}
+.gdc.back::before {
+  opacity: 0;
+}
+.gdt {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 22px;
+  height: 7px;
+  margin-left: -11px;
+  border-radius: 0 0 4px 4px;
+  background: rgba(214, 84, 14, 0.9);
+  box-shadow: inset 0 -1px 0 rgba(120, 40, 4, 0.5);
+}
+.gdh {
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  top: -5px;
+  height: 8px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #fbfcfc, #b7bfc4);
+  box-shadow: 0 0 0 1px #949da3, 0 1px 2px rgba(24, 32, 38, 0.25);
+}
+
+/* ---- 辩题屏、关卡屏 ---- */
+.tbz {
+  position: absolute;
+  border-radius: 8px;
+  background: #0a0c0e;
+  box-shadow: 0 0 0 1.5px #9aa3a9, 0 0 0 4px #e2e6e8, 0 0 0 5px #bcc3c8, 0 2px 0 4.5px rgba(255, 255, 255, 0.8), inset 0 0 0 1px #262c30;
+}
+.twin {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  right: 6px;
+  bottom: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: radial-gradient(ellipse 110% 120% at 50% 30%, #181d21 0, #121619 60%, #0e1114 100%);
+}
+.ttx {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--sys);
+  font-weight: 600;
+  color: #eef2f4;
+  line-height: 1.24;
+  letter-spacing: 0.04em;
+}
+.ttx .l1 {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.ttx .l2 {
+  display: block;
+  max-width: 100%;
+  margin-top: 3px;
+  font-size: 20px;
+  font-weight: 500;
+  color: #aab2b8;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+.ttx .l2:empty {
+  display: none;
+}
+
+/* ---- 评委 ---- */
+.jfr {
+  position: absolute;
+  width: 92px;
+  height: 122px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #fefefe, #eceff1);
+  box-shadow: 0 0 0 1px #bcc3c8, 0 2px 3px rgba(24, 32, 38, 0.15), inset 0 1px 0 #fff;
+}
+.jfr .gl {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  width: 82px;
+  height: 112px;
+  overflow: hidden;
+  background: #1a1f22;
+  box-shadow: 0 0 0 1px #2b3236;
+}
+.jtp {
+  position: absolute;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  background: #fdfdfd;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #b4bcc1, 0 1px 1px rgba(40, 52, 60, 0.14);
+  white-space: nowrap;
+  line-height: 1;
+}
+.jtp b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 26px;
+  background: #15191c;
+  color: #f6f7f7;
+  border-radius: 2px 0 0 2px;
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0;
+}
+.jtp span {
+  flex: 1;
+  text-align: center;
+  font-family: var(--sys);
+  font-weight: 600;
+  font-size: 18px;
+  color: #15191c;
+  letter-spacing: 0.06em;
+  padding: 0 4px;
+  overflow: hidden;
+}
+.jtp.num {
+  padding: 0;
+}
+.jtp.num b {
+  width: auto;
+  padding: 0 9px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  border-radius: 2px;
+}
+
+/* ---- 扶手、魔术贴 ---- */
+.hr {
+  position: absolute;
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #ffffff 0, #f2f4f5 32%, #d5dbde 74%, #bbc3c8 100%);
+  box-shadow: 0 0 0 1px #a9b2b8, 0 4px 5px rgba(24, 32, 38, 0.16);
+}
+.hs {
+  position: absolute;
+  width: 26px;
+  height: 34px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #fbfcfc, #dce1e4);
+  box-shadow: 0 0 0 1px #a9b2b8, 0 2px 3px rgba(24, 32, 38, 0.18), inset 0 1px 0 #fff;
+}
+.vel {
+  position: absolute;
+  border-radius: 4px;
+  background-color: #d3d8db;
+  background-image: var(--loop);
+  box-shadow: 0 0 0 1px #b3bbc0, inset 0 1px 1px rgba(255, 255, 255, 0.55), 0 1px 1px rgba(24, 32, 38, 0.1);
+}
+.pen {
+  position: absolute;
+  height: 10px;
+  border-radius: 5px 2px 2px 5px;
+  background: linear-gradient(180deg, #ffffff, #e3e7ea 60%, #c6cdd2);
+  box-shadow: 0 0 0 1px #9ea7ad, 0 2px 3px rgba(24, 32, 38, 0.22);
+}
+.pen::after {
+  content: '';
+  position: absolute;
+  right: -9px;
+  top: 2px;
+  width: 10px;
+  height: 6px;
+  border-radius: 0 3px 3px 0;
+  background: #2a3136;
+}
+
+/* 灯打在白面板上的一片光（白光偏冷、引信偏暖），在键帽后面 */
+.bloom {
+  position: absolute;
+  border-radius: 18px;
+  opacity: 0;
+  /* 模糊 9px：见 .hal 的说明 */
+  box-shadow: 4000px 0 18px 0 var(--c);
+}
+.bloom.cool {
+  --c: rgba(140, 182, 220, 0.62);
+}
+.bloom.warm {
+  --c: rgba(255, 170, 52, 0.42);
+}
+
+/* ---- 灯带光：横梁里嵌的光导 ---- */
+.lippulse {
+  position: absolute;
+  left: 0;
+  top: 375px;
+  width: 1920px;
+  height: 6px;
+  opacity: 0;
+  transform-origin: 50% 50%;
+}
+.lippulse::before {
+  content: '';
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: -6px;
+  bottom: -6px;
+  border-radius: 9px;
+  background: rgba(140, 182, 220, 0.75);
+  filter: blur(5px);
+}
+.lippulse::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), #ffffff 16%, #ffffff 84%, rgba(255, 255, 255, 0));
+}
+
+/* ---- 低配模式：关掉模糊、颗粒、玻璃反光这些耗 GPU 的东西，信息一项不少 ---- */
+.lite .wall,
+.lite .pn {
+  background-image: none;
+}
+.lite .wall {
+  background: linear-gradient(180deg, #f2f3f4 0, #eef0f1 35%, #eaedee 100%);
+}
+.lite .pn {
+  background: linear-gradient(180deg, #fbfbfb 0, #f6f7f7 32%, #f1f3f3 100%);
+}
+.lite .vel {
+  background-image: none;
+}
+/* 光晕不要模糊：回到原处画实色（和以前低配一样） */
+.lite .hal {
+  translate: none;
+  box-shadow: none;
+  background: var(--c);
+}
+.lite .hal.white {
+  outline: 1px solid rgba(150, 186, 216, 0.55);
+}
+.lite .lippulse::before {
+  filter: none;
+}
+.lite .spl {
+  display: none;
+}
+.lite .bloom,
+.lite .refl,
+.lite .swp,
+.lite .ember {
+  display: none;
+}
+.lite .spkr {
+  box-shadow: none;
+}

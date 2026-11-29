@@ -1,0 +1,639 @@
+/* 主控台的零件：和大屏同一个白色飞船操作台（src/srcx/DESIGN.md）。颜色只亮在灯里，每种颜色只当一份差事。 */
+
+:root {
+  --cabin: #eef0f1;
+  --outside: #e3e6e8;
+  --pnl: #f6f7f7;
+  --seam: #c9ced2;
+  --lbl: #6b747b;
+  --ink: #15191c;
+  --engrave: #262d32;
+  --legend: #1c2226;
+  --glass: #121619;
+  --digit: #f3f6f8;
+  --standby: #737d84;
+  --blue: #4d8cfa;
+  --amber: #ffb13b;
+  --green: #3fd68a;
+  --red: #ff4a3d;
+  --orange: #f26a1b;
+  --blue-ink: #06214a;
+  --amber-ink: #3b2300;
+  --green-ink: #05361d;
+  --red-ink: #3a0703;
+  --orange-ink: #3a1100;
+  /* 运行时文字（辩题、人名、立场字）一律系统字体 */
+  --sys: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  /* 面板刻字 */
+  --cn: 'SRCX CN', var(--sys);
+  --lat: 'B612', 'Segoe UI', Arial, sans-serif;
+  --mono: 'Martian Mono', ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* 哑光复合材料的细颗粒 */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .30 0 0 0 0 .35 0 0 0 0 .39 .5 0 0 0 -.215'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  --well: inset 0 1.5px 2.5px rgba(24, 32, 38, 0.3), inset 0 -1px 0 rgba(255, 255, 255, 0.75), 0 1px 0 rgba(255, 255, 255, 0.95);
+  --capshadow: inset 0 1px 0 #fff, inset 0 -2px 0 rgba(44, 56, 64, 0.09), 0 1.5px 2px rgba(24, 32, 38, 0.26), 0 0 0 0.5px rgba(24, 32, 38, 0.22);
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--outside);
+}
+body {
+  font-family: var(--cn);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: rgba(242, 106, 27, 0.9);
+  color: #fff;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--engrave);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ 面板 */
+
+.pn {
+  position: relative;
+  border-radius: 8px;
+  background-color: var(--pnl);
+  background-image: var(--grain), linear-gradient(180deg, #fbfbfb 0, #f6f7f7 32%, #f1f3f3 100%);
+  box-shadow: 0 0 0 1px var(--seam), 0 2px 3px rgba(40, 52, 60, 0.12), 0 7px 16px rgba(40, 52, 60, 0.07), inset 0 1px 0 #fff,
+    inset 0 -1.5px 0 rgba(60, 72, 80, 0.07);
+  padding: 10px 16px 12px;
+  min-width: 0;
+}
+/* 自锁紧固件：圆头、六角凹槽 */
+.dz {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #fff 0, #eff2f3 38%, #d3d9dd 76%, #bac2c7 100%);
+  box-shadow: 0 0 0 0.75px #a9b2b8, 0 0 0 2px #e7eaec, 0 0 0 2.75px rgba(140, 150, 158, 0.42);
+  pointer-events: none;
+}
+.dz::after {
+  content: '';
+  position: absolute;
+  left: 2.5px;
+  top: 2.5px;
+  width: 4px;
+  height: 4px;
+  background: #5c666d;
+  clip-path: polygon(25% 6%, 75% 6%, 100% 50%, 75% 94%, 25% 94%, 0 50%);
+}
+.dz.tl {
+  left: 5px;
+  top: 5px;
+}
+.dz.tr {
+  right: 5px;
+  top: 5px;
+  transform: rotate(23deg);
+}
+.dz.bl {
+  left: 5px;
+  bottom: 5px;
+  transform: rotate(51deg);
+}
+.dz.br {
+  right: 5px;
+  bottom: 5px;
+  transform: rotate(12deg);
+}
+.pn-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 20px;
+  margin-bottom: 8px;
+}
+
+/* 面板刻字 */
+.eng {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  color: var(--engrave);
+  white-space: nowrap;
+  line-height: 1;
+}
+.eng-en {
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--lbl);
+  text-transform: uppercase;
+}
+.note {
+  font-family: var(--cn);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--lbl);
+  letter-spacing: 0.02em;
+}
+
+/* 编号标签 */
+.stk {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  gap: 6px;
+  padding: 0 7px 0 0;
+  background: #fdfdfd;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #b4bcc1, 0 1px 1px rgba(40, 52, 60, 0.14);
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+  white-space: nowrap;
+  line-height: 1;
+}
+.stk b {
+  display: flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 5px;
+  background: var(--ink);
+  color: var(--pnl);
+  border-radius: 2px 0 0 2px;
+  letter-spacing: 0.06em;
+}
+.stk .cn {
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+.stk-n {
+  padding: 0;
+  gap: 0;
+}
+.stk-n b {
+  border-radius: 2px;
+}
+.stk-y {
+  background: #f2ce3b;
+  box-shadow: 0 0 0 1px #c4a21e, 0 1px 1px rgba(40, 52, 60, 0.14);
+}
+
+/* ------------------------------------------------------------------ 键帽：坐在凹槽里的白键帽，印着热键 */
+
+.key {
+  position: relative;
+  display: inline-flex;
+  padding: 3px;
+  border: 0;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #c9cfd3, #dadfe2);
+  box-shadow: var(--well);
+  cursor: pointer;
+  min-width: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.key .cap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #fff 0, #f8f9fa 42%, #ebeef0 100%);
+  box-shadow: var(--capshadow);
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  color: var(--legend);
+  white-space: nowrap;
+  line-height: 1.1;
+  transition: transform 0.06s, box-shadow 0.06s;
+}
+.key .lg {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.key .lg small {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--lbl);
+}
+.key:hover .cap {
+  background: linear-gradient(180deg, #fff 0, #fbfcfc 50%, #eef1f2 100%);
+}
+.key:active .cap {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(44, 56, 64, 0.08), 0 0.5px 1px rgba(24, 32, 38, 0.3), 0 0 0 0.5px rgba(24, 32, 38, 0.22);
+}
+.key-s .cap {
+  min-height: 26px;
+  padding: 3px 8px;
+  font-size: 12px;
+  gap: 6px;
+}
+.key-l .cap {
+  min-height: 46px;
+  padding: 6px 14px;
+  font-size: 15px;
+}
+.key-wide {
+  width: 100%;
+}
+
+/* 热键贴纸 */
+.hk {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+}
+.hk kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--pnl);
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+.key-l .hk kbd {
+  height: 19px;
+  min-width: 19px;
+  font-size: 11px;
+}
+
+/* 亮：灯色从键帽里透出来，字换成同色系的深色 */
+.key.lit .cap {
+  color: var(--ink);
+}
+.key.lit-white .cap {
+  background: linear-gradient(180deg, #fff, #f2f6f8);
+  box-shadow: var(--capshadow), 0 0 0 1px rgba(150, 186, 216, 0.7), 0 0 7px 1px rgba(140, 182, 220, 0.7);
+}
+.key.lit-blue .cap {
+  background: linear-gradient(180deg, #a9cbff 0, #6fa4ff 55%, #4d8cfa 100%);
+  color: var(--blue-ink);
+  box-shadow: var(--capshadow), 0 0 6px 1px rgba(77, 140, 250, 0.55);
+}
+.key.lit-amber .cap {
+  background: linear-gradient(180deg, #ffd28e 0, #ffb947 55%, #ffaa2e 100%);
+  color: var(--amber-ink);
+  box-shadow: var(--capshadow), 0 0 6px 1px rgba(255, 177, 59, 0.6);
+}
+.key.lit-green .cap {
+  background: linear-gradient(180deg, #90eebd 0, #55de98 55%, #3fd68a 100%);
+  color: var(--green-ink);
+  box-shadow: var(--capshadow), 0 0 6px 1px rgba(63, 214, 138, 0.55);
+}
+.key.lit-red .cap {
+  background: linear-gradient(180deg, #ff9184 0, #ff5b4d 55%, #ff4a3d 100%);
+  color: var(--red-ink);
+  box-shadow: var(--capshadow), 0 0 6px 1px rgba(255, 74, 61, 0.55);
+}
+.key.lit-orange .cap {
+  background: linear-gradient(180deg, #ff9c60 0, #f87b30 55%, #f26a1b 100%);
+  color: var(--orange-ink);
+  box-shadow: var(--capshadow), 0 0 6px 1px rgba(242, 106, 27, 0.55);
+}
+.key.lit .lg small {
+  color: inherit;
+  opacity: 0.75;
+}
+/* 上膛：半透明的橙色保护罩罩在键帽上，等第二下 */
+.key.is-armed .cap {
+  background: linear-gradient(160deg, rgba(255, 168, 112, 0.95), rgba(242, 106, 27, 0.92));
+  color: var(--orange-ink);
+  box-shadow: inset 0 0 0 1.5px rgba(160, 58, 8, 0.55), 0 0 0 1px rgba(242, 106, 27, 0.6), 0 0 8px 1px rgba(242, 106, 27, 0.5);
+  animation: guard 0.55s steps(2, jump-none) infinite alternate;
+}
+@keyframes guard {
+  to {
+    filter: brightness(1.12) saturate(1.1);
+  }
+}
+/* 这个状态下用不了：灰掉的备用键帽 */
+.key.is-off .cap {
+  background: linear-gradient(180deg, #f4f6f7, #e6eaec);
+  color: #98a1a7;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 1px rgba(24, 32, 38, 0.16), 0 0 0 0.5px rgba(24, 32, 38, 0.16);
+}
+.key.is-off .hk kbd {
+  background: #8f989e;
+}
+.key:disabled {
+  cursor: not-allowed;
+}
+.key:disabled .cap {
+  background: linear-gradient(180deg, #f1f3f4, #e3e7e9);
+  color: #a3abb1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 0 0 0.5px rgba(24, 32, 38, 0.14);
+  transform: none;
+}
+.key:disabled .hk kbd {
+  background: #a3abb1;
+}
+
+/* ------------------------------------------------------------------ 透镜灯 */
+
+.lamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #30373c 0, #1f2529 60%, #191d20 100%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(24, 32, 38, 0.42), 0 0 0 3px #f8f9fa, 0 0 0 4px #c9cfd3;
+  color: #7f8990;
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  line-height: 1;
+  margin: 4px;
+}
+.lamp.on {
+  color: var(--ink);
+}
+.lamp.on-white {
+  background: linear-gradient(180deg, #fff, #eef3f6);
+  box-shadow: 0 0 0 1px rgba(150, 186, 216, 0.75), 0 0 0 3px #f8f9fa, 0 0 0 4px #c9cfd3, 0 0 9px 2px rgba(140, 182, 220, 0.75);
+}
+.lamp.on-blue {
+  background: linear-gradient(180deg, #a9cbff 0, #6fa4ff 55%, #4d8cfa 100%);
+  color: var(--blue-ink);
+  box-shadow: 0 0 0 1px rgba(77, 140, 250, 0.7), 0 0 0 3px #f8f9fa, 0 0 0 4px #c9cfd3, 0 0 9px 2px rgba(77, 140, 250, 0.5);
+}
+.lamp.on-amber {
+  background: linear-gradient(180deg, #ffd28e 0, #ffb947 55%, #ffaa2e 100%);
+  color: var(--amber-ink);
+  box-shadow: 0 0 0 1px rgba(255, 177, 59, 0.75), 0 0 0 3px #f8f9fa, 0 0 0 4px #c9cfd3, 0 0 9px 2px rgba(255, 177, 59, 0.55);
+}
+.lamp.on-green {
+  background: linear-gradient(180deg, #90eebd 0, #55de98 55%, #3fd68a 100%);
+  color: var(--green-ink);
+  box-shadow: 0 0 0 1px rgba(63, 214, 138, 0.75), 0 0 0 3px #f8f9fa, 0 0 0 4px #c9cfd3, 0 0 9px 2px rgba(63, 214, 138, 0.5);
+}
+.lamp.on-red {
+  background: linear-gradient(180deg, #ff9184 0, #ff5b4d 55%, #ff4a3d 100%);
+  color: var(--red-ink);
+  box-shadow: 0 0 0 1px rgba(255, 74, 61, 0.75), 0 0 0 3px #f8f9fa, 0 0 0 4px #c9cfd3, 0 0 9px 2px rgba(255, 74, 61, 0.5);
+}
+.lamp.on-orange {
+  background: linear-gradient(180deg, #ff9c60 0, #f87b30 55%, #f26a1b 100%);
+  color: var(--orange-ink);
+  box-shadow: 0 0 0 1px rgba(242, 106, 27, 0.75), 0 0 0 3px #f8f9fa, 0 0 0 4px #c9cfd3, 0 0 9px 2px rgba(242, 106, 27, 0.5);
+}
+.lamp.blink {
+  animation: blink 0.55s steps(2, jump-none) infinite alternate;
+}
+@keyframes blink {
+  to {
+    filter: brightness(0.72);
+  }
+}
+
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #3a4247, #1f2529);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(24, 32, 38, 0.3), 0 0.5px 0 1.5px rgba(255, 255, 255, 0.8);
+}
+.dot-white {
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(150, 186, 216, 0.8), 0 0 5px 1px rgba(140, 182, 220, 0.8);
+}
+.dot-blue {
+  background: var(--blue);
+  box-shadow: 0 0 0 1px rgba(77, 140, 250, 0.6), 0 0 5px 1px rgba(77, 140, 250, 0.55);
+}
+.dot-amber {
+  background: var(--amber);
+  box-shadow: 0 0 0 1px rgba(255, 177, 59, 0.7), 0 0 5px 1px rgba(255, 177, 59, 0.6);
+}
+.dot-green {
+  background: var(--green);
+  box-shadow: 0 0 0 1px rgba(63, 214, 138, 0.7), 0 0 5px 1px rgba(63, 214, 138, 0.55);
+}
+.dot-red {
+  background: var(--red);
+  box-shadow: 0 0 0 1px rgba(255, 74, 61, 0.7), 0 0 5px 1px rgba(255, 74, 61, 0.55);
+}
+.dot-orange {
+  background: var(--orange);
+  box-shadow: 0 0 0 1px rgba(242, 106, 27, 0.7), 0 0 5px 1px rgba(242, 106, 27, 0.55);
+}
+
+/* ------------------------------------------------------------------ 深色玻璃屏 */
+
+.bz {
+  position: relative;
+  border-radius: 7px;
+  background: #0a0c0e;
+  box-shadow: 0 0 0 1.5px #9aa3a9, 0 0 0 4px #e2e6e8, 0 0 0 5px #bcc3c8, 0 2px 0 4.5px rgba(255, 255, 255, 0.8), inset 0 0 0 1px #262c30;
+  padding: 5px;
+  margin: 5px;
+}
+.gls {
+  position: relative;
+  height: 100%;
+  border-radius: 3px;
+  overflow: hidden;
+  background: radial-gradient(ellipse 115% 95% at 50% 32%, #181d21 0, #121619 55%, #0d1013 100%);
+}
+.refl {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(113deg, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0.05) 38.4%, rgba(255, 255, 255, 0.03) 47%, rgba(255, 255, 255, 0) 47.4%);
+}
+
+/* 数字：每一位放在固定宽度的格子里，跳秒不晃；底下垫一层没亮的 8 */
+.dgs {
+  position: relative;
+  display: inline-block;
+  font-family: var(--mono);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dg-ghost {
+  color: rgba(255, 255, 255, 0.05);
+}
+.dg-lit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--digit);
+}
+.dc {
+  display: inline-flex;
+  justify-content: center;
+  width: 1ch;
+}
+.dc-sep {
+  width: 0.62ch;
+}
+
+/* ------------------------------------------------------------------ 输入框：嵌进面板的凹槽 */
+
+.inp {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #f3f5f6, #fff 40%);
+  box-shadow: inset 0 1.5px 2px rgba(24, 32, 38, 0.24), inset 0 0 0 1px rgba(24, 32, 38, 0.16), 0 1px 0 rgba(255, 255, 255, 0.9);
+  font-family: var(--sys);
+  font-size: 14px;
+  color: var(--ink);
+}
+.inp:focus {
+  outline: none;
+  box-shadow: inset 0 1.5px 2px rgba(24, 32, 38, 0.24), inset 0 0 0 1.5px var(--engrave), 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.inp.num {
+  font-family: var(--mono);
+  font-size: 13px;
+  text-align: right;
+}
+.inp.bad {
+  box-shadow: inset 0 1.5px 2px rgba(24, 32, 38, 0.24), inset 0 0 0 1.5px var(--red), 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+textarea.inp {
+  height: auto;
+  resize: vertical;
+  line-height: 1.6;
+  padding: 8px 10px;
+}
+select.inp {
+  font-family: var(--cn);
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------------------ 对话框 */
+
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(21, 25, 28, 0.32);
+}
+.dlg {
+  width: min(460px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 14px 20px 18px;
+  outline: none;
+}
+.dlg-wide {
+  width: min(820px, 100%);
+}
+.dlg-guard {
+  box-shadow: 0 0 0 1px var(--seam), 0 0 0 4px rgba(242, 106, 27, 0.55), 0 7px 16px rgba(40, 52, 60, 0.2), inset 0 1px 0 #fff;
+}
+.dlg-h {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 2px 0 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(24, 32, 38, 0.12);
+}
+.dlg-t {
+  font-family: var(--cn);
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: 0.14em;
+  color: var(--ink);
+}
+.dlg-x {
+  margin-left: auto;
+  border: 0;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--pnl);
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+.dlg-b {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dlg-b p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--engrave);
+}
+.dlg-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.dlg-act {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lamp.blink,
+  .key.is-armed .cap {
+    animation: none;
+  }
+}

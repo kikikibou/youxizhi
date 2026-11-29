@@ -1,0 +1,17 @@
+{
+  // 「双人成行」规则引擎的 TypeScript 设置。只做类型检查（npm run typecheck），
+  // 打包交给 Vite（网页）和 Wrangler（服务器）。引擎不碰 DOM 和 Node，所以 lib 里没有 dom、types 是空的。
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2023"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "noFallthroughCasesInSwitch": false,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["**/*.ts"]
+}

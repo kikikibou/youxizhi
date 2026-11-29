@@ -17,7 +17,10 @@ fonts.json 的写法：
   - text：扫这些文件（glob，** 可跨目录），文件里出现的字都会带上。
   - extra：额外要带上的字，比如运行时才从服务器来的固定文案。
   - out：输出目录；生成的 woff2 和 fonts.lock.json 都要提交。
-  - fonts：每个字体可以有自己的 "text" / "extra"，覆盖全局的（比如标题字体只扫标题文案）。
+  - exclude（可选）：text 匹配到的文件里，这些 glob 匹配到的不扫（比如演示数据）。
+  - strip_comments（可选，true / false）：扫之前去掉代码注释（/* */、// 和 <!-- -->），
+    注释里的字不进子集。中文注释多的 TS 代码要开，不然子集会大好几倍。
+  - fonts：每个字体可以有自己的 "text" / "extra" / "exclude"，覆盖全局的（比如标题字体只扫标题文案）。
     字体声明了保留字体名时加 "rename": "新名字"，子集内部的名字会换成它，CSS 也用这个名字。
   - 总是带上：ASCII 可见字符、常用中文标点。
 字体源文件放在不进仓库的 字体源/ 里。需要 fonttools 和 brotli（pip install fonttools brotli）。
@@ -25,6 +28,7 @@ fonts.json 的写法：
 import glob
 import json
 import logging
+import re
 import sys
 from pathlib import Path
 
@@ -36,13 +40,28 @@ logging.getLogger("fontTools").setLevel(logging.ERROR)  # e.g. "meta NOT subset;
 ALWAYS = "".join(chr(c) for c in range(0x20, 0x7F)) + "，。、；：？！“”‘’（）《》〈〉【】「」『』—…·～　"
 
 
-def collect(patterns, extra):
+def strip_comments(text, suffix):
+    """去掉注释，只留会显示出来的字。宁可多留（落到后备字体也不会坏），所以规则很保守。"""
+    if suffix in (".html", ".svg"):
+        return re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    if suffix in (".js", ".mjs", ".ts", ".tsx", ".jsx"):
+        # 行尾注释：// 前面不是冒号（https://）、引号或反斜杠
+        text = re.sub(r"(?m)(^|[^:'\"`\\])//.*$", r"\1", text)
+    return text
+
+
+def collect(patterns, extra, exclude=(), strip=False):
+    skip = set()
+    for pat in exclude:
+        skip |= {Path(p).resolve() for p in glob.glob(pat, recursive=True)}
     files = []
     for pat in patterns:
-        files += [Path(p) for p in glob.glob(pat, recursive=True) if Path(p).is_file()]
+        files += [Path(p) for p in glob.glob(pat, recursive=True) if Path(p).is_file() and Path(p).resolve() not in skip]
     chars = set(ALWAYS) | set(extra)
     for f in files:
-        chars |= set(f.read_text(encoding="utf-8", errors="ignore"))
+        text = f.read_text(encoding="utf-8", errors="ignore")
+        chars |= set(strip_comments(text, f.suffix) if strip else text)
     chars = {c for c in chars if c.isprintable() or c == "　"}
     return chars, files
 
@@ -73,7 +92,12 @@ def main(config_path, check):
     problems = 0
 
     for spec in cfg["fonts"]:
-        chars, files = collect(spec.get("text", cfg.get("text", [])), spec.get("extra", cfg.get("extra", "")))
+        chars, files = collect(
+            spec.get("text", cfg.get("text", [])),
+            spec.get("extra", cfg.get("extra", "")),
+            spec.get("exclude", cfg.get("exclude", [])),
+            spec.get("strip_comments", cfg.get("strip_comments", False)),
+        )
         if not files:
             print(f"! {spec['file']}：text 的 glob 一个文件都没匹配到")
             problems += 1

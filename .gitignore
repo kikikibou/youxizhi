@@ -49,3 +49,11 @@ game/server/src/bank.generated.ts
 dbtk-server/.dev.vars
 # wrangler types 生成的（npm run types）
 dbtk-server/worker-configuration.d.ts
+
+# 「双人成行」房间服务器：测试版页面的打包结果、不公开的测试路径、wrangler types 生成的类型
+srcx-server/public/
+srcx-server/.test-path
+srcx-server/worker-configuration.d.ts
+
+# Python 缓存
+__pycache__/

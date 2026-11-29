@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "npm run bank --prefix game/server --silent && tsc -p game && tsc -p game/server && tsc -p game/client",
+    "typecheck": "npm run bank --prefix game/server --silent && tsc -p game && tsc -p game/server && tsc -p game/client && tsc -p src/srcx/engine && tsc -p src/srcx",
     "sgjm": "node scripts/build-sgjm.mjs"
   },
   "dependencies": {

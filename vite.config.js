@@ -26,6 +26,8 @@ export default defineConfig({
         dbtk: 'dbtk/index.html',
         // 大辩题库的后台：站主审核投稿（口令在后端）
         dbtkAdmin: 'dbtk/admin.html',
+        // 「双人成行」计时器（srcx/）还在开发，不随主站发布：测试版用 vite.srcx.config.js 单独打包，
+        // 部署到房间服务器上一个不公开的路径（见 srcx-server/README.md）。正式上线时再加到这里。
       },
     },
   },

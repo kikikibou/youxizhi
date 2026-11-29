@@ -1,0 +1,17 @@
+{
+  // 「双人成行」房间服务器的类型检查。运行时类型来自 wrangler types 生成的 worker-configuration.d.ts（不进仓库）：
+  // 在 game/server 里运行 npx wrangler types -c ../../srcx-server/wrangler.jsonc ../../srcx-server/worker-configuration.d.ts
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2023"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["worker-configuration.d.ts", "src/**/*.ts", "../src/srcx/engine/**/*.ts", "../src/srcx/room/doc.ts", "../src/srcx/shared/**/*.ts", "../src/srcx/transport/host.ts"],
+  "exclude": ["../src/srcx/engine/test/**", "../src/srcx/engine/env.d.ts"]
+}

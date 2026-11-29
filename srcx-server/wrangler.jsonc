@@ -1,0 +1,24 @@
+{
+  "$schema": "../game/server/node_modules/wrangler/config-schema.json",
+  // 「双人成行」房间服务器：一个 Durable Object 就是一个房间，跑和单机模式同一份规则引擎（src/srcx/engine）。
+  // 部署：在仓库根目录运行 node srcx-server/scripts/deploy.mjs（先打包测试版页面，再借 game/server 里装好的 wrangler 部署）。
+  "name": "srcx",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  // 和《大国小国》、大辩题库同一个账号（拥有 yxzzxy.com 的那个）。
+  "account_id": "83052ed0cde1cf2042578364bf32a5da",
+  // workers.dev 在国内打不开，只挂自己的域名。
+  "workers_dev": false,
+  "routes": [{ "pattern": "srcx.yxzzxy.com", "custom_domain": true }],
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // 测试版页面：打包在 public/<不公开的路径>/ 下（public/ 不进仓库）。路径对不上的请求交给 Worker，Worker 只认 /api/，其他一律 404。
+  "assets": { "directory": "./public", "not_found_handling": "none" },
+  "vars": {
+    // 新房间建在哪个地区（Durable Object 的 locationHint，方案 2.5）。等国内探针结果再定：apac / apac-se / wnam
+    "ROOM_LOCATION": "apac"
+  },
+  "observability": { "enabled": true }
+}

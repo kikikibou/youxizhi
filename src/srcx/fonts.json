@@ -1,0 +1,45 @@
+{
+  "text": [
+    "src/srcx/screen/**/*.ts",
+    "src/srcx/screen/**/*.css",
+    "src/srcx/control/**/*.ts",
+    "src/srcx/control/**/*.tsx",
+    "src/srcx/control/**/*.css",
+    "src/srcx/judge/**/*.ts",
+    "src/srcx/judge/**/*.tsx",
+    "src/srcx/judge/**/*.css",
+    "src/srcx/sounds/**/*.ts",
+    "src/srcx/sounds/**/*.css",
+    "src/srcx/shared/**/*.ts",
+    "src/srcx/transport/**/*.ts",
+    "src/srcx/room/**/*.ts",
+    "src/srcx/engine/*.ts",
+    "srcx-server/src/*.ts",
+    "srcx/*.html"
+  ],
+  "exclude": ["src/srcx/**/demo*.ts", "src/srcx/**/test/**"],
+  "strip_comments": true,
+  "extra": "0123456789:：×·→←↑↓▲▼",
+  "out": "src/srcx/fonts",
+  "fonts": [
+    {
+      "file": "srcx-lat.woff2",
+      "src": "字体源/b612/B612-Bold.ttf",
+      "from": "https://github.com/google/fonts/tree/main/ofl/b612 (B612-Bold.ttf)",
+      "license": "OFL-1.1 (no Reserved Font Name)"
+    },
+    {
+      "file": "srcx-mono.woff2",
+      "src": "字体源/martian-mono/MartianMono-wdth100-wght500.ttf",
+      "from": "https://github.com/google/fonts/tree/main/ofl/martianmono (MartianMono[wdth,wght].ttf, instanced locally at wdth 100 / wght 500 to match the approved sample)",
+      "license": "OFL-1.1 (no Reserved Font Name)"
+    },
+    {
+      "file": "srcx-cn.woff2",
+      "src": "字体源/noto-sans-sc/NotoSansSC[wght].ttf",
+      "from": "https://github.com/google/fonts/tree/main/ofl/notosanssc (NotoSansSC[wght].ttf)",
+      "license": "OFL-1.1 (Reserved Font Name 'Source', renamed in the subset)",
+      "rename": "SRCX CN"
+    }
+  ]
+}

@@ -1,0 +1,1380 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>双人成行计时器 · 样张 13 白色飞船操作台</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5/500.css">
+<style>
+  @font-face{font-family:"B612";font-style:normal;font-weight:400;font-display:block;src:url(https://cdn.jsdelivr.net/fontsource/fonts/b612@latest/latin-400-normal.woff2) format("woff2")}
+  @font-face{font-family:"B612";font-style:normal;font-weight:700;font-display:block;src:url(https://cdn.jsdelivr.net/fontsource/fonts/b612@latest/latin-700-normal.woff2) format("woff2")}
+  @font-face{font-family:"Martian Mono";font-style:normal;font-weight:500;font-display:block;src:url(https://cdn.jsdelivr.net/fontsource/fonts/martian-mono@latest/latin-500-normal.woff2) format("woff2")}
+  :root{
+    --cabin:#EEF0F1; --pnl:#F6F7F7; --seam:#C9CED2; --lbl:#6B747B; --ink:#15191C; --glass:#121619;
+    --amber:#FFB13B; --green:#3FD68A; --red:#FF4A3D; --orange:#F26A1B;
+    --sys:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+    /* 哑光复合材料的细颗粒 */
+    --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .30 0 0 0 0 .35 0 0 0 0 .39 .5 0 0 0 -.215'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+    /* 魔术贴的绒面 */
+    --loop:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.7' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .38 0 0 0 0 .42 0 0 0 0 .45 1.5 0 0 0 -.55'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  html,body{margin:0;height:100%;overflow:hidden;background:#E3E6E8}
+  #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:var(--cabin)}
+  ::selection{background:rgba(242,106,27,.9);color:#fff}
+  #stage *{box-sizing:border-box}
+  .ly{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;overflow:visible}
+
+  /* ---- 舱壁与横梁 ---- */
+  .wall{position:absolute;left:0;top:0;width:1920px;height:1080px;background-color:var(--cabin);
+    background-image:var(--grain),linear-gradient(180deg,#F2F3F4 0,#EEF0F1 35%,#EAEDEE 100%)}
+  .rib{position:absolute;left:0;top:367px;width:1920px;height:22px;
+    background:linear-gradient(180deg,#D3D8DB 0,#E6E9EB 2px,#F5F6F7 7px,#EEF1F2 13px,#DADFE2 19px,#C6CCD0 22px);
+    box-shadow:0 -1px 0 rgba(255,255,255,.9),0 2px 3px rgba(40,52,60,.10)}
+
+  /* ---- 白色复合材料面板 ---- */
+  .pn{position:absolute;border-radius:10px;background-color:var(--pnl);
+    background-image:var(--grain),linear-gradient(180deg,#FBFBFB 0,#F6F7F7 32%,#F1F3F3 100%);
+    box-shadow:0 0 0 1px #C9CED2,0 2px 3px rgba(40,52,60,.12),0 7px 16px rgba(40,52,60,.07),inset 0 1px 0 #fff,inset 0 -1.5px 0 rgba(60,72,80,.07)}
+  /* 自锁紧固件：圆头、六角凹槽，坐在浅沉孔里 */
+  .dz{position:absolute;width:16px;height:16px;border-radius:50%;
+    background:radial-gradient(circle at 38% 30%,#FFFFFF 0,#EFF2F3 38%,#D3D9DD 76%,#BAC2C7 100%);
+    box-shadow:0 0 0 1px #A9B2B8,0 0 0 3.5px #E7EAEC,0 0 0 4.5px rgba(140,150,158,.42),0 1.5px 2px 3.5px rgba(40,52,60,.10)}
+  .dz i{position:absolute;left:4.5px;top:4.5px;width:7px;height:7px;background:#5C666D;
+    clip-path:polygon(25% 6%,75% 6%,100% 50%,75% 94%,25% 94%,0 50%)}
+  .scr{position:absolute;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFFFFF,#C9D0D4 70%,#A7B0B6);box-shadow:0 0 0 .75px #959EA4}
+  .scr::after{content:"";position:absolute;left:1.5px;top:3px;width:4px;height:1px;background:#6B747B}
+
+  /* ---- 面板刻字 ---- */
+  .ink{position:absolute;color:#262D32;font-family:"Noto Sans SC",var(--sys);font-weight:500;line-height:1;white-space:nowrap}
+  .ink.lat{font-family:"B612",sans-serif;font-weight:700;letter-spacing:.14em}
+  .ink.dim{color:var(--lbl)}
+  /* 贴着的编号标签 */
+  .stk{position:absolute;height:20px;padding:0 7px 0 0;display:flex;align-items:center;gap:6px;background:#FDFDFD;border-radius:2px;
+    box-shadow:0 0 0 1px #B4BCC1,0 1px 1px rgba(40,52,60,.14);font-family:"B612",sans-serif;font-weight:700;font-size:10px;letter-spacing:.12em;color:#15191C;white-space:nowrap;line-height:1}
+  .stk b{display:flex;align-items:center;height:20px;padding:0 5px;background:#15191C;color:#F6F7F7;border-radius:2px 0 0 2px;letter-spacing:.06em}
+  .stk.y{background:#F2CE3B;box-shadow:0 0 0 1px #C4A21E,0 1px 1px rgba(40,52,60,.14)}
+  .stk .cn{font-family:"Noto Sans SC",var(--sys);font-weight:500;font-size:12px;letter-spacing:.1em}
+
+  /* ---- 实体按键：白色半透明键帽 ---- */
+  .lp{position:absolute;border-radius:7px;background:linear-gradient(180deg,#C9CFD3,#DADFE2);
+    box-shadow:inset 0 1.5px 2.5px rgba(24,32,38,.30),inset 0 -1px 0 rgba(255,255,255,.75),0 1px 0 rgba(255,255,255,.95)}
+  .hal{position:absolute;opacity:0;border-radius:6px}
+  .cap{position:absolute;left:3px;top:3px;right:3px;bottom:3px;border-radius:5px;overflow:hidden;
+    background:linear-gradient(180deg,#FFFFFF 0,#F8F9FA 42%,#EBEEF0 100%);
+    box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(44,56,64,.09),0 1.5px 2px rgba(24,32,38,.26),0 0 0 .5px rgba(24,32,38,.22)}
+  .sg{position:absolute;left:0;right:0;overflow:hidden}
+  .sg.dv{border-top:1px solid rgba(24,32,38,.17)}
+  .lg,.on,.wm,.hot,.alt{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .on,.wm,.hot,.alt,.spl{opacity:0}
+  .tx{display:block;line-height:1;white-space:nowrap;text-align:center}
+  .tx+.tx{margin-top:5px}
+  .bar{display:block;border-radius:1px}
+  .lg .tx{color:#1C2226}
+  .lg .bar{background:#3A4247}
+  /* 亮：灯色从键帽里面透出来 */
+  .on.white{background:linear-gradient(180deg,#FFFFFF,#F2F6F8)}
+  .on.amber,.alt.amber{background:linear-gradient(180deg,#FFD28E 0,#FFB947 55%,#FFAA2E 100%)}
+  .on.green{background:linear-gradient(180deg,#90EEBD 0,#55DE98 55%,#3FD68A 100%)}
+  .on.red,.alt.red{background:linear-gradient(180deg,#FF9184 0,#FF5B4D 55%,#FF4A3D 100%)}
+  .on.orange{background:linear-gradient(180deg,#FF9C60 0,#F87B30 55%,#F26A1B 100%)}
+  /* 票灯：蓝。白光照在白键帽上远处分不出亮没亮，票数要一眼数得出 */
+  .on.blue{background:linear-gradient(180deg,#A9CBFF 0,#6FA4FF 55%,#4D8CFA 100%)}
+  .on .tx{color:#15191C} .on .bar{background:#15191C}
+  .on.amber .tx,.alt.amber .tx{color:#3B2300} .on.amber .bar{background:#3B2300}
+  .on.green .tx{color:#05361D} .on.green .bar{background:#05361D}
+  .on.red .tx,.alt.red .tx{color:#3A0703} .on.red .bar{background:#3A0703}
+  .on.orange .tx{color:#3A1100}
+  .on.blue .tx{color:#06214A} .on.blue .bar{background:#06214A}
+  .wm.white{background:rgba(255,255,255,.55)} .wm.amber{background:rgba(255,177,59,.5)} .wm.green{background:rgba(63,214,138,.5)}
+  .wm.red{background:rgba(255,74,61,.5)} .wm.orange{background:rgba(242,106,27,.5)} .wm.blue{background:rgba(77,140,250,.5)}
+  .hot{background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(255,253,248,.80))}
+  /* 键帽边缘和面板之间那一圈柔光 */
+  .hal{filter:blur(1.2px)}
+  .hal.white{background:#F4F9FD;outline:1px solid rgba(150,186,216,.55)}
+  .hal.amber{background:#FFB13B}
+  .hal.green{background:#3FD68A}
+  .hal.red{background:#FF4A3D}
+  .hal.orange{background:#F26A1B}
+  .hal.blue{background:#4D8CFA}
+  /* 烟色透镜窗（白光和应急灯用）：不亮时是暗的，亮起时整窗透光 */
+  .win{position:absolute;border-radius:3px;overflow:hidden;background:linear-gradient(180deg,#30373C 0,#1F2529 60%,#191D20 100%);
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.65),0 0 0 1px rgba(24,32,38,.42),0 1px 0 .5px rgba(255,255,255,.9)}
+  .win .lg .tx{color:#7F8990}
+  .win .lg .bar{background:#58626A}
+  /* 透镜亮起时，光从半透明白键帽里渗出来一圈 */
+  .spl{position:absolute;margin:-5px;border-radius:8px;filter:blur(3px)}
+  .spl.white{background:rgba(140,180,214,.5)}
+  .spl.amber{background:rgba(255,177,59,.55)}
+  .spl.green{background:rgba(63,214,138,.5)}
+  .spl.red{background:rgba(255,74,61,.5)}
+  .spl.blue{background:rgba(77,140,250,.5)}
+  .spl.orange{background:rgba(242,106,27,.55)}
+  /* 票数键帽：上段白（亮琥珀 FUSE），下段烟色透镜（亮白 VOTE） */
+  .vc .tx{letter-spacing:0}
+  .spare .cap{background:linear-gradient(180deg,#F4F6F7,#E6EAEC)}
+  .spare .tx{visibility:hidden}
+  .spare .win{background:linear-gradient(180deg,#A3ACB2,#8F989E);box-shadow:inset 0 1px 2px rgba(0,0,0,.25),0 0 0 1px rgba(24,32,38,.22)}
+  .spare .sg.dv{border-top-color:rgba(24,32,38,.09)}
+  .ember{position:absolute;left:-2px;top:663px;width:7px;height:44px;border-radius:3px;opacity:0;
+    background:linear-gradient(90deg,rgba(255,120,40,0),rgba(255,200,130,.9) 30%,#FFF7E8 50%,rgba(255,200,130,.9) 70%,rgba(255,120,40,0))}
+
+  /* ---- 嵌在白面板里的深色玻璃屏 ---- */
+  .bz{position:absolute;border-radius:9px;background:#0A0C0E;
+    box-shadow:0 0 0 1.5px #9AA3A9,0 0 0 4.5px #E2E6E8,0 0 0 5.5px #BCC3C8,0 2px 0 5px rgba(255,255,255,.8),inset 0 0 0 1px #262C30}
+  .gls{position:absolute;left:7px;top:7px;right:7px;bottom:7px;border-radius:4px;overflow:hidden;
+    background:radial-gradient(ellipse 115% 95% at 50% 32%,#181D21 0,#121619 55%,#0D1013 100%)}
+  .gl{position:absolute;left:0;top:0;right:0;bottom:0}
+  .refl{position:absolute;top:0;left:-200px;width:1200px;height:100%;
+    background:linear-gradient(113deg,rgba(255,255,255,0) 38%,rgba(255,255,255,.05) 38.4%,rgba(255,255,255,.03) 47%,rgba(255,255,255,0) 47.4%)}
+  .swp{position:absolute;top:0;left:0;width:360px;height:100%;opacity:0;
+    background:linear-gradient(103deg,rgba(255,255,255,0) 20%,rgba(255,255,255,.14) 46%,rgba(255,255,255,.2) 50%,rgba(255,255,255,.14) 54%,rgba(255,255,255,0) 80%)}
+  .wash{opacity:0}
+  .dg{position:absolute;font-family:"Martian Mono",monospace;font-weight:500;line-height:1;text-align:center;white-space:nowrap}
+  .dlit .dg{color:#F3F6F8}
+  .ddim .dg{color:#737D84}
+  .dgh .dg{color:#FFFFFF}
+  .edge{position:absolute;left:0;top:0;right:0;bottom:0;border-radius:4px;opacity:0;border:3px solid #3FD68A;
+    background:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(63,214,138,0) 70%,rgba(63,214,138,.22) 100%)}
+  .bootl{position:absolute;left:0;right:0;height:6px;margin-top:-3px;opacity:0;
+    background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.55) 35%,#FFFFFF 50%,rgba(255,255,255,.55) 65%,rgba(255,255,255,0))}
+
+  /* ---- 乘员照片位 ---- */
+  .pwin{position:absolute;width:200px;height:260px;border-radius:6px;background:linear-gradient(180deg,#FEFEFE,#EDF0F1);
+    box-shadow:0 0 0 1px #BCC3C8,0 2px 3px rgba(24,32,38,.16),inset 0 1px 0 #fff,inset 0 -1px 0 rgba(44,56,64,.08)}
+  .glass{position:absolute;left:10px;top:10px;width:180px;height:240px;overflow:hidden;background:#1A1F22;border-radius:2px;box-shadow:0 0 0 1px #2B3236}
+  .glass img,.jfr img{display:block;width:100%;height:100%;object-fit:cover;filter:url(#cool)}
+  .rim{position:absolute;left:0;top:0;right:0;bottom:0;box-shadow:inset 0 2px 4px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.5)}
+  .gsheen{position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(128deg,rgba(255,255,255,.12) 0,rgba(255,255,255,.05) 16%,rgba(255,255,255,0) 17%)}
+  .dimov{position:absolute;left:0;top:0;right:0;bottom:0;background:#0F1316;opacity:0}
+  .flsh{position:absolute;left:0;top:0;right:0;bottom:0;background:#FFFFFF;opacity:0}
+  /* 下一关换立场字时滑下来的白色盖板 */
+  .shut{position:absolute;left:0;top:0;width:100%;height:100%;transform:translateY(-100%);
+    background:linear-gradient(180deg,#FCFCFC 0,#F2F4F5 70%,#E4E8EA 100%);box-shadow:0 3px 4px rgba(24,32,38,.28),inset 0 -1px 0 rgba(44,56,64,.18)}
+  .shut::before{content:"";position:absolute;left:50%;bottom:12px;width:56px;height:8px;margin-left:-28px;border-radius:4px;background:#D2D8DB;box-shadow:inset 0 1.5px 2px rgba(24,32,38,.35),0 1px 0 #fff}
+  /* 立场字：印在白标签上的大字 */
+  .plq{position:absolute;left:0;top:0;right:0;bottom:0;display:none;background:linear-gradient(180deg,#FFFFFF,#F3F5F6)}
+  .plq::before{content:"";position:absolute;left:7px;right:7px;top:7px;bottom:7px;border:1px solid #C3CAD0;border-radius:2px}
+  .plq .pt{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center}
+  .plq .pt span{writing-mode:vertical-rl;text-orientation:upright;font-family:var(--sys);font-weight:700;line-height:1;letter-spacing:.08em;white-space:nowrap;color:#15191C}
+  .plq .crew{position:absolute;right:12px;bottom:11px;font-family:"B612",sans-serif;font-weight:700;font-size:11px;letter-spacing:.14em;color:#6B747B}
+  .pname{position:absolute;font-family:var(--sys);font-weight:600;font-size:25px;color:#15191C;letter-spacing:.1em;line-height:1;white-space:nowrap}
+
+  /* ---- 橙色半透明翻盖保护罩 ---- */
+  .gd{position:absolute}
+  .gdf{position:absolute;left:-5px;top:-5px;right:-5px;bottom:-5px;border-radius:7px;border:1px solid rgba(242,106,27,.55)}
+  .gdc{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:50% 0;border-radius:3px 3px 8px 8px;
+    background:linear-gradient(118deg,rgba(255,170,112,.62) 0,rgba(250,128,54,.58) 22%,rgba(242,106,27,.60) 55%,rgba(214,84,14,.74) 100%);
+    box-shadow:inset 0 0 0 1.5px rgba(166,58,6,.62),inset 0 -7px 0 rgba(176,62,8,.30),0 2px 3px rgba(70,28,4,.30)}
+  .gdc::before{content:"";position:absolute;left:3px;top:3px;right:3px;height:40%;border-radius:2px;
+    background:linear-gradient(170deg,rgba(255,236,220,.42),rgba(255,236,220,0) 70%)}
+  .gdc.back{background:linear-gradient(180deg,rgba(150,50,6,.88),rgba(206,80,14,.82));box-shadow:inset 0 0 0 1.5px rgba(120,40,4,.7),0 1px 2px rgba(70,28,4,.3)}
+  .gdc.back::before{opacity:0}
+  .gdt{position:absolute;left:50%;bottom:-4px;width:22px;height:7px;margin-left:-11px;border-radius:0 0 4px 4px;background:rgba(214,84,14,.9);box-shadow:inset 0 -1px 0 rgba(120,40,4,.5)}
+  .gdh{position:absolute;left:-3px;right:-3px;top:-5px;height:8px;border-radius:3px;background:linear-gradient(180deg,#FBFCFC,#B7BFC4);box-shadow:0 0 0 1px #949DA3,0 1px 2px rgba(24,32,38,.25)}
+
+  /* ---- 辩题屏、关卡屏 ---- */
+  .tbz{position:absolute;border-radius:8px;background:#0A0C0E;
+    box-shadow:0 0 0 1.5px #9AA3A9,0 0 0 4px #E2E6E8,0 0 0 5px #BCC3C8,0 2px 0 4.5px rgba(255,255,255,.8),inset 0 0 0 1px #262C30}
+  .twin{position:absolute;left:6px;top:6px;right:6px;bottom:6px;border-radius:3px;overflow:hidden;
+    background:radial-gradient(ellipse 110% 120% at 50% 30%,#181D21 0,#121619 60%,#0E1114 100%)}
+  .ttx{position:absolute;left:28px;right:28px;top:0;bottom:0;display:flex;align-items:center;justify-content:center;text-align:center;
+    font-family:var(--sys);font-weight:600;color:#EEF2F4;line-height:1.24;letter-spacing:.04em}
+
+  /* ---- 评委 ---- */
+  .jfr{position:absolute;width:92px;height:122px;border-radius:5px;background:linear-gradient(180deg,#FEFEFE,#ECEFF1);
+    box-shadow:0 0 0 1px #BCC3C8,0 2px 3px rgba(24,32,38,.15),inset 0 1px 0 #fff}
+  .jfr .gl{position:absolute;left:5px;top:5px;width:82px;height:112px;overflow:hidden;background:#1A1F22;box-shadow:0 0 0 1px #2B3236}
+  .jtp{position:absolute;height:26px;display:flex;align-items:center;background:#FDFDFD;border-radius:2px;
+    box-shadow:0 0 0 1px #B4BCC1,0 1px 1px rgba(40,52,60,.14);white-space:nowrap;line-height:1}
+  .jtp b{display:flex;align-items:center;justify-content:center;width:22px;height:26px;background:#15191C;color:#F6F7F7;border-radius:2px 0 0 2px;
+    font-family:"B612",sans-serif;font-weight:700;font-size:10px;letter-spacing:0}
+  .jtp span{flex:1;text-align:center;font-family:var(--sys);font-weight:600;font-size:18px;color:#15191C;letter-spacing:.06em;padding:0 4px}
+
+  /* ---- 扶手、魔术贴 ---- */
+  .hr{position:absolute;height:14px;border-radius:7px;background:linear-gradient(180deg,#FFFFFF 0,#F2F4F5 32%,#D5DBDE 74%,#BBC3C8 100%);
+    box-shadow:0 0 0 1px #A9B2B8,0 4px 5px rgba(24,32,38,.16)}
+  .hs{position:absolute;width:26px;height:34px;border-radius:6px;background:linear-gradient(180deg,#FBFCFC,#DCE1E4);
+    box-shadow:0 0 0 1px #A9B2B8,0 2px 3px rgba(24,32,38,.18),inset 0 1px 0 #fff}
+  .vel{position:absolute;border-radius:4px;background-color:#D3D8DB;background-image:var(--loop);
+    box-shadow:0 0 0 1px #B3BBC0,inset 0 1px 1px rgba(255,255,255,.55),0 1px 1px rgba(24,32,38,.10)}
+  .pen{position:absolute;height:10px;border-radius:5px 2px 2px 5px;background:linear-gradient(180deg,#FFFFFF,#E3E7EA 60%,#C6CDD2);box-shadow:0 0 0 1px #9EA7AD,0 2px 3px rgba(24,32,38,.22)}
+  .pen::after{content:"";position:absolute;right:-9px;top:2px;width:10px;height:6px;border-radius:0 3px 3px 0;background:#2A3136}
+
+  /* 灯打在白面板上的一片光（白光偏冷、引信偏暖），在键帽后面 */
+  .bloom{position:absolute;border-radius:18px;opacity:0;filter:blur(9px)}
+  .bloom.cool{background:rgba(140,182,220,.62)}
+  .bloom.warm{background:rgba(255,170,52,.42)}
+
+  /* ---- 灯带光：横梁里嵌的光导 ---- */
+  .lippulse{position:absolute;left:0;top:375px;width:1920px;height:6px;opacity:0;transform-origin:50% 50%}
+  .lippulse::before{content:"";position:absolute;left:4%;right:4%;top:-6px;bottom:-6px;border-radius:9px;
+    background:rgba(140,182,220,.75);filter:blur(5px)}
+  .lippulse::after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;border-radius:3px;
+    background:linear-gradient(90deg,rgba(255,255,255,0),#FFFFFF 16%,#FFFFFF 84%,rgba(255,255,255,0))}
+</style></head>
+<body><div id="stage"></div>
+<script>
+/* ===== 演示引擎 v2（第二轮：加了评委、辩手照片和立场字）：五张样张共用，原样复制，不要改 =====
+ * 写死的 40 秒演示时间线。画面只由 render(t, s) 算出来：同一个 t 永远画出同一帧，
+ * 所以 ?t=13.6 可以定格截图，←/→ 可以拖着看。
+ *   ?t=秒      定格在这一秒（截图用）
+ *   ?speed=倍  播放速度
+ *   空格 暂停/继续；← → 前后 1 秒；1–6 跳到演示的第 1–6 步
+ */
+const DEMO = (() => {
+  const LOOP = 40;
+  const W = 1920, H = 1080;
+  const PRO0 = 7 * 60 + 42;          // 正方起始 07:42
+  const THRESH = 11;                  // 满 11 格过线
+  const LAST_RATE = 0.4;              // 演示里最后一格放慢（格/秒），好看清「最后一格」
+  const T = {
+    ko: 0.4,                          // 反方倒地（循环开头顺带演一次「倒地」）
+    votes: [7.0, 8.6],                // 连到两票：第 10、11 票
+    burn: 10.2,                       // 过线变形 8.6–10.2，之后引信开始烧 = 奖励时间
+    ext: [21.3, 21.8],                // 最后一格时又到两票
+    next: 31.4,                       // 进下一关
+    reset: 38.6,                      // 回到开头前的转场
+  };
+  const STEPS = [0, 6.4, 8.6, 10.2, 20.0, 24.6]; // 演示第 1–6 步的起点
+  const TOPICS = {
+    4: 'AI 时代，学一门外语还有没有必要',
+    5: '如果可以删除一段记忆，你会删掉最痛苦的那一段吗',
+  };
+  const STANCE = {                    // 立场字（运行时文字，跟着辩题变）
+    4: { pro: '有必要', con: '没必要' },
+    5: { pro: '会删', con: '不删' },
+  };
+  const DEBATERS = { pro: '林一舟', con: '许知夏' };
+  const MAXV = 3;                     // 每位评委最多 3 票
+  const ALL_JUDGES = [                // v0 = 开场时已投的票（合计 9）
+    { name: '周屿', v0: 2 }, { name: '陈默', v0: 1 }, { name: '苏青', v0: 3 }, { name: '高远', v0: 0 },
+    { name: '沈溪', v0: 1 }, { name: '方舟', v0: 2 }, { name: '何夕', v0: 0 },
+    { name: '韩露', v0: 0 }, { name: '江左', v0: 0 }, { name: '叶白', v0: 0 },
+  ];
+  const VOTE_JUDGE = { 10: 3, 11: 6, 12: 1, 13: 4 };   // 第 n 票是哪位评委投的（序号从 0 起）
+  const NJ = (() => {                 // ?judges=8..10 看评委多了排不排得下（多出来的人 0 票）
+    try { const v = parseInt(new URLSearchParams(location.search).get('judges'), 10); return v >= 7 && v <= 10 ? v : 7; }
+    catch (e) { return 7; }
+  })();
+  const JUDGES = ALL_JUDGES.slice(0, NJ);
+
+  // ---- 预先模拟整条时间线，得到事件表和关键量 ----
+  const events = [];
+  const push = (type, t, extra) => events.push(Object.assign({ type, t: +t.toFixed(4) }, extra || {}));
+  push('ko', T.ko, { side: 'con' });
+  T.votes.forEach((t, i) => push('vote', t, { n: 10 + i, judge: VOTE_JUDGE[10 + i] }));
+  push('cross', T.votes[1]);
+  push('burnStart', T.burn);
+  let R = THRESH, N = THRESH, B = 0, t = T.burn, con = 0, extI = 0, inLast = false, clearT = null;
+  const dt = 1 / 1000;
+  const samples = [];                 // [t, R, N, B, con]
+  while (t < LOOP) {
+    if (extI < T.ext.length && t >= T.ext[extI]) {
+      N += 1; R += 1; extI++;
+      push('vote', t, { n: N, judge: VOTE_JUDGE[N] });
+      push('extend', t, { n: N });
+      if (inLast && R > 1) { inLast = false; push('rescued', t); }
+    }
+    const rate = R <= 1 ? LAST_RATE : 1;
+    const R2 = R - rate * dt;
+    const before = Math.floor(N - R + 1e-9), after = Math.floor(N - R2 + 1e-9);
+    if (after > before) push('burn', t, { i: after - 1 });
+    if (!inLast && R2 <= 1 && R > 1) { inLast = true; push('last', t); }
+    if (!inLast && R2 <= 1 && R === 1) { inLast = true; push('last', t); }
+    const c0 = Math.floor(con + 1e-9);
+    con += dt;
+    if (Math.floor(con + 1e-9) > c0) {
+      push('heal', t, { value: Math.floor(con + 1e-9) });
+      if (c0 === 0) push('revive', t, { side: 'con' });
+    }
+    R = R2; B = N - R; t += dt;
+    samples.push([t, R, N, B, con]);
+    if (R <= 0) { clearT = t; push('clear', t); break; }
+  }
+  push('next', T.next);
+  push('reset', T.reset);
+  events.sort((a, b) => a.t - b.t);
+  const proFrozen = PRO0 - T.votes[1];          // 过线那一刻起正方时间不动
+  const conFinal = con;
+
+  function sampleAt(tt) {                         // 二分查奖励时间里的引信和回血量
+    let lo = 0, hi = samples.length - 1;
+    if (tt <= T.burn) return [T.burn, THRESH, THRESH, 0, 0];
+    if (tt >= samples[hi][0]) return samples[hi];
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (samples[m][0] <= tt) lo = m; else hi = m; }
+    return samples[lo];
+  }
+
+  function last(type, tt) {
+    let e = null;
+    for (const ev of events) { if (ev.t > tt) break; if (ev.type === type) e = ev; }
+    return e;
+  }
+  function since(type, tt) { const e = last(type, tt); return e ? tt - e.t : Infinity; }
+  function all(type, tt) { return events.filter((e) => e.type === type && e.t <= tt); }
+
+  // ---- 占位照片：程序画的逆光剪影人像，只用来占位，正式页面换成真照片 ----
+  const PORTRAIT_CACHE = {};
+  const PEOPLE = {                    // [种子, 发型, 背景, 衣服]
+    pro: [3, 0, 0, 1], con: [7, 3, 1, 2],
+    j0: [1, 1, 2, 3], j1: [5, 4, 3, 0], j2: [9, 2, 4, 5], j3: [2, 5, 5, 4],
+    j4: [6, 3, 0, 6], j5: [4, 0, 1, 7], j6: [8, 2, 2, 2],
+    j7: [0, 4, 3, 1], j8: [10, 1, 4, 3], j9: [11, 5, 5, 0],
+  };
+  function portraitSVG(key) {
+    const [seed, style, bgI, clI] = PEOPLE[key] || [key.length * 7, 0, 0, 0];
+    const r = rng(seed * 977 + 13);
+    const f = (x) => x.toFixed(1);
+    // 窗光背景：亮、颜色各不相同（真照片的背景本来就乱）
+    const bgs = [['#e4e7e3', '#9fb0b4', '#f6efe2'], ['#efe2cf', '#b8987a', '#fff4e0'], ['#d3e0d6', '#7f9c8f', '#eef5ec'],
+                 ['#e6dbd3', '#a38f82', '#fbefe6'], ['#d8dde8', '#8590a8', '#f0f2f8'], ['#ebe5d6', '#ab9f86', '#fffaf0']];
+    const sil = ['#1d2026', '#26211f', '#1f2421', '#2a2228', '#202027', '#24221d', '#2b2520', '#1c1f24'][clI % 8];
+    const [b1, b2, glow] = bgs[bgI % 6];
+    const hx = 150 + (r() - 0.5) * 16, hy = 182 + (r() - 0.5) * 10, rx = 58 + r() * 6, ry = 72 + r() * 6;
+    const L = hx - rx, R = hx + rx, Tp = hy - ry;
+    const sh = hy + ry + 26 + r() * 10;  // 肩线高度
+    const extra = [
+      ``,                                                                                   // 短发
+      `<ellipse cx="${f(hx + (r() - 0.5) * 14)}" cy="${f(Tp - 14)}" rx="26" ry="22"/>`,     // 发髻
+      `<path d="M${f(L - 10)},${f(hy - 10)} C${f(L - 16)},${f(hy + 70)} ${f(L - 30)},${f(sh + 10)} ${f(L - 26)},${f(sh + 40)} L${f(R + 26)},${f(sh + 40)} C${f(R + 30)},${f(sh + 10)} ${f(R + 16)},${f(hy + 70)} ${f(R + 10)},${f(hy - 10)}Z"/>`, // 长发
+      `<path d="M${f(L - 12)},${f(hy - 4)} C${f(L - 16)},${f(Tp - 20)} ${f(R + 16)},${f(Tp - 20)} ${f(R + 12)},${f(hy - 4)} L${f(R + 12)},${f(hy + 48)} L${f(L - 12)},${f(hy + 48)}Z"/>`, // 齐耳短发
+      `<ellipse cx="${f(R + 10)}" cy="${f(hy - 22)}" rx="18" ry="30" transform="rotate(24 ${f(R + 10)} ${f(hy - 22)})"/>`, // 马尾
+      [0, 1, 2, 3, 4, 5, 6].map((k) => { const a = Math.PI * (1.05 + k * 0.15); return `<circle cx="${f(hx + Math.cos(a) * (rx + 2))}" cy="${f(hy - 8 + Math.sin(a) * (ry + 2))}" r="${f(15 + r() * 5)}"/>`; }).join(''), // 卷发
+    ][style % 6];
+    const body = `<path d="M-20,400 C-14,${f(sh + 46)} 30,${f(sh + 10)} 100,${f(sh)} L200,${f(sh)} C270,${f(sh + 10)} 314,${f(sh + 46)} 320,400Z"/>
+<path d="M${f(hx - 23)},${f(hy + ry - 20)} L${f(hx - 32)},${f(sh + 8)} L${f(hx + 32)},${f(sh + 8)} L${f(hx + 23)},${f(hy + ry - 20)}Z"/>
+<ellipse cx="${f(L + 3)}" cy="${f(hy + 6)}" rx="9" ry="14"/><ellipse cx="${f(R - 3)}" cy="${f(hy + 6)}" rx="9" ry="14"/>
+<ellipse cx="${f(hx)}" cy="${f(hy)}" rx="${f(rx)}" ry="${f(ry)}"/>
+<ellipse cx="${f(hx)}" cy="${f(hy - 10)}" rx="${f(rx + 5)}" ry="${f(ry - 2)}"/>${extra}`;
+    const bok = [0, 1, 2, 3].map(() => `<circle cx="${f(r() * 300)}" cy="${f(r() * 260)}" r="${f(18 + r() * 40)}" fill="#fff" opacity="${f(0.18 + r() * 0.3)}"/>`).join('');
+    const id = 'p' + key;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
+<defs>
+<linearGradient id="${id}b" x1="0.1" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="${glow}"/><stop offset="0.45" stop-color="${b1}"/><stop offset="1" stop-color="${b2}"/></linearGradient>
+<radialGradient id="${id}v" cx="0.5" cy="0.45" r="0.75"><stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></radialGradient>
+<linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.10"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<filter id="${id}k" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter>
+<filter id="${id}r" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.6"/></filter>
+<filter id="${id}f" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="0.9"/></filter>
+<filter id="${id}n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="${seed}"/><feColorMatrix values="0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0.6 0"/></filter>
+</defs>
+<rect width="300" height="400" fill="url(#${id}b)"/>
+<g filter="url(#${id}k)">${bok}</g>
+<g fill="${glow}" opacity="0.9" filter="url(#${id}r)" transform="translate(-4 -3)">${body}</g>
+<g fill="${sil}" filter="url(#${id}f)">${body}</g>
+<rect width="300" height="400" fill="url(#${id}v)"/>
+<rect width="300" height="400" filter="url(#${id}n)" opacity="0.12"/>
+</svg>`;
+  }
+  function portrait(key) {
+    if (!PORTRAIT_CACHE[key]) PORTRAIT_CACHE[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(portraitSVG(key));
+    return PORTRAIT_CACHE[key];
+  }
+
+  function judgesAt(tt) {
+    const used = JUDGES.map((j) => j.v0), lastT = JUDGES.map(() => null);
+    for (const e of events) {
+      if (e.t > tt) break;
+      if (e.type === 'vote' && e.judge != null && e.judge < NJ) { used[e.judge]++; lastT[e.judge] = e.t; }
+    }
+    const fresh = tt >= T.next;                   // 下一关：每位评委重新有 3 票
+    return JUDGES.map((j, i) => ({
+      i, name: j.name, max: MAXV, photo: portrait('j' + i),
+      used: fresh ? 0 : used[i],
+      lastAge: fresh || lastT[i] === null ? Infinity : tt - lastT[i],
+    }));
+  }
+
+  function state(tt) {
+    tt = ((tt % LOOP) + LOOP) % LOOP;
+    const crossT = T.votes[1];
+    let phase = 'vote', phaseAge = tt;
+    if (tt >= T.reset) { phase = 'reset'; phaseAge = tt - T.reset; }
+    else if (tt >= T.next) { phase = 'next'; phaseAge = tt - T.next; }
+    else if (tt >= clearT) { phase = 'clear'; phaseAge = tt - clearT; }
+    else if (tt >= T.burn) { phase = 'bonus'; phaseAge = tt - T.burn; }
+    else if (tt >= crossT) { phase = 'cross'; phaseAge = tt - crossT; }
+
+    const proSec = tt < crossT ? PRO0 - tt : proFrozen;
+    const [, R2, N2, B2, conSec] = tt < T.burn ? [0, THRESH, THRESH, 0, 0] : sampleAt(Math.min(tt, clearT));
+    const conS = tt >= clearT ? conFinal : conSec;
+    let votes = 9;
+    for (const v of all('vote', tt)) votes = v.n;
+    if (tt >= T.next) votes = 0;
+    const lastE = last('last', tt), resE = last('rescued', tt);
+    const isLast = phase === 'bonus' && lastE && (!resE || resE.t < lastE.t) && R2 <= 1;
+    const reviveE = last('revive', tt);
+    const lastVote = tt >= T.next ? null : last('vote', tt);
+    const stance = STANCE[tt >= T.next ? 5 : 4];
+    const conDown = tt >= T.ko && !reviveE;
+    const proTick = proSec > 0 ? Math.ceil(proSec - 1e-9) : 0;
+    return {
+      t: tt, loop: LOOP,
+      phase, phaseAge,
+      speaker: tt < T.next ? 'pro' : null,
+      pro: {
+        sec: proSec, disp: Math.ceil(proSec - 1e-9),
+        tickAge: tt < crossT ? tt - Math.floor(tt) : Infinity, // 距上次跳秒（过线后不再跳）
+        speaking: tt < T.next, running: tt < crossT, frozen: tt >= crossT && tt < clearT,
+        down: false, skip: true,
+        name: DEBATERS.pro, stance: stance.pro, photo: portrait('pro'),
+      },
+      con: {
+        sec: conS, disp: Math.floor(conS + 1e-9),
+        tickAge: since('heal', tt),
+        speaking: false, running: false, healing: phase === 'bonus',
+        down: conDown, downAge: since('ko', tt), reviveAge: reviveE ? tt - reviveE.t : Infinity,
+        skip: false,
+        name: DEBATERS.con, stance: stance.con, photo: portrait('con'),
+      },
+      votes,                                // 已点亮 / 已编进的格数（过线后 = 引信总格数）
+      thresh: THRESH,
+      fuse: {
+        lit: tt >= crossT && tt < T.next,     // 票数条已经变成引信
+        burning: phase === 'bonus',
+        total: N2, burnt: tt >= clearT ? N2 : B2, remain: tt >= clearT ? 0 : R2,
+        last: !!isLast, lastAge: isLast ? tt - lastE.t : Infinity,
+      },
+      level: tt >= clearT ? 5 : 4, levels: 8,
+      topic: tt >= T.next ? TOPICS[5] : TOPICS[4],
+      healing: phase === 'bonus',
+      judges: judgesAt(tt),
+      voter: lastVote ? lastVote.judge : null,          // 最近一票是哪位评委投的
+      voteAge: lastVote ? tt - lastVote.t : Infinity,   // 距最近一票多少秒
+      slot: tt >= T.next ? 'stance' : 'photo',          // 第 4 关放照片，第 5 关放立场字
+    };
+  }
+
+  const fmt = (sec) => {
+    const s = Math.max(0, Math.round(sec));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  };
+  const rng = (seed) => () => {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const p = (tt, start, dur) => clamp((tt - start) / dur);
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const ease = {
+    outCubic: (x) => 1 - Math.pow(1 - x, 3),
+    outQuint: (x) => 1 - Math.pow(1 - x, 5),
+    outExpo: (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x)),
+    inCubic: (x) => x * x * x,
+    inOutSine: (x) => -(Math.cos(Math.PI * x) - 1) / 2,
+    outBack: (x, s = 1.70158) => 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2),
+    outElastic: (x) => (x === 0 || x === 1 ? x : Math.pow(2, -10 * x) * Math.sin((x * 10 - 0.75) * (2 * Math.PI) / 3) + 1),
+  };
+
+  function run(setup, render) {
+    const stage = document.getElementById('stage');
+    const fit = () => {
+      const s = Math.min(innerWidth / W, innerHeight / H);
+      stage.style.transform = `translate(${(innerWidth - W * s) / 2}px, ${(innerHeight - H * s) / 2}px) scale(${s})`;
+    };
+    addEventListener('resize', fit); fit();
+    const q = new URLSearchParams(location.search);
+    const frozen = q.has('t') ? parseFloat(q.get('t')) : null;
+    const speed = q.has('speed') ? parseFloat(q.get('speed')) : 1;
+    let paused = false, vt = 0, lastNow = null;
+    const go = () => {
+      setup(stage);
+      if (frozen !== null) {
+        render(frozen, state(frozen));
+        document.documentElement.dataset.frozen = String(frozen);
+        return;
+      }
+      const frame = (now) => {
+        if (lastNow !== null && !paused) vt = (vt + ((now - lastNow) / 1000) * speed) % LOOP;
+        lastNow = now;
+        render(vt, state(vt));
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+      addEventListener('keydown', (e) => {
+        if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+        else if (e.key === 'ArrowRight') vt = (vt + 1) % LOOP;
+        else if (e.key === 'ArrowLeft') vt = (vt - 1 + LOOP) % LOOP;
+        else if (/^[1-6]$/.test(e.key)) vt = STEPS[+e.key - 1];
+      });
+    };
+    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(go);
+  }
+
+  return { W, H, LOOP, T, STEPS, TOPICS, STANCE, DEBATERS, JUDGES, MAXV, events, state, last, since, all, fmt, rng, clamp, p, lerp, ease, run, portrait, portraitSVG };
+})();
+/* ===== 演示引擎结束 ===== */
+
+/* ===================== 13 · 白色飞船操作台（07 的结构，白色载人航天舱的皮） ===================== */
+const NS = 'http://www.w3.org/2000/svg';
+const SYS = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+const CN = '"Noto Sans SC",' + SYS;
+const LAT = '"B612",sans-serif';
+const MONO = '"Martian Mono",monospace';
+const CL = DEMO.clamp, LR = DEMO.lerp, EZ = DEMO.ease;
+
+/* ---- 时间点：全部从事件表取 ---- */
+const EVS = DEMO.events;
+const ev1 = (ty) => { const e = EVS.find((x) => x.type === ty); return e ? e.t : null; };
+const T_KO = ev1('ko'), T_CROSS = ev1('cross'), T_BURN = ev1('burnStart'), T_CLEAR = ev1('clear');
+const T_NEXT = ev1('next'), T_RESET = ev1('reset'), T_REV = ev1('revive');
+const ARR = 0.11;                                  // 一票的光从评委跑到票数条要 0.11 秒
+const GO = T_CLEAR;                                // 过关：橙色保护罩掀开（0.1 秒，过冲回弹）
+const TT0 = T_CLEAR + 0.06, TT1 = TT0 + 0.6;       // 顿帧后按下「过关」→ 全部灯测试 0.6 秒
+const PW_OFF = T_RESET, PW_ON = T_RESET + 0.55;    // 转场：断电 / 上电
+const NEXT_REL = T_NEXT + 0.05;
+const VOTES = EVS.filter((e) => e.type === 'vote');
+const BURN = {}; EVS.filter((e) => e.type === 'burn').forEach((e) => { BURN[e.i] = e.t; });
+const BURNSET = new Set(Object.values(BURN).map((x) => x.toFixed(3)));
+const HEALS = EVS.filter((e) => e.type === 'heal').map((e) => e.t);
+const LASTW = EVS.filter((e) => e.type === 'last').map((e) => {
+  const r = EVS.find((x) => x.type === 'rescued' && x.t > e.t);
+  return [e.t, r ? r.t + ARR : T_CLEAR];
+});
+const MW_WIN = [[T_KO, T_KO + 1.5]];
+const WAVE = (i) => T_CROSS + ARR + 0.17 + i * 0.055;   // 过线后整排 白光→琥珀 逐格换色
+const FUSE_ON = {};
+for (let i = 0; i < 11; i++) FUSE_ON[i] = WAVE(i) + 0.02;
+EVS.filter((e) => e.type === 'extend').forEach((e) => { FUSE_ON[e.n - 1] = e.t + ARR; });
+const HOLDS = [[T_KO, 0.06], [T_CLEAR, 0.08]].concat(VOTES.map((v) => [v.t + ARR, v.n === 11 ? 0.1 : 0.06]));
+const effT = (t) => { let x = t; for (const [h, d] of HOLDS) x -= CL(t - h, 0, d); return x; };
+
+/* ---- 灯：LED 先微亮，冲到过亮，落回；熄灭有很短的余辉 ---- */
+const PEAK = new Map();
+const pk = (t, p, h, f) => PEAK.set(t.toFixed(3), [p, h, !!f]);
+pk(TT0, 1.12, 0.06);
+pk(T_KO, 1.45, 0.06);
+pk(T_REV, 1.4, 0.05);
+VOTES.forEach((v) => { pk(v.t, 1.4, 0.05); });
+for (let i = 0; i < 11; i++) pk(FUSE_ON[i], 1.6, 0.03);
+VOTES.forEach((v) => { pk(v.t + ARR, v.n === 11 ? 1.85 : 1.6, v.n === 11 ? 0.1 : 0.06, true); });
+const peakOf = (at) => PEAK.get(at.toFixed(3)) || [1.12, 0];
+function ignite(a, peak, hold, fast) {
+  peak = peak || 1.12; hold = hold || 0;
+  const w = fast ? 0.012 : 0.03, r = fast ? 0.035 : 0.08;
+  if (a < 0) return 0;
+  if (a < w) return 0.06 + (a / w) * 0.2;
+  if (a < r) { const k = (a - w) / (r - w); return 0.26 + (peak - 0.26) * k * k * (3 - 2 * k); }
+  if (a < r + hold) return peak;
+  return peak + (1 - peak) * EZ.outCubic(CL((a - r - hold) / 0.14));
+}
+function igWarm(a, fast) { const w = fast ? 0.012 : 0.03, e = fast ? 0.045 : 0.1; if (a < 0) return 0; if (a < w) return 0.85 * a / w; if (a < e) return 0.85 * (1 - (a - w) / (e - w)); return 0; }
+const AFT = [0.028, 0.8, 0.8, 0.16];        // [亮度衰减, 起始, 余辉起始, 余辉时长]
+const AFT_BURN = [0.07, 0.9, 0.72, 0.62];   // 烧完那格：琥珀慢慢褪掉
+const AFT_TEST = [0.05, 0.85, 0.75, 0.45];  // 灯测试结束：全台一起褪
+const aftArr = (a, A) => { A = A || AFT; return [A[1] * Math.exp(-a / A[0]), a < A[3] ? A[2] * Math.pow(1 - a / A[3], 1.6) : 0]; };
+const mx2 = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+
+/* ---- 开关时间线：区间并集 → 跳变表 ---- */
+function mkTL(iv) {
+  const pts = [...new Set(iv.flat())].sort((x, y) => x - y);
+  const inU = (x) => iv.some(([a, b]) => x >= a && x < b);
+  const tl = []; let prev = false;
+  for (const p of pts) { const v = inU(p); if (v !== prev) { tl.push([p, v]); prev = v; } }
+  return tl;
+}
+function tlE(tl, t) { let on = false, at = -Infinity; for (const [x, v] of tl) { if (x > t) break; on = v; at = x; } return { on, at, age: t - at }; }
+function lv(tl, t, aft) {
+  const r = tlE(tl, t);
+  if (r.on) { const p = peakOf(r.at); return [ignite(r.age, p[0], p[1], p[2]), igWarm(r.age, p[2])]; }
+  if (r.at === -Infinity) return [0, 0];
+  if (!aft && Math.abs(r.at - TT1) < 1e-6) aft = AFT_TEST;
+  return aftArr(r.age, aft);
+}
+function flashLv(wins, t, P, D) {
+  P = P || 0.5; D = D || 0.3;
+  let r = [0, 0];
+  for (const [a, b] of wins) {
+    if (t < a) break;
+    if (t < b) {
+      const ph = (t - a) % P, first = t - a < P;
+      return ph < D ? [ignite(ph, first ? 1.4 : 1.15, first ? 0.05 : 0), igWarm(ph)] : aftArr(ph - D);
+    }
+    r = ((b - a) % P) < D ? aftArr(t - b) : [0, 0];
+  }
+  return r;
+}
+const TEST = [TT0, TT1];
+const TEST_TL = mkTL([TEST]);
+
+/* ---- 小工具 ---- */
+function el(p, cls, css, tag) { const e = document.createElement(tag || 'div'); if (cls) e.className = cls; if (css) e.style.cssText = css; if (p) p.appendChild(e); return e; }
+function sv(p, tag, at) { const e = document.createElementNS(NS, tag); if (at) for (const k in at) e.setAttribute(k, at[k]); if (p) p.appendChild(e); return e; }
+function op(e, v) { v = Math.round(v * 1000) / 1000; if (e._o !== v) { e._o = v; e.style.opacity = v; } }
+function sty(e, k, v) { const key = '_s_' + k; if (e[key] !== v) { e[key] = v; e.style[k] = v; } }
+function att(e, k, v) { const key = '_a_' + k; if (e[key] !== v) { e[key] = v; e.setAttribute(k, v); } }
+
+/* ---- 部件 ---- */
+function panel(p, x, y, w, h, seed) {
+  const e = el(p, 'pn', `left:${x}px;top:${y}px;width:${w}px;height:${h}px`);
+  const r = DEMO.rng(seed * 131 + 7);
+  [[13, 13], [w - 13, 13], [13, h - 13], [w - 13, h - 13]].forEach(([cx, cy]) => {
+    const d = el(e, 'dz', `left:${cx - 8}px;top:${cy - 8}px`);
+    el(d, '', `transform:rotate(${Math.round(r() * 60)}deg)`, 'i');
+  });
+  return e;
+}
+function screws(p, w, h, ins, seed) {
+  const r = DEMO.rng(seed * 53 + 1);
+  [[ins, ins], [w - ins, ins], [ins, h - ins], [w - ins, h - ins]].forEach(([x, y]) =>
+    el(p, 'scr', `left:${x - 3.5}px;top:${y - 3.5}px;transform:rotate(${Math.round(r() * 180)}deg)`));
+}
+function ink(p, x, y, txt, o) {
+  o = o || {};
+  const e = el(p, 'ink' + (o.lat ? ' lat' : '') + (o.dim ? ' dim' : ''), `left:${x}px;top:${y}px;font-size:${o.fs || 16}px;` + (o.css || ''));
+  e.textContent = txt;
+  if (o.align === 'c') e.style.transform = 'translateX(-50%)';
+  if (o.align === 'r') e.style.transform = 'translateX(-100%)';
+  return e;
+}
+function sticker(p, x, y, num, txt, o) {          // 贴着的编号标签：黑底编号 + 白底（或黄底）字
+  o = o || {};
+  const e = el(p, 'stk' + (o.y ? ' y' : ''), `left:${x}px;top:${y}px`);
+  el(e, '', '', 'b').textContent = num;
+  const s = el(e, o.cn ? 'cn' : '', '', 'span'); s.textContent = txt;
+  if (o.align === 'r') e.style.transform = 'translateX(-100%)';
+  return e;
+}
+function legend(box, sg) {
+  if (sg.bar) { el(box, 'bar', `width:${sg.bar[0]}px;height:${sg.bar[1]}px`, 'i'); return; }
+  sg.txt.split('\n').forEach((line, k) => {
+    const b = el(box, 'tx', '', 'b'); b.textContent = line;
+    b.style.font = sg.fonts ? sg.fonts[k] : sg.font; b.style.letterSpacing = sg.ls || '.08em';
+  });
+}
+/* 键帽：segs = [{txt|bar, font, col, lens, ins, alt}]
+   lens=false：白键帽本身被灯染色（琥珀 / 绿 / 红）；lens=true：键帽中间一块烟色透镜窗，亮起时整窗透光 */
+function mkLamp(p, x, y, w, h, segs, extra) {
+  const lp = el(p, 'lp' + (extra ? ' ' + extra : ''), `left:${x}px;top:${y}px;width:${w}px;height:${h}px`);
+  const n = segs.length, ch = h - 6, out = { lp, s: [] };
+  const hals = segs.map((sg, k) => el(lp, 'hal ' + sg.col, `left:1px;right:1px;top:${(1 + (k * ch) / n).toFixed(1)}px;height:${(ch / n + 4).toFixed(1)}px`));
+  const cap = el(lp, 'cap'); out.cap = cap;
+  segs.forEach((sg, k) => {
+    const d = el(cap, 'sg' + (k ? ' dv' : ''), `top:${(k * 100) / n}%;height:${100 / n}%`);
+    let host = d, spl = null;
+    if (sg.lens) {
+      const [ix, iy] = sg.ins || [4, 4];
+      const pos = `left:${ix}px;right:${ix}px;top:${iy}px;bottom:${iy}px`;
+      spl = el(d, 'spl ' + sg.col, pos);
+      host = el(d, 'win', pos);
+    }
+    const lg = el(host, 'lg'); legend(lg, sg);
+    const wm = el(host, 'wm ' + sg.col);
+    const on = el(host, 'on ' + sg.col); legend(on, sg);
+    let alt = null;
+    if (sg.alt) { alt = el(host, 'alt ' + sg.alt); legend(alt, sg); }
+    const hot = el(host, 'hot');
+    out.s.push({ d, on, wm, hot, alt, hal: hals[k], spl });
+  });
+  return out;
+}
+function setSeg(sg, bw, mul) {
+  const b = bw[0] * (mul == null ? 1 : mul), c = CL(b, 0, 1);
+  op(sg.on, c); op(sg.hot, CL((b - 1) * 2.4, 0, 0.82)); op(sg.wm, CL(bw[1], 0, 1));
+  op(sg.hal, c * 0.9); if (sg.spl) op(sg.spl, c);
+}
+function clipSeg(sg, f) {
+  const v = f > 0.001 ? `inset(0 0 0 ${(f * 100).toFixed(1)}%)` : 'none';
+  sty(sg.on, 'clipPath', v); sty(sg.hot, 'clipPath', v); if (sg.alt) sty(sg.alt, 'clipPath', v);
+}
+/* 橙色翻盖保护罩：k=1 合上；k<0 翻起（看到的是罩子内侧） */
+function mkGuard(p, x, y, w, h) {
+  const g = el(p, 'gd', `left:${x}px;top:${y}px;width:${w}px;height:${h}px`);
+  el(g, 'gdf');
+  const c = el(g, 'gdc'); el(c, 'gdt');
+  el(g, 'gdh');
+  return { g, c };
+}
+function setGuard(G, k) {
+  sty(G.c, 'transform', `scaleY(${k.toFixed(3)})`);
+  const back = k < 0;
+  if (G._b !== back) { G._b = back; G.c.classList.toggle('back', back); }
+}
+function guardK(iv, t, OPEN) {                     // iv：合上的区间；合上时先猛扣再弹一下，掀开时过冲回弹
+  OPEN = OPEN == null ? -0.34 : OPEN;
+  for (const [a, b] of iv) {
+    if (t >= a && t < b) {
+      const q = t - a;
+      if (q < 0.1) return LR(OPEN, 1, EZ.inCubic(q / 0.1));
+      const j = q - 0.1;
+      return j < 0.16 ? 1 - 0.06 * Math.sin(Math.PI * j / 0.16) : 1;
+    }
+    if (t >= b && t < b + 0.4) return LR(1, OPEN, EZ.outBack(CL((t - b) / 0.14), 2.2));
+  }
+  return OPEN;
+}
+
+/* ---- 几何（照 07） ---- */
+const CX0 = 422, CP = 36, CW = 32, CY = 660, CH = 96, FY = 772, BUS = 868, JLY = 892;
+const cellCx = (i) => CX0 + i * CP + CW / 2;
+const RX = { pro: 462, con: 1458 }, XFY = 430;
+/* 计时屏数字：Martian Mono 500，字号 236 → 数字高 189px；每位固定宽度的格子 */
+const DFS = 236, DCW = 156, DCC = 76, DX0 = 31, DTOP = 7;
+const DCELL = [DX0, DX0 + DCW, DX0 + 2 * DCW, DX0 + 2 * DCW + DCC, DX0 + 3 * DCW + DCC];   // 格子左沿：十位、个位、冒号、十位、个位
+const DCWS = [DCW, DCW, DCC, DCW, DCW];
+
+/* ===================== setup ===================== */
+const X = { scr: {}, id: {}, og: {} };
+let CELLS = [], JUD = [], SIMPLE = [], S0 = null, TOPIC4 = '', TOPIC5 = '';
+
+/* 嵌在白面板里的光导：浅灰槽 + 烟色芯（平时是一根细线，事件时里面的光流过去） */
+function rail(g, d, w) {
+  w = w || 7;
+  sv(g, 'path', { d, stroke: '#D2D7DB', 'stroke-width': w });
+  sv(g, 'path', { d, stroke: '#BCC3C8', 'stroke-width': w - 2.6 });
+  sv(g, 'path', { d, stroke: '#737D84', 'stroke-width': 1.8 });
+}
+function sleeve(g, x, y, vert) {             // 光导穿过面板缝的接头
+  const w = vert ? 14 : 10, h = vert ? 10 : 14;
+  sv(g, 'rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 2, fill: '#E7EAEC', stroke: '#A3ACB2', 'stroke-width': 1 });
+  sv(g, 'path', { d: vert ? `M${x - 4},${y} H${x + 4}` : `M${x},${y - 4} V${y + 4}`, stroke: '#7F898F', 'stroke-width': 1 });
+}
+function node(g, x, y) { sv(g, 'circle', { cx: x, cy: y, r: 4.6, fill: '#EDF0F1', stroke: '#8C959B', 'stroke-width': 1.2 }); }
+function chev(g, x, y, dir) {                // 印在光导旁边的流向箭头
+  const P = { r: `M${x - 2.5},${y - 4} L${x + 1.5},${y} L${x - 2.5},${y + 4}`, l: `M${x + 2.5},${y - 4} L${x - 1.5},${y} L${x + 2.5},${y + 4}`,
+              u: `M${x - 4},${y + 2.5} L${x},${y - 1.5} L${x + 4},${y + 2.5}`, d: `M${x - 4},${y - 2.5} L${x},${y + 1.5} L${x + 4},${y - 2.5}` };
+  sv(g, 'path', { d: P[dir], stroke: '#8E979D', 'stroke-width': 1.4, fill: 'none' });
+}
+function rrect(x0, y0, x1, y1, r) {
+  return `M${x0 + r},${y0} H${x1 - r} A${r},${r} 0 0 1 ${x1},${y0 + r} V${y1 - r} A${r},${r} 0 0 1 ${x1 - r},${y1} H${x0 + r} A${r},${r} 0 0 1 ${x0},${y1 - r} V${y0 + r} A${r},${r} 0 0 1 ${x0 + r},${y0} Z`;
+}
+
+function buildScreen(side, pnl, parts) {
+  const isL = side === 'pro';
+  const mx = isL ? 40 : 1036, my = 16, mw = 844, mh = 348;
+  panel(pnl, mx, my, mw, mh, isL ? 11 : 12);
+  const wx = mx + 42, wy = my + 66;
+  const bz = el(parts, 'bz', `left:${wx - 8}px;top:${wy - 8}px;width:776px;height:264px`);
+  const g = el(bz, 'gls');                         // 玻璃 762×250
+  const refl = el(g, 'refl');
+  const wash = el(g, 'gl wash', 'background:#FFFFFF');
+  const washR = el(g, 'gl wash', 'background:#FF4A3D');
+  const swp = el(g, 'swp');
+  const mkD = (cls, txt) => {
+    const L = el(g, 'gl ' + cls);
+    return [L, DCELL.map((x, k) => { const s = el(L, 'dg', `left:${x + DCWS[k] / 2 - 90}px;top:${DTOP}px;width:180px;font-size:${DFS}px`); s.textContent = txt[k]; return s; })];
+  };
+  const [ghost] = mkD('dgh', '88:88');
+  const [dimL, dim] = mkD('ddim', '00:00');
+  const [litL, lit] = mkD('dlit', '00:00');
+  const b1 = el(g, 'bootl'), b2 = el(g, 'bootl');
+  const edge = el(g, 'edge');
+  op(ghost, 0.045);
+  // 面板刻字
+  if (isL) { ink(parts, mx + 38, my + 18, '正方', { fs: 28, css: 'color:#15191C' }); ink(parts, mx + 104, my + 29, 'PRO', { lat: 1, fs: 13, dim: 1 }); }
+  else { ink(parts, mx + mw - 38, my + 18, '反方', { fs: 28, align: 'r', css: 'color:#15191C' }); ink(parts, mx + mw - 104, my + 29, 'CON', { lat: 1, fs: 13, dim: 1, align: 'r' }); }
+  ink(parts, wx + 186, wy + 262, 'MIN', { lat: 1, fs: 11, dim: 1, align: 'c' });
+  ink(parts, wx + 574, wy + 262, 'SEC', { lat: 1, fs: 11, dim: 1, align: 'c' });
+  sticker(parts, isL ? mx + 336 : mx + mw - 336, my + 22, isL ? 'D1' : 'D2', '剩余时间', { cn: 1, align: isL ? null : 'r' });
+  // 屏上沿的三个告示键
+  const ay = my + 12, ah = 40;
+  const spk = mkLamp(parts, isL ? mx + 176 : mx + mw - 176 - 140, ay, 140, ah, [{ txt: '发言中', font: `500 20px ${CN}`, col: 'white', lens: 1, ins: [6, 5], ls: '.2em' }]);
+  const dn = mkLamp(parts, isL ? mx + 574 : mx + mw - 574 - 108, ay, 108, ah, [{ txt: '倒地', font: `500 20px ${CN}`, col: 'red', lens: 1, ins: [6, 5], ls: '.2em' }]);
+  const rv = mkLamp(parts, isL ? mx + 694 : mx + mw - 694 - 108, ay, 108, ah, [{ txt: '复活', font: `500 20px ${CN}`, col: 'green', lens: 1, ins: [6, 5], ls: '.2em' }]);
+  X.scr[side] = { ghost, dimL, dim, litL, lit, wash, washR, swp, refl, b1, b2, edge, spk, dn, rv, dt: [] };
+}
+
+function buildID(side, parts) {
+  const isL = side === 'pro';
+  const px = isL ? 16 : 1544, py = 476;
+  const bx = isL ? px + 28 : px + 360 - 28 - 200, by = py + 26;
+  const win = el(parts, 'pwin', `left:${bx}px;top:${by}px`);
+  screws(win, 200, 260, 5, isL ? 7 : 8);
+  const gl = el(win, 'glass');
+  const img = el(gl, '', '', 'img'); img.src = DEMO.portrait(side); img.alt = ''; img.draggable = false;
+  const plq = el(gl, 'plq');
+  const pOff = el(el(plq, 'pt'), '', '', 'span');
+  el(plq, 'crew').textContent = isL ? 'CREW A' : 'CREW B';
+  el(gl, 'gsheen');
+  const dim = el(gl, 'dimov');
+  const shut = el(gl, 'shut');
+  el(gl, 'rim');
+  const nm = el(parts, 'pname', isL ? `left:${bx}px;top:${by + 276}px` : `left:${bx + 200}px;top:${by + 276}px;transform:translateX(-100%)`);
+  sticker(parts, isL ? bx : bx + 200, by + 311, isL ? 'A' : 'B', isL ? '正方 · CREW A' : '反方 · CREW B', { cn: 1, align: isL ? null : 'r' });
+  const cx = isL ? px + 290 : px + 70;
+  ink(parts, cx, py + 30, '倒地 / 复活', { fs: 14, dim: 1, align: 'c', css: 'letter-spacing:.06em' });
+  const st = mkLamp(parts, cx - 44, py + 50, 88, 78, [{ txt: 'FAULT', font: `700 14px ${LAT}`, col: 'red', lens: 1, ins: [5, 4], ls: '.1em' }, { txt: 'AVAIL', font: `700 14px ${LAT}`, col: 'green', lens: 1, ins: [5, 4], ls: '.1em' }]);
+  ink(parts, cx, py + 147, '跳题', { fs: 15, align: 'c', css: 'letter-spacing:.2em' });
+  const sk = mkLamp(parts, cx - 30, py + 192, 60, 56, [{ txt: 'SKIP', font: `700 13px ${LAT}`, col: 'white', ls: '.12em' }]);
+  const gd = mkGuard(parts, cx - 34, py + 188, 68, 64);
+  const used = mkLamp(parts, cx - 36, py + 290, 72, 32, [{ txt: '已用', font: `500 15px ${CN}`, col: 'white', lens: 1, ins: [5, 5], ls: '.24em' }]);
+  X.id[side] = { img, plq, pOff, dim, shut, nm, st, gd, sk, used, bx, by };
+}
+
+function setup(stage) {
+  S0 = DEMO.state(0);
+  TOPIC4 = S0.topic; TOPIC5 = DEMO.state(T_NEXT + 1).topic;
+  const NJ = DEMO.JUDGES.length;
+
+  const hid = sv(stage, 'svg', { width: 0, height: 0, style: 'position:absolute' });
+  hid.innerHTML = `<filter id="cool" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values="0.28 0.58 0.14 0 0  0.28 0.58 0.14 0 0  0.28 0.58 0.14 0 0  0 0 0 1 0"/>
+    <feComponentTransfer><feFuncR type="table" tableValues="0.06 0.29 0.62 0.90"/><feFuncG type="table" tableValues="0.08 0.33 0.67 0.93"/><feFuncB type="table" tableValues="0.11 0.38 0.72 0.96"/></feComponentTransfer>
+  </filter>`;
+
+  const base = el(stage, 'ly'), pnl = el(stage, 'ly');
+  const prt = sv(stage, 'svg', { class: 'ly', width: 1920, height: 1080, viewBox: '0 0 1920 1080' });
+  const parts = el(stage, 'ly'), fx = el(stage, 'ly');
+
+  /* --- 舱壁、横梁 --- */
+  el(base, 'wall'); el(base, 'rib');
+
+  /* --- 上沿：两块计时屏 + 中间告警面板 --- */
+  buildScreen('pro', pnl, parts); buildScreen('con', pnl, parts);
+  panel(pnl, 892, 16, 136, 348, 13);
+  X.mw = mkLamp(parts, 906, 38, 108, 84, [{ txt: 'WARNING\n告警', fonts: [`700 13px ${LAT}`, `500 18px ${CN}`], col: 'red', lens: 1, ins: [6, 6], ls: '.1em' }]);
+  X.mc = mkLamp(parts, 906, 134, 108, 84, [{ txt: 'CAUTION\n注意', fonts: [`700 13px ${LAT}`, `500 18px ${CN}`], col: 'amber', lens: 1, ins: [6, 6], ls: '.1em' }]);
+  ink(parts, 960, 236, 'LAMP TEST', { lat: 1, fs: 10, align: 'c', dim: 1 });
+  ink(parts, 960, 23, 'C&W', { lat: 1, fs: 9, align: 'c', dim: 1 });
+  const ann = sv(parts, 'svg', { width: 108, height: 100, viewBox: '0 0 108 100', style: 'position:absolute;left:906px;top:252px;overflow:visible' });
+  ann.innerHTML = `<defs><linearGradient id="anm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#C6CDD2"/><stop offset="1" stop-color="#7F898F"/></linearGradient>
+    <linearGradient id="anp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EDF0F1"/><stop offset="1" stop-color="#D3D9DC"/></linearGradient></defs>
+    <rect x="12" y="4" width="44" height="92" rx="6" fill="url(#anp)" stroke="#A3ACB2" stroke-width="1.2"/>
+    <path d="M15 5.6 H53" stroke="#fff"/>
+    <circle cx="34" cy="50" r="13" fill="url(#anm)" stroke="#8A949A"/><circle cx="34" cy="50" r="7.5" fill="#59636A"/>
+    <g stroke="#6B747B" stroke-width="1.4"><path d="M60 22 H66"/><path d="M60 50 H66"/><path d="M60 78 H66"/></g>
+    <g fill="#262D32" font-family="B612" font-weight="700" font-size="11" letter-spacing="1.2"><text x="70" y="26">TEST</text><text x="70" y="54">BRT</text><text x="70" y="82">DIM</text></g>
+    <line id="anL" x1="34" y1="50" x2="34" y2="50" stroke="url(#anm)" stroke-width="7" stroke-linecap="round"/>
+    <circle id="anB" cx="34" cy="50" r="7.5" fill="url(#anm)" stroke="#7F898F" stroke-width="1"/>`;
+  X.anL = ann.querySelector('#anL'); X.anB = ann.querySelector('#anB');
+
+  /* --- 中控条、两侧身份板、辩题板、票数板、评委板 --- */
+  panel(pnl, 16, 392, 1888, 76, 21);
+  panel(pnl, 16, 476, 360, 360, 24); panel(pnl, 1544, 476, 360, 360, 25);
+  panel(pnl, 384, 476, 1152, 120, 22);
+  panel(pnl, 384, 604, 1152, 232, 23);
+  panel(pnl, 16, 844, 1888, 224, 26);
+
+  /* --- 光导（静态的槽） --- */
+  const defs = sv(prt, 'defs');
+  defs.innerHTML = `<filter id="bl3" filterUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="bl7" filterUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080"><feGaussianBlur stdDeviation="7"/></filter>`;
+  const rg = sv(prt, 'g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  rail(rg, 'M6,378 H1914', 6);                                  // 横梁里的灯带
+  const XF_D = `M${RX.pro},350 V${XFY} H${RX.con} V350`;
+  rail(rg, XF_D);
+  [RX.pro, RX.con].forEach((x) => { sleeve(rg, x, 364, 1); sleeve(rg, x, 392, 1); node(rg, x, 350); });
+  [560, 1200, 1380].forEach((x) => chev(rg, x, XFY - 12, 'r'));
+  chev(rg, RX.pro - 12, 410, 'd'); chev(rg, RX.con + 12, 410, 'u');
+  ink(parts, RX.pro + 16, 401, 'PRO', { lat: 1, fs: 9, dim: 1 });
+  ink(parts, RX.con - 16, 401, 'CON', { lat: 1, fs: 9, dim: 1, align: 'r' });
+  rail(rg, `M${CX0},${FY} H${CX0 + 30 * CP - 4}`, 6);
+  const tk = sv(prt, 'g', { stroke: '#8E979D', 'stroke-linecap': 'round' });
+  for (let i = 0; i < 30; i++) {
+    const x = cellCx(i), big = i === 0 || (i + 1) % 5 === 0;
+    sv(tk, 'path', { d: `M${x},${FY + 6} V${FY + (big ? 13 : 9)}`, 'stroke-width': big ? 1.6 : 1 });
+  }
+  const mkX = CX0 + 11 * CP - 2;
+  rail(rg, `M${mkX},${CY - 8} V${FY + 8}`, 6);
+  sv(tk, 'path', { d: `M${mkX - 6},${CY - 16} L${mkX},${CY - 10} L${mkX + 6},${CY - 16}`, 'stroke-width': 1.6, fill: 'none', stroke: '#262D32' });
+  const cw = 1808 / NJ;
+  const JRX = DEMO.JUDGES.map((j, i) => Math.round(56 + cw * i + (cw - 146) / 2) + 126);
+  rail(rg, `M${JRX[0]},${BUS} H${JRX[NJ - 1]}`);
+  JRX.forEach((x) => rail(rg, `M${x},${BUS} V${JLY - 6}`));
+  rail(rg, `M960,${BUS} V${FY}`);
+  sleeve(rg, 960, 840, 1);
+  node(rg, 960, BUS); node(rg, 960, FY);
+  chev(rg, 972, 812, 'u');
+  [JRX[1] + 60, JRX[NJ - 2] - 60].forEach((x, k) => chev(rg, x, BUS - 11, k ? 'l' : 'r'));
+
+  /* 身份位外圈光导（发言时亮） */
+  ['pro', 'con'].forEach((side) => {
+    const bx = side === 'pro' ? 44 : 1676, by = 502;
+    const d = rrect(bx - 9, by - 9, bx + 209, by + 269, 12);
+    rail(rg, d, 6);
+    X.og[side] = { d };
+  });
+
+  /* --- 动态光：一票的光路、引信、回血、身份位描边 --- */
+  const dg = sv(prt, 'g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  X.vp = VOTES.map((v) => {
+    const x = JRX[v.judge], cx = cellCx(v.n - 1);
+    const d = `M${x},${JLY - 6} V${BUS} H960 V${FY} H${cx} V${CY + CH + 1}`;
+    const glow = sv(dg, 'path', { d, stroke: '#94B8D8', 'stroke-width': 12, filter: 'url(#bl3)', opacity: 0 });
+    const core = sv(dg, 'path', { d, stroke: '#FFFFFF', 'stroke-width': 3.6, opacity: 0 });
+    const head = sv(dg, 'circle', { r: 6.5, fill: '#FFFFFF', stroke: '#86AACA', 'stroke-width': 1.4, opacity: 0 });
+    return { v, glow, core, head, L: core.getTotalLength() };
+  });
+  X.fuseG = sv(dg, 'line', { y1: FY, y2: FY, stroke: '#FFA21F', 'stroke-width': 9, filter: 'url(#bl3)', opacity: 0 });
+  X.fuseC = sv(dg, 'line', { y1: FY, y2: FY, stroke: '#FFB13B', 'stroke-width': 3, opacity: 0 });
+  X.sparkG = sv(dg, 'circle', { cy: FY, r: 12, fill: '#FF8A2A', filter: 'url(#bl7)', opacity: 0 });
+  X.sparkC = sv(dg, 'circle', { cy: FY, r: 4, fill: '#FFF6E6', opacity: 0 });
+  X.xfE = sv(dg, 'path', { d: XF_D, stroke: '#3FD68A', 'stroke-width': 7, filter: 'url(#bl3)', opacity: 0 });
+  X.xfDots = sv(dg, 'path', { d: XF_D, stroke: '#2FBF76', 'stroke-width': 3, 'stroke-dasharray': '8 14', opacity: 0 });
+  X.mkG = sv(dg, 'path', { d: `M${mkX},${CY - 8} V${FY + 8}`, stroke: '#B9D0E4', 'stroke-width': 9, filter: 'url(#bl3)', opacity: 0 });
+  X.mkC = sv(dg, 'path', { d: `M${mkX},${CY - 8} V${FY + 8}`, stroke: '#FFFFFF', 'stroke-width': 3, opacity: 0 });
+  X.xfPG = sv(dg, 'path', { d: XF_D, stroke: '#3FD68A', 'stroke-width': 12, filter: 'url(#bl3)', opacity: 0 });
+  X.xfPC = sv(dg, 'path', { d: XF_D, stroke: '#E9FFF2', 'stroke-width': 4, opacity: 0 });
+  X.xfL = X.xfPC.getTotalLength();
+  X.xfHit = sv(dg, 'circle', { cx: RX.con, cy: 350, r: 16, fill: '#3FD68A', filter: 'url(#bl7)', opacity: 0 });
+  ['pro', 'con'].forEach((side) => {
+    const O = X.og[side];
+    O.glow = sv(dg, 'path', { d: O.d, stroke: '#B9D0E4', 'stroke-width': 8, filter: 'url(#bl3)', opacity: 0 });
+    O.core = sv(dg, 'path', { d: O.d, stroke: '#FFFFFF', 'stroke-width': 2.6, opacity: 0 });
+    O.dot = sv(dg, 'circle', { r: 3.4, fill: '#FFFFFF', stroke: '#9FB8CC', 'stroke-width': 0.8, opacity: 0 });
+    O.L = O.core.getTotalLength();
+    O.tl = side === 'pro' ? mkTL([[-10, T_NEXT], [PW_ON + 0.45, 50]]) : mkTL([]);
+    O.rev = side === 'pro' ? T_NEXT + 0.54 : T_NEXT + 0.62;
+  });
+  // 交输阀：圆形小窗里一根会转的白色流向条
+  const vg = sv(prt, 'g', { transform: `translate(960,${XFY})` });
+  sv(vg, 'circle', { r: 24, fill: '#E6E9EB', stroke: '#A3ACB2', 'stroke-width': 1.2 });
+  sv(vg, 'circle', { r: 18, fill: '#121619', stroke: '#0A0C0E', 'stroke-width': 1.5 });
+  X.valve = sv(vg, 'g', { transform: 'rotate(90)' });
+  sv(X.valve, 'rect', { x: -13, y: -3, width: 26, height: 6, rx: 2, fill: '#F3F6F8' });
+
+  /* --- 零件层 --- */
+  // 中控条：左「最后一格」「奖励时间」，中间交输阀，右「OPEN」和罩着橙色保护罩的「过关」
+  X.last = mkLamp(parts, 630, 400, 80, 60, [{ txt: '最后\n一格', font: `500 16px ${CN}`, col: 'red', lens: 1, ins: [5, 5], ls: '.14em' }]);
+  X.bonus = mkLamp(parts, 724, 400, 80, 60, [{ txt: '奖励\n时间', font: `500 16px ${CN}`, col: 'amber', lens: 1, ins: [5, 5], ls: '.14em' }]);
+  X.open = mkLamp(parts, 1116, 400, 80, 60, [{ txt: 'OPEN', font: `700 15px ${LAT}`, col: 'green', lens: 1, ins: [5, 5], ls: '.18em' }]);
+  X.clear = mkLamp(parts, 1210, 400, 80, 60, [{ txt: '过关', font: `500 22px ${CN}`, col: 'orange', lens: 1, ins: [5, 5], ls: '.2em' }]);
+  X.gClear = mkGuard(parts, 1205, 397, 90, 66);
+  ink(parts, 960, 456, 'X-FEED', { lat: 1, fs: 9, dim: 1, align: 'c' });
+  sticker(parts, 1000, 399, 'XF', '回血', { y: 1, cn: 1 });
+  // 扶手、魔术贴
+  [[70, 330], [1590, 1850]].forEach(([a, b]) => {
+    [a + 16, b - 16].forEach((x) => { const s = el(parts, 'hs', `left:${x - 13}px;top:${XFY - 17}px`); el(s, 'scr', 'left:9.5px;top:3px'); el(s, 'scr', 'left:9.5px;top:24px'); });
+    el(parts, 'hr', `left:${a}px;top:${XFY - 7}px;width:${b - a}px`);
+  });
+  el(parts, 'vel', 'left:356px;top:408px;width:44px;height:44px');
+  el(parts, 'pen', 'left:350px;top:425px;width:44px;transform:rotate(-8deg)');
+  el(parts, 'vel', 'left:1522px;top:408px;width:44px;height:44px');
+  // 身份板
+  buildID('pro', parts); buildID('con', parts);
+  // 辩题板：第 [4] /8 关 + 辩题屏
+  ink(parts, 414, 524, '第', { fs: 25, css: 'color:#15191C' });
+  const lbz = el(parts, 'tbz', 'left:446px;top:494px;width:58px;height:84px');
+  const lw = el(lbz, 'twin');
+  X.lvT = el(lw, 'gl', 'background:#F6F8F9;opacity:0');
+  X.lvD = el(lw, 'dg', `left:0;top:${36 - 32}px;width:46px;font-size:64px;color:#F3F6F8`); X.lvD.textContent = '4';
+  ink(parts, 512, 520, '/8', { lat: 1, fs: 30, css: 'letter-spacing:.04em;color:#15191C' });
+  ink(parts, 556, 524, '关', { fs: 25, css: 'color:#15191C' });
+  X.lvTL = mkTL([[-10, TT0], [TT1 + 0.1, PW_OFF], [PW_ON + 0.25, 50]]);
+  const tbz = el(parts, 'tbz', 'left:600px;top:492px;width:900px;height:88px');
+  const twin = el(tbz, 'twin');
+  X.topic = el(twin, 'ttx'); X.topic.style.fontSize = '34px';
+  X.topicTL = mkTL([[-10, T_NEXT], [T_NEXT + 0.22, PW_OFF], [PW_ON + 0.25, 50]]);
+  // 票数板
+  X.bloomA = el(parts, 'bloom warm', `left:${CX0}px;top:${CY - 10}px;width:10px;height:${CH * 0.5 + 16}px`);
+  X.bloomX = el(parts, 'bloom cool', `left:${CX0 - 10}px;top:${CY - 12}px;width:${11 * CP + 16}px;height:${CH + 24}px`);
+  X.bloomV = VOTES.map((v) => el(parts, 'bloom cool', `left:${CX0 + (v.n - 1) * CP - 14}px;top:${CY - 14}px;width:${CW + 28}px;height:${CH + 28}px`));
+  ink(parts, CX0, 620, '票', { fs: 19, css: 'color:#15191C' });
+  ink(parts, CX0 + 30, 624, 'VOTE · FUSE', { lat: 1, fs: 11, dim: 1 });
+  [0, 4, 9, 14, 19, 24, 29].forEach((i) => ink(parts, cellCx(i), FY + 17, String(i + 1), { lat: 1, fs: 12, dim: 1, align: 'c', css: 'letter-spacing:0' }));
+  ink(parts, mkX, FY + 17, '过线', { fs: 14, align: 'c', css: 'letter-spacing:.1em;color:#15191C' });
+  for (let i = 0; i < 30; i++) {
+    const lamp = mkLamp(parts, CX0 + i * CP, CY, CW, CH, [
+      { txt: 'FUSE', font: `700 8px ${LAT}`, col: 'amber', ls: '0', alt: 'red' },
+      { txt: 'VOTE', font: `700 8px ${LAT}`, col: 'blue', ls: '0', lens: 1, ins: [3, 4] }], 'vc');
+    const vIv = [TEST];
+    if (i < 9) vIv.push([-10, WAVE(i)], [PW_ON + 0.15 + i * 0.035, 50]);
+    VOTES.forEach((v) => { if (v.n - 1 === i && v.n <= 11) vIv.push([v.t + ARR, WAVE(i)]); });
+    const fIv = [TEST];
+    if (FUSE_ON[i] != null) fIv.push([FUSE_ON[i], BURN[i] != null ? BURN[i] : T_CLEAR]);
+    CELLS.push({ i, lamp, vTL: mkTL(vIv), fTL: mkTL(fIv), act: i >= 11 && FUSE_ON[i] != null ? FUSE_ON[i] - ARR : null, arr: i >= 11 ? FUSE_ON[i] : null, bt: BURN[i] != null ? BURN[i] : null });
+  }
+  X.ember = el(parts, 'ember');
+  // 评委板
+  ink(parts, 46, 858, '评委', { fs: 15, css: 'letter-spacing:.2em;color:#15191C' });
+  ink(parts, 92, 860, 'JUDGES', { lat: 1, fs: 10, dim: 1 });
+  JUD = DEMO.JUDGES.map((j, ji) => {
+    const gx = Math.round(56 + cw * ji + (cw - 146) / 2);
+    const fr = el(parts, 'jfr', `left:${gx}px;top:${JLY - 4}px`);
+    const gl = el(fr, 'gl');
+    const img = el(gl, '', '', 'img'); img.src = DEMO.portrait('j' + ji); img.alt = ''; img.draggable = false;
+    el(gl, 'gsheen'); const flash = el(gl, 'flsh'); el(gl, 'rim');
+    const tp = el(parts, 'jtp', `left:${gx}px;top:${JLY + 126}px;width:92px`);
+    el(tp, '', '', 'b').textContent = String(ji + 1).padStart(2, '0');
+    const nm = el(tp, '', '', 'span'); nm.textContent = j.name;
+    const on = [[TEST], [TEST], [TEST]], pr = [[], [], []];
+    let used = j.v0, t3 = j.v0 >= 3 ? -10 : null;
+    for (let k = 0; k < j.v0; k++) { on[k].push([-10, T_CLEAR]); pr[k].push([-10, T_NEXT + ji * 0.04]); }
+    const vts = [];
+    VOTES.forEach((v) => {
+      if (v.judge !== ji || used >= 3) return;
+      on[used].push([v.t, T_CLEAR]); pr[used].push([v.t, T_NEXT + ji * 0.04]); vts.push(v.t); used++;
+      if (used === 3) t3 = v.t;
+    });
+    for (let k = 0; k < j.v0; k++) { const r = PW_ON + 0.35 + ji * 0.03 + k * 0.012; on[k].push([r, 50]); pr[k].push([r, 50]); }
+    const slots = [0, 1, 2].map((k) => ({
+      lamp: mkLamp(parts, gx + 106, JLY + k * 40, 40, 34, [{ bar: [18, 4], col: 'blue', lens: 1, ins: [4, 5] }], 'jl'),
+      tl: mkTL(on[k]), piv: pr[k],
+    }));
+    const uIv = [TEST];
+    if (t3 != null) uIv.push([t3, T_CLEAR]);
+    if (j.v0 >= 3) uIv.push([PW_ON + 0.45, 50]);
+    const usedL = mkLamp(parts, gx + 100, JLY + 128, 52, 26, [{ txt: '已用', font: `500 13px ${CN}`, col: 'white', lens: 1, ins: [4, 4], ls: '.16em' }]);
+    const gd = mkGuard(parts, gx + 102, JLY - 4, 48, 122);
+    const gIv = [];
+    if (t3 != null) gIv.push([t3, T_NEXT + ji * 0.04]);
+    if (j.v0 >= 3) gIv.push([PW_ON + 0.45, 50]);
+    return { fr, flash, slots, usedL, usedTL: mkTL(uIv), vts, gd, gIv };
+  });
+
+  /* --- 特效层：横梁灯带 --- */
+  X.lip = el(fx, 'lippulse');
+
+  /* --- 简单灯：开关时间线 --- */
+  const add = (sg, iv, aft) => SIMPLE.push({ sg, tl: mkTL(iv.concat([TEST])), aft });
+  const F = X.scr, I = X.id;
+  add(F.pro.spk.s[0], [[-10, T_NEXT], [PW_ON + 0.45, 50]]);
+  add(F.con.spk.s[0], []);
+  add(F.pro.dn.s[0], []); add(F.pro.rv.s[0], []);
+  add(F.con.dn.s[0], [[T_KO, T_REV]]);
+  add(F.con.rv.s[0], [[T_REV, T_REV + 2.6]]);
+  add(I.pro.st.s[0], []); add(I.pro.st.s[1], []);
+  add(I.con.st.s[0], [[T_KO, T_REV]]);
+  add(I.con.st.s[1], [[T_REV, T_CLEAR]]);
+  add(I.pro.used.s[0], []);
+  add(I.con.used.s[0], [[-10, PW_OFF], [PW_ON + 0.4, 50]]);
+  add(I.pro.sk.s[0], []); add(I.con.sk.s[0], []);
+  add(X.bonus.s[0], [[WAVE(10) + 0.12, T_CLEAR]]);
+  add(X.open.s[0], [[T_BURN + 0.24, T_CLEAR]]);
+  add(X.last.s[0], LASTW.slice());
+  add(X.clear.s[0], [[TT0, T_NEXT]]);
+}
+
+/* ===================== render ===================== */
+const BO = [[0.06, 1.32], [0.09, 0.22], [0.12, 0.92], [0.15, 0.3], [0.19, 0.8], [0.25, 0.42]];   // 掉电时屏幕闪两下
+const DOWN = 0.12;                                   // 倒地后只剩暗灰的待机字
+function master(side, t) {
+  if (t >= T_RESET) {
+    const on = side === 'pro' ? PW_ON : PW_ON + 0.06;
+    if (t < on) return Math.max(0, 1 - (t - T_RESET) / 0.13);
+    return 1;
+  }
+  if (side === 'pro' || t < T_KO) return 1;
+  if (t < T_REV) { const a = t - T_KO; for (const [x, v] of BO) if (a < x) return v; return DOWN; }
+  return 1;
+}
+function boot(side, t) {                             // 开机：中间一道亮线，上下展开
+  const ts = side === 'pro' ? [PW_ON] : [T_REV, PW_ON + 0.06];
+  for (const b of ts) {
+    const a = t - b;
+    if (a >= 0 && a < 0.5) {
+      if (a < 0.05) return { h: 0.5, ln: a / 0.05, k: 0 };
+      const k = EZ.outCubic(CL((a - 0.05) / 0.24));
+      return { h: 0.5 * (1 - k), ln: 1 - CL((a - 0.18) / 0.22), k };
+    }
+  }
+  return null;
+}
+const DMAP = [0, 1, -1, 2, 3];
+function drawScreen(side, t, s, R, testB) {
+  const F = X.scr[side], d = R[side];
+  const str = DEMO.fmt(d.disp), cur = [str[0], str[1], str[3], str[4]];
+  let pv = null, age = Infinity;
+  if (R === s) {
+    if (side === 'pro' && s.pro.running && s.pro.tickAge < 0.4) { const p = DEMO.fmt(d.disp + 1); pv = [p[0], p[1], p[3], p[4]]; age = s.pro.tickAge; }
+    if (side === 'con' && s.con.healing && s.con.tickAge < 0.4) { const p = DEMO.fmt(Math.max(0, d.disp - 1)); pv = [p[0], p[1], p[3], p[4]]; age = s.con.tickAge; }
+  }
+  for (let k = 0; k < 5; k++) {
+    if (k === 2) continue;
+    const ch = cur[DMAP[k]];
+    if (F.dt[k] !== ch) { F.dt[k] = ch; F.lit[k].textContent = ch; F.dim[k].textContent = ch; }
+  }
+  // 跳秒：变了的那一位从半亮爬到全亮（像屏幕的响应），不滚动不位移
+  for (let k = 0; k < 5; k++) {
+    let a = 1;
+    if (k === 2) { if (R === s && side === 'pro' && s.pro.running) { const ph = t - Math.floor(t); a = ph < 0.5 ? 1 : 0.5; } }
+    else if (pv && pv[DMAP[k]] !== cur[DMAP[k]]) a = age < 0.1 ? 0.4 + 0.6 * EZ.outCubic(age / 0.1) : 1;
+    op(F.lit[k], a);
+  }
+  const M = master(side, t);
+  op(F.litL, CL(M));
+  const B = boot(side, t);
+  if (B) {
+    sty(F.litL, 'clipPath', `inset(${(B.h * 100).toFixed(2)}% 0 ${(B.h * 100).toFixed(2)}% 0)`);
+    sty(F.b1, 'top', ((0.5 - 0.5 * B.k) * 250).toFixed(1) + 'px'); sty(F.b2, 'top', ((0.5 + 0.5 * B.k) * 250).toFixed(1) + 'px');
+    op(F.b1, B.ln); op(F.b2, B.k > 0 ? B.ln : 0);
+  } else { sty(F.litL, 'clipPath', 'none'); op(F.b1, 0); op(F.b2, 0); }
+  // 玻璃：闪白（过线）、闪红（掉电）、开机余光、灯测试
+  let ww = 0.035 * CL(testB), wr = 0;
+  const ac = t - (T_CROSS + ARR);
+  if (ac >= 0 && ac < 1.2) ww = Math.max(ww, ac < 0.07 ? 0.3 : 0.3 * Math.exp(-(ac - 0.07) / 0.16));
+  if (B) ww = Math.max(ww, 0.16 * (1 - B.k));
+  if (M > 1) ww = Math.max(ww, 0.2 * (M - 1));
+  if (side === 'con') {
+    const ak = t - T_KO;
+    if (ak >= 0 && ak < 1) wr = ak < 0.25 ? (M > 0.6 ? 0.46 : 0.2) : 0.46 * Math.exp(-(ak - 0.25) / 0.12);
+  }
+  op(F.wash, ww); op(F.washR, wr);
+  // 回血：每到一下，反方屏边缘亮一圈绿
+  let eg = 0;
+  if (side === 'con' && t >= T_REV && t < T_CLEAR + 0.6) {
+    let th = null; for (const h of HEALS) { if (h > t) break; th = h; }
+    if (th !== null) eg = 0.95 * Math.exp(-(t - th) / 0.16);
+  }
+  op(F.edge, eg);
+  op(F.ghost, 0.045 + 0.05 * CL(testB));
+  // 环境：玻璃上那道斜向反光极慢地来回移动
+  sty(F.refl, 'transform', `translateX(${(70 * Math.sin((2 * Math.PI * t) / 40) + (side === 'pro' ? 0 : 40)).toFixed(1)}px)`);
+}
+
+function pressLatch(iv, t) {
+  for (const [a, b] of iv) {
+    if (t >= a && t < b) { const k = t - a; return k < 0.035 ? 2.7 * (k / 0.035) : 2.7 - 0.7 * EZ.outCubic(CL((k - 0.035) / 0.08)); }
+    if (t >= b && t < b + 0.2) { const k = t - b; return k < 0.04 ? LR(2, -0.6, k / 0.04) : LR(-0.6, 0, EZ.outCubic(CL((k - 0.04) / 0.12))); }
+  }
+  return 0;
+}
+function pressMom(a) {               // 续格：先被按下（光还在路上），光到了点亮后弹回
+  const h = ARR + 0.07;
+  if (a < 0 || a > h + 0.25) return 0;
+  if (a < 0.035) return 2.8 * (a / 0.035);
+  if (a < h) return 2.8;
+  const k = (a - h) / 0.2;
+  return k < 0.35 ? LR(2.8, -0.5, k / 0.35) : LR(-0.5, 0, EZ.outCubic((k - 0.35) / 0.65));
+}
+function popUp(a) {                  // 烧完那格：键帽弹起，再回落一下
+  if (a < 0 || a > 0.45) return 0;
+  if (a < 0.03) return -2.6 * (a / 0.03);
+  const b = a - 0.03;
+  return -2.6 * Math.exp(-b / 0.08) * Math.cos(b * 30);
+}
+function shutter(t) {
+  const seq = [[T_NEXT, T_NEXT + 0.16, T_NEXT + 0.3, T_NEXT + 0.48], [PW_OFF + 0.02, PW_OFF + 0.18, PW_ON + 0.15, PW_ON + 0.33]];
+  for (const [c0, c1, o0, o1] of seq) {
+    if (t >= c0 && t < c1) { const k = (t - c0) / (c1 - c0); return k * k; }
+    if (t >= c1 && t < o0) { const k = t - c1; return k < 0.09 ? 1 - 0.045 * Math.sin(Math.PI * k / 0.09) : 1; }
+    if (t >= o0 && t < o1) return 1 - EZ.outCubic((t - o0) / (o1 - o0));
+  }
+  return 0;
+}
+function annDir(t) {
+  const a0 = TT0 - 0.05;
+  if (t >= a0 && t < TT1) return -Math.min(1.12, EZ.outBack(CL((t - a0) / 0.05), 2.6));
+  if (t >= TT1 && t < TT1 + 0.2) return -1 + EZ.outBack(CL((t - TT1) / 0.06), 2.6);
+  return 0;
+}
+function fitTopic(txt) {             // 先缩字号放一行，实在放不下再折成均衡的两行
+  const e = X.topic; e.textContent = txt; e.style.textWrap = ''; e.style.whiteSpace = 'nowrap';
+  let fs = 34; e.style.fontSize = fs + 'px';
+  const maxW = e.clientWidth;
+  while (fs > 27 && e.scrollWidth > maxW + 1) { fs -= 1; e.style.fontSize = fs + 'px'; }
+  if (e.scrollWidth > maxW + 1) { e.style.whiteSpace = 'normal'; e.style.textWrap = 'balance'; e.style.fontSize = '30px'; }
+}
+
+function render(t, s) {
+  const te = effT(t);
+  const R = t >= PW_ON - 0.05 ? S0 : s;            // 转场后半段：画开场的数据
+  const testB = lv(TEST_TL, t);
+
+  /* 计时屏 */
+  drawScreen('pro', t, s, R, testB[0]);
+  drawScreen('con', t, s, R, testB[0]);
+
+  /* 普通灯 */
+  for (const L of SIMPLE) setSeg(L.sg, lv(L.tl, t, L.aft));
+  setSeg(X.mw.s[0], mx2(flashLv(MW_WIN, t), testB));
+  const mcF = flashLv(LASTW, t, 0.55, 0.42);
+  setSeg(X.mc.s[0], mx2(mcF, testB));
+
+  /* 票数键帽 / 引信 */
+  const bonus = s.phase === 'bonus';
+  const burnt = s.fuse.burnt;
+  const bI = bonus ? Math.floor(burnt + 1e-9) : -1, fr = bonus ? burnt - bI : 0;
+  const inLast = LASTW.some(([a, b]) => t >= a && t < b);
+  let emb = 0;
+  let lb = null; for (const k in BURN) if (BURN[k] <= t && (lb === null || BURN[k] > lb)) lb = BURN[k];
+  const sinceB = bonus ? (lb !== null ? t - lb : t - T_BURN) : Infinity;
+  const dip = sinceB < 0.3 ? 1 - 0.3 * Math.exp(-sinceB / 0.06) : 1;   // 每烧完一格，整排引信灯一沉
+  for (const c of CELLS) {
+    const act = c.i < s.thresh || (c.act != null && t >= c.act && t < NEXT_REL);
+    if (c._act !== act) { c._act = act; c.lamp.lp.classList.toggle('spare', !act); }
+    setSeg(c.lamp.s[1], lv(c.vTL, t));
+    const fs = c.lamp.s[0];
+    if (c.i === bI) {
+      // 火头：琥珀转红，微微闪；只剩最后一格时整格红色一明一暗
+      let fl = 0.8 + 0.2 * DEMO.rng(Math.floor(te * 13) * 101 + c.i * 7)();
+      if (sinceB < 0.12) fl = Math.max(fl, 1.45 - 3.5 * sinceB);
+      let rk = 0.3 + 0.55 * fr;
+      if (inLast) { fl = 0.12 + 0.88 * CL(mcF[0]); rk = 1; }
+      setSeg(fs, [fl, 0.3 + 0.42 * fr], inLast ? 1 : 1 - fr * 0.25);
+      op(fs.alt, CL(fl) * rk);
+      clipSeg(fs, fr);
+      emb = CL(fl);
+    } else {
+      clipSeg(fs, 0); op(fs.alt, 0);
+      const r = tlE(c.fTL, t);
+      setSeg(fs, lv(c.fTL, t, !r.on && BURNSET.has(r.at.toFixed(3)) ? AFT_BURN : null), r.on && bonus ? dip : 1);
+    }
+    let ty = 0;
+    if (c.act != null) ty += pressMom(t - c.act);
+    if (c.bt != null) ty += popUp(t - c.bt);
+    sty(c.lamp.cap, 'transform', ty ? `translateY(${ty.toFixed(2)}px)` : 'none');
+  }
+  if (bI >= 0) { sty(X.ember, 'transform', `translateX(${(CX0 + bI * CP + 3 + fr * (CW - 6) - 1.5).toFixed(1)}px)`); op(X.ember, inLast ? 0 : emb); }
+  else op(X.ember, 0);
+
+  /* 引信光导：票数条下面那根光导亮成琥珀，火头在烧到的地方 */
+  let fo = 0, f0 = CX0, f1 = CX0;
+  if (s.fuse.lit && t < T_CLEAR + 0.25) {
+    let endN = 11;
+    for (const c of CELLS) if (c.arr != null && t >= c.arr && t < NEXT_REL) endN = c.i + 1;
+    f1 = CX0 + endN * CP - 4;
+    for (const c of CELLS) if (c.arr != null && t >= c.arr && t < c.arr + 0.12) {
+      f1 = LR(CX0 + c.i * CP - 4, CX0 + (c.i + 1) * CP - 4, EZ.outCubic((t - c.arr) / 0.12));
+    }
+    const w0 = WAVE(10) + 0.02;
+    if (t < w0) fo = 0;
+    else { fo = 1; if (t < w0 + 0.42) f1 = CX0 + EZ.outCubic((t - w0) / 0.42) * (11 * CP - 4); }
+    f0 = bonus ? CX0 + burnt * CP : CX0;
+    if (t >= T_CLEAR) { fo = CL(1 - (t - T_CLEAR) / 0.2); f0 = f1; }
+  }
+  [X.fuseG, X.fuseC].forEach((e) => { att(e, 'x1', f0.toFixed(1)); att(e, 'x2', Math.max(f0, f1).toFixed(1)); });
+  op(X.fuseG, fo * 0.5); op(X.fuseC, fo);
+  // 亮着的引信键帽在白面板上投一片暖光，跟着火头缩短
+  sty(X.bloomA, 'transform', `translateX(${(f0 - CX0 - 6).toFixed(1)}px)`); sty(X.bloomA, 'width', `${Math.max(0, f1 - f0 + 12).toFixed(1)}px`);
+  op(X.bloomA, fo * 0.85);
+  // 一票到达：那一格后面闪一片冷白光；过线：整排一起闪
+  VOTES.forEach((v, k) => { const q = t - (v.t + ARR), h = v.n === 11 ? 0.1 : 0.06; op(X.bloomV[k], q >= 0 && q < 1.2 && t < T_NEXT ? (q < h ? 1 : Math.exp(-(q - h) / 0.22)) : 0); });
+  const qx = t - (T_CROSS + ARR + 0.1);
+  op(X.bloomX, qx >= 0 && qx < 1.4 ? (qx < 0.07 ? 1 : Math.exp(-(qx - 0.07) / 0.28)) : 0);
+  if (bonus) {
+    const fl = lb !== null && t - lb < 0.18 ? 1 - (t - lb) / 0.18 : 0;
+    const hx = CX0 + burnt * CP;
+    att(X.sparkC, 'cx', hx.toFixed(1)); att(X.sparkG, 'cx', hx.toFixed(1));
+    att(X.sparkC, 'r', (3.6 + fl * 2.6).toFixed(2)); att(X.sparkG, 'r', (9 + fl * 11).toFixed(1));
+    op(X.sparkC, 0.9 + 0.1 * emb); op(X.sparkG, (0.45 + 0.45 * fl) * (0.6 + 0.4 * emb));
+  } else { op(X.sparkC, 0); op(X.sparkG, 0); }
+
+  /* 一票：光从评委的键帽沿光导跑到票数条 */
+  for (const P of X.vp) {
+    const a = t - P.v.t;
+    if (a < 0.03 || a > 1.4 || t >= T_NEXT) { op(P.core, 0); op(P.glow, 0); op(P.head, 0); continue; }
+    if (a < ARR) {
+      const k = (a - 0.03) / (ARR - 0.03), h = P.L * (0.15 * k + 0.85 * k * k);
+      const da = `${h.toFixed(1)} ${(P.L + 40).toFixed(0)}`;
+      att(P.core, 'stroke-dasharray', da); att(P.glow, 'stroke-dasharray', da);
+      op(P.core, 1); op(P.glow, 0.9);
+      const pt = P.core.getPointAtLength(h);
+      att(P.head, 'cx', pt.x.toFixed(1)); att(P.head, 'cy', pt.y.toFixed(1)); op(P.head, 1);
+    } else {
+      att(P.core, 'stroke-dasharray', 'none'); att(P.glow, 'stroke-dasharray', 'none');
+      const hold = P.v.n === 11 ? 0.1 : 0.06;
+      const g = a < ARR + hold ? 1 : Math.exp(-(a - ARR - hold) / 0.26);
+      op(P.core, g); op(P.glow, g * 0.8); op(P.head, 0);
+    }
+  }
+
+  /* 回血：交输阀转通，绿光一节一节从正方屏流向反方屏，每到一下反方屏边缘亮一下 */
+  let ang = 90;
+  if (t >= T_BURN && t < 26.3) ang = 90 * (1 - EZ.outBack(CL((t - T_BURN) / 0.22), 2.4));
+  else if (t >= 26.3 && t < 26.8) ang = 90 * EZ.outBack(CL((t - 26.3) / 0.22), 2.4);
+  att(X.valve, 'transform', `rotate(${ang.toFixed(2)})`);
+  const dIn = CL((t - (T_BURN + 0.25)) / 0.3) * (t < T_CLEAR ? 1 : CL(1 - (t - T_CLEAR) / 0.15));
+  op(X.xfDots, dIn * 0.8); op(X.xfE, dIn * 0.22);
+  att(X.xfDots, 'stroke-dashoffset', (-(te - T_BURN) * 60).toFixed(1));
+  let pkt = null; for (const h of HEALS) { if (h >= t && h - t < 0.7) { pkt = h; break; } }
+  if (pkt !== null && t < T_CLEAR) {
+    const pos = X.xfL * (1 - (pkt - t) / 0.7), len = 38;
+    const da = `${len} ${(X.xfL + 60).toFixed(0)}`, off = (-(pos - len)).toFixed(1);
+    [X.xfPG, X.xfPC].forEach((e) => { att(e, 'stroke-dasharray', da); att(e, 'stroke-dashoffset', off); });
+    op(X.xfPC, 1); op(X.xfPG, 0.85);
+  } else { op(X.xfPC, 0); op(X.xfPG, 0); }
+  let lh = null; for (const h of HEALS) { if (h > t) break; lh = h; }
+  op(X.xfHit, lh !== null && t - lh < 0.35 && t < T_CLEAR + 0.3 ? 0.85 * Math.exp(-(t - lh) / 0.1) : 0);
+
+  /* 评委 */
+  for (const J of JUD) {
+    J.slots.forEach((sl) => {
+      setSeg(sl.lamp.s[0], lv(sl.tl, t));
+      sty(sl.lamp.cap, 'transform', `translateY(${pressLatch(sl.piv, t).toFixed(2)}px)`);
+    });
+    setSeg(J.usedL.s[0], lv(J.usedTL, t));
+    let g = 0;
+    for (const tv of J.vts) { const a = t - tv; if (a >= 0 && a < 1.6) g = Math.max(g, a < 0.12 ? 1 : Math.exp(-(a - 0.12) / 0.34)); }
+    op(J.flash, g * 0.5);
+    setGuard(J.gd, guardK(J.gIv, t, -0.09));
+  }
+
+  /* 身份位：照片 / 立场字，靠白色盖板切换 */
+  const shc = shutter(t);
+  const stance = t >= T_NEXT + 0.2 && t < PW_OFF + 0.4;
+  ['pro', 'con'].forEach((side) => {
+    const I = X.id[side];
+    if (I._mode !== stance) {
+      I._mode = stance;
+      I.img.style.display = stance ? 'none' : '';
+      I.plq.style.display = stance ? 'block' : 'none';
+      if (stance) {
+        const txt = s[side].stance, n = Math.max(1, [...txt].length);
+        const fs = Math.min(92, Math.floor(208 / n) - 6);
+        I.pOff.textContent = txt; I.pOff.style.fontSize = fs + 'px';
+      }
+    }
+    sty(I.shut, 'transform', `translateY(${((shc - 1) * 100).toFixed(2)}%)`);
+    let dv = 0;
+    if (side === 'con') {
+      if (t >= T_KO && t < T_REV) dv = 0.55 * CL((t - T_KO) / 0.18);
+      else if (t >= T_REV && t < T_REV + 0.5) dv = 0.55 * (1 - EZ.outCubic((t - T_REV) / 0.5));
+    }
+    op(I.dim, dv);
+    if (I._nm !== R[side].name) { I._nm = R[side].name; I.nm.textContent = I._nm; }
+    setGuard(I.gd, R[side].skip ? -0.12 : 1);
+    // 外圈光导：发言方亮着，一颗很淡的光点慢慢绕着走；立场字揭开时光沿描边跑一圈
+    const O = X.og[side];
+    const sp = CL(lv(O.tl, t)[0]);
+    let core = sp * 0.6, glow = sp * 0.3, dash = 'none';
+    const ad = t - O.rev;
+    if (ad >= 0 && ad < 1.5) {
+      const k = EZ.outCubic(CL(ad / 0.55)), f = ad < 0.6 ? 1 : Math.exp(-(ad - 0.6) / 0.3);
+      dash = `${(O.L * k).toFixed(1)} ${(O.L + 20).toFixed(0)}`;
+      core = Math.max(core, f); glow = Math.max(glow, f * 0.8);
+    }
+    att(O.core, 'stroke-dasharray', dash); att(O.glow, 'stroke-dasharray', dash);
+    op(O.core, core); op(O.glow, glow);
+    if (sp > 0.01) {
+      const p = O.core.getPointAtLength((((te * 0.1) % 1) + 1) % 1 * O.L);
+      att(O.dot, 'cx', p.x.toFixed(1)); att(O.dot, 'cy', p.y.toFixed(1)); op(O.dot, sp * 0.9);
+    } else op(O.dot, 0);
+  });
+
+  /* 辩题、关卡 */
+  const tp = t >= T_NEXT + 0.1 && t < PW_OFF + 0.4 ? TOPIC5 : TOPIC4;
+  if (X._tp !== tp) { X._tp = tp; fitTopic(tp); }
+  op(X.topic, CL(lv(X.topicTL, t)[0]));
+  const lt = t >= TT1 && t < PW_ON ? '5' : '4';
+  if (X._lv !== lt) { X._lv = lt; X.lvD.textContent = lt; }
+  op(X.lvD, CL(lv(X.lvTL, t)[0]));
+  op(X.lvT, CL(testB[0]) * 0.92);
+
+  /* 过关：橙色保护罩掀开，按键按下亮起；灯测试开关拨到 TEST */
+  setGuard(X.gClear, guardK([[-10, GO], [T_NEXT + 0.12, 50]], t, -0.38));
+  sty(X.clear.cap, 'transform', `translateY(${pressLatch([[TT0 - 0.05, TT0 + 0.12]], t).toFixed(2)}px)`);
+  const dy = annDir(t) * 26;
+  att(X.anL, 'y2', (50 + dy).toFixed(1)); att(X.anB, 'cy', (50 + dy).toFixed(1));
+
+  /* 过线：横梁里的灯带从中间向两边亮开，两块屏上扫过一道光，过线标记亮 */
+  const tpu = T_CROSS + ARR, a = t - tpu;
+  const mk = a >= 0 && a < 1.6 ? (a < 0.1 ? 1 : Math.exp(-(a - 0.1) / 0.4)) : 0;
+  op(X.mkG, mk * 0.9); op(X.mkC, mk);
+  let lipO = 0;
+  if (a >= 0 && a < 1.0) {
+    sty(X.lip, 'transform', `scaleX(${EZ.outExpo(CL(a / 0.42)).toFixed(3)})`);
+    lipO = a < 0.3 ? 1 : 1 - (a - 0.3) / 0.7;
+    const k = EZ.outCubic(CL(a / 0.6)), so = a < 0.6 ? 1 - (a / 0.6) * (a / 0.6) : 0;
+    sty(X.scr.pro.swp, 'transform', `translateX(${LR(762, -360, k).toFixed(1)}px)`); op(X.scr.pro.swp, so);
+    sty(X.scr.con.swp, 'transform', `translateX(${LR(-360, 762, k).toFixed(1)}px)`); op(X.scr.con.swp, so);
+  } else { op(X.scr.pro.swp, 0); op(X.scr.con.swp, 0); }
+  if (testB[0] > 0.01 && !(a >= 0 && a < 1.0)) { sty(X.lip, 'transform', 'scaleX(1)'); lipO = CL(testB[0]) * 0.8; }
+  op(X.lip, lipO);
+}
+
+/* ---- 字体先触发加载（最多等 6 秒），再开演 ---- */
+(function start() {
+  const CNTXT = '正方反方发言中倒地复活跳题已用第关过关奖励时间最后一格过线票评委告警注意剩余回血 ·/';
+  const go = () => DEMO.run(setup, render);
+  if (!document.fonts || !document.fonts.load) { go(); return; }
+  const loads = Promise.all([
+    document.fonts.load(`400 20px "B612"`, 'TEST'),
+    document.fonts.load(`700 20px "B612"`, 'WARNING CAUTION LAMP TEST BRT DIM FAULT AVAIL SKIP OPEN VOTE FUSE PRO CON MIN SEC CREW X-FEED JUDGES D1 D2 XF 0123456789/'),
+    document.fonts.load(`500 236px "Martian Mono"`, '0123456789:'),
+    document.fonts.load(`500 20px "Noto Sans SC"`, CNTXT),
+  ]).catch(() => {});
+  Promise.race([loads, new Promise((r) => setTimeout(r, 6000))]).then(go);
+})();
+</script></body></html>

@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>连通性测试</title>
+<style>
+  :root{--bg:#f4f5f5;--card:#fff;--ink:#15191c;--dim:#69737b;--line:#dde1e4;--ok:#0d7a45;--warn:#a35a00;--bad:#c0281c;--blue:#2d6fe8}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+  h1{font-size:24px;margin:4px 0 6px}
+  .lead{color:var(--dim);margin:0 0 14px}
+  ol{margin:0 0 18px;padding-left:1.3em} ol li{margin:2px 0}
+  button{display:block;width:100%;font:inherit;font-weight:600;font-size:17px;padding:14px;border-radius:10px;border:0;margin:10px 0;background:var(--ink);color:#fff;-webkit-tap-highlight-color:transparent;cursor:pointer}
+  button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+  .phase{font-weight:600}
+  .clock{font:600 44px/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.02em;margin:4px 0 2px}
+  .bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden} .bar i{display:block;height:100%;width:0;background:var(--blue)}
+  .prompt{background:#fff4d6;border:1.5px solid #e0a100;border-radius:12px;padding:14px 16px;font-weight:600;font-size:18px;margin:12px 0}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+  td:first-child{color:var(--dim);width:42%;padding-right:10px}
+  td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+  .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+  .verdict{font-size:30px;font-weight:700;margin:2px 0}
+  .small{font-size:13px;color:var(--dim)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">连通性测试</h1>
+  <p class="lead" id="lead">测一下这台设备能不能稳定连上计时器的服务器，大约 3 分钟。</p>
+
+  <section id="intro">
+    <ol id="how-std">
+      <li>手机：尽量关掉 Wi-Fi，用手机流量，在微信里打开。</li>
+      <li>电脑：用 Chrome 打开，平时上网的宽带或 Wi-Fi 就行。</li>
+      <li>点下面对应的按钮开始。测试期间这个页面一直开着，屏幕保持亮着。</li>
+      <li>手机上出现黄色提示时，锁屏约 20 秒，再解锁回到这个页面。</li>
+      <li>结束后把结果截图发回来。</li>
+    </ol>
+    <ol id="how-long" hidden>
+      <li>这是 40 分钟的长测，看连接一直开着会不会断。</li>
+      <li>手机最好插上电源，把「自动锁屏」暂时关掉，或者每隔几分钟点一下屏幕。</li>
+      <li>测试期间不要锁屏、不要切走这个页面。</li>
+      <li>结束后把结果截图发回来。中途每 5 分钟会自动上报一次，万一没测完也有记录。</li>
+    </ol>
+    <button data-net="cell">手机 · 我用的是流量，开始</button>
+    <button data-net="wifi" class="ghost">手机 · 我用的是 Wi-Fi，开始</button>
+    <button data-net="pc" class="ghost">电脑 · 宽带或 Wi-Fi，开始</button>
+  </section>
+
+  <section id="run" hidden>
+    <div class="card">
+      <div class="phase" id="phase">准备中</div>
+      <div class="clock" id="left">3:00</div>
+      <div class="bar"><i id="prog"></i></div>
+    </div>
+    <div class="prompt" id="prompt" hidden>现在请锁屏约 20 秒，然后解锁，回到这个页面</div>
+  </section>
+
+  <section id="done" hidden>
+    <div class="card">
+      <div class="small">测试结果</div>
+      <div class="verdict" id="verdict"></div>
+      <div id="why" class="small"></div>
+      <div id="sent" class="small" style="margin-top:6px"></div>
+    </div>
+  </section>
+
+  <div class="card" id="tablecard" hidden>
+    <table id="rows"></table>
+  </div>
+  <p class="small">这个页面不收集你的姓名和 IP 地址，只记录运营商、浏览器版本和测速数据。</p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var q = location.search;
+  var MODE = /[?&]long\b/.test(q) ? 'long' : /[?&]quick\b/.test(q) ? 'quick' : 'std';
+  var CFG = {
+    std:   { total: 180000, sparseFrom: 60000, sparseTo: 110000, lockAt: 110000, lockGiveUp: 150000, dense: 2000 },
+    quick: { total: 45000,  sparseFrom: 15000, sparseTo: 25000,  lockAt: 25000,  lockGiveUp: 40000,  dense: 2000 },
+    // 长测：40 分钟，心跳 5 秒一次（接近正式版评委端的心跳），不测锁屏，每 5 分钟上报一次中间结果
+    long:  { total: 2400000, sparseFrom: -1, sparseTo: -1, lockAt: -1, lockGiveUp: -1, dense: 5000, interim: 300000 }
+  }[MODE];
+  var SPARSE = 20000, PONG_TIMEOUT = 5000;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var t0 = 0, net = 'cell', finished = false;
+  var lockTest = function () { return MODE !== 'long' && net !== 'pc'; };
+
+  if (MODE === 'long') {
+    $('title').textContent = '连通性长测（40 分钟）';
+    $('lead').textContent = '屏幕常亮跑 40 分钟，记录连接断了几次、每次多久接上。';
+    $('how-std').hidden = true; $('how-long').hidden = false;
+  }
+
+  var R = {
+    v: 2, mode: MODE, runId: Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
+    startedAt: null, partial: false, net: net, ua: navigator.userAgent,
+    conn: (navigator.connection && navigator.connection.effectiveType) || '',
+    loadMs: Math.round((window.performance && performance.now) ? performance.now() : 0),
+    wakeLock: '',
+    https: { n: 0, ok: 0, med: null, max: null },
+    gh: { ok: false, ms: null },
+    edge: '', doColo: '', cmp: null,
+    ws: { connectMs: null, n: 0, lost: 0, med: null, p95: null, max: null, fgDrops: 0, bgDrops: 0, maxDownMs: null, stuck: 0, events: [] },
+    bg: { tested: false, hiddenMs: null, survived: null, reconnectMs: null, text: '未测' },
+    durationS: 0, verdict: '', verdictText: ''
+  };
+  var rtts = [];
+
+  /* ---------------------------------------------------------------- 显示 */
+  var LABELS = [
+    ['load', '网页打开'], ['https', 'HTTPS 往返（10 次）'], ['gh', '主站 yxzzxy.com'], ['edge', '接入节点'], ['do', '服务器机房'],
+    ['wsc', 'WebSocket 连接'], ['rtt', '往返延迟 中位 / 95% / 最大'], ['lost', '丢失的心跳'],
+    ['drops', '页面开着时断线'], ['bg', '锁屏后回来'], ['cmp', '对比：其他机房往返']
+  ];
+  function row(key, text, cls) {
+    var el = $('r-' + key);
+    if (!el) return;
+    el.textContent = text;
+    el.className = cls || '';
+  }
+  function buildTable() {
+    var html = '';
+    for (var i = 0; i < LABELS.length; i++) {
+      if (LABELS[i][0] === 'bg' && !lockTest()) continue;
+      html += '<tr><td>' + LABELS[i][1] + '</td><td id="r-' + LABELS[i][0] + '">…</td></tr>';
+    }
+    $('rows').innerHTML = html;
+    $('tablecard').hidden = false;
+    row('load', R.loadMs + ' ms', 'ok');
+  }
+  function dropsText() {
+    var ms = [];
+    for (var i = 0; i < R.ws.events.length; i++) if (R.ws.events[i].ev === 'reconnected') ms.push((R.ws.events[i].ms / 1000).toFixed(1) + 's');
+    return R.ws.fgDrops + ' 次' + (ms.length ? '（重连 ' + ms.slice(-6).join('、') + '）' : '');
+  }
+
+  /* ---------------------------------------------------------------- 工具 */
+  function now() { return Date.now(); }
+  function el() { return now() - t0; }
+  function pct(a, p) {
+    if (!a.length) return null;
+    var s = a.slice().sort(function (x, y) { return x - y; });
+    return s[Math.min(s.length - 1, Math.floor(p * (s.length - 1) + 0.5))];
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function withTimeout(p, ms) {
+    return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, ms); })]);
+  }
+
+  /* ---------------------------------------------------------------- 屏幕常亮（长测用；不支持就算了） */
+  var wake = null;
+  function keepAwake() {
+    if (!('wakeLock' in navigator)) { R.wakeLock = 'unsupported'; return; }
+    navigator.wakeLock.request('screen').then(function (w) { wake = w; R.wakeLock = 'ok'; })
+      .catch(function () { R.wakeLock = 'failed'; });
+  }
+
+  /* ---------------------------------------------------------------- 1. HTTPS 往返 */
+  async function testHttps() {
+    var a = [];
+    for (var i = 0; i < 10; i++) {
+      R.https.n++;
+      var s = now();
+      try {
+        var res = await withTimeout(fetch('/ping?i=' + i + '&r=' + Math.random(), { cache: 'no-store' }), 6000);
+        var j = await res.json();
+        a.push(now() - s);
+        R.https.ok++;
+        if (j.colo) R.edge = j.colo;
+      } catch (e) { /* 记为失败 */ }
+      row('https', (a.length ? pct(a, 0.5) + ' ms' : '…') + '（' + R.https.ok + '/' + R.https.n + '）');
+      await sleep(250);
+    }
+    R.https.med = pct(a, 0.5);
+    R.https.max = a.length ? Math.max.apply(null, a) : null;
+    row('https', R.https.ok ? R.https.med + ' ms（' + R.https.ok + '/10 成功）' : '全部失败', R.https.ok === 10 ? 'ok' : R.https.ok ? 'warn' : 'bad');
+    row('edge', R.edge || '不知道');
+  }
+
+  /* ---------------------------------------------------------------- 2. 主站（GitHub Pages）能不能打开 */
+  function testMainSite() {
+    return new Promise(function (resolve) {
+      var s = now(), img = new Image(), done = false;
+      function fin(ok) {
+        if (done) return; done = true;
+        R.gh.ok = ok; R.gh.ms = ok ? now() - s : null;
+        row('gh', ok ? '能打开（' + R.gh.ms + ' ms）' : '打不开', ok ? 'ok' : 'bad');
+        resolve();
+      }
+      img.onload = function () { fin(true); };
+      img.onerror = function () { fin(false); };
+      setTimeout(function () { fin(false); }, 10000);
+      img.src = 'https://yxzzxy.com/favicon.ico?probe=' + now();
+    });
+  }
+
+  /* ---------------------------------------------------------------- 3. WebSocket */
+  var ws = null, seq = 0, pending = {}, downAt = null, lastPong = 0, everOpen = false;
+  function wsUrl() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'; }
+
+  function connect() {
+    if (finished) return;
+    var s = now();
+    try { ws = new WebSocket(wsUrl()); } catch (e) { onDown('构造失败'); return; }
+    var mine = ws;
+    ws.onopen = function () {
+      if (mine !== ws) return;
+      if (!everOpen) {
+        everOpen = true;
+        R.ws.connectMs = now() - s;
+        row('wsc', R.ws.connectMs + ' ms', R.ws.connectMs < 3000 ? 'ok' : 'warn');
+      }
+      if (downAt != null) {
+        var down = now() - downAt;
+        R.ws.maxDownMs = Math.max(R.ws.maxDownMs || 0, down);
+        R.ws.events.push({ at: Math.round(el() / 1000), ev: 'reconnected', ms: down });
+        row('drops', dropsText(), R.ws.fgDrops ? 'warn' : 'ok');
+        if (bgReturnAt && R.bg.reconnectMs == null && R.bg.survived === false) {
+          R.bg.reconnectMs = now() - bgReturnAt;
+          R.bg.text = '断了，' + (R.bg.reconnectMs / 1000).toFixed(1) + ' 秒后自动重连';
+          row('bg', R.bg.text, R.bg.reconnectMs < 5000 ? 'ok' : 'warn');
+        }
+        downAt = null;
+      }
+      ping();
+    };
+    ws.onmessage = function (e) {
+      var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.type === 'hello' && m.doColo && !R.doColo) { R.doColo = m.doColo; row('do', m.doColo); }
+      if (m.type === 'pong' && pending[m.seq]) {
+        delete pending[m.seq];
+        var r = now() - m.c;
+        rtts.push(r); lastPong = now();
+        R.ws.med = pct(rtts, 0.5); R.ws.p95 = pct(rtts, 0.95); R.ws.max = Math.max(R.ws.max || 0, r);
+        row('rtt', R.ws.med + ' / ' + R.ws.p95 + ' / ' + R.ws.max + ' ms', R.ws.p95 <= 800 ? 'ok' : R.ws.p95 <= 1500 ? 'warn' : 'bad');
+      }
+    };
+    ws.onclose = function (e) { if (mine === ws) onDown('关闭 ' + e.code); };
+    ws.onerror = function () { /* onclose 会接着来 */ };
+    // iOS 有一个已知问题：从后台回来后，新的 WebSocket 一直卡在「连接中」，只有刷新页面才好。卡 8 秒就放弃重来，并记下来。
+    setTimeout(function () {
+      if (mine !== ws || mine.readyState !== 0) return;
+      R.ws.stuck++;
+      R.ws.events.push({ at: Math.round(el() / 1000), ev: 'stuck-connecting' });
+      mine.onclose = null; mine.onopen = null;
+      try { mine.close(); } catch (x) { /* ignore */ }
+      onDown('卡在连接中');
+    }, 8000);
+    if (!everOpen) {
+      setTimeout(function () { if (!everOpen && mine === ws) row('wsc', '还没连上…', 'warn'); }, 5000);
+    }
+  }
+
+  function onDown(why) {
+    if (finished) return;
+    var fg = !document.hidden;
+    if (everOpen && downAt == null) {
+      downAt = now();
+      if (fg) R.ws.fgDrops++; else R.ws.bgDrops++;
+      R.ws.events.push({ at: Math.round(el() / 1000), ev: 'drop', why: why, fg: fg });
+      row('drops', dropsText(), R.ws.fgDrops ? 'warn' : 'ok');
+    }
+    ws = null;
+    setTimeout(connect, everOpen ? 300 : 1500);
+  }
+
+  function ping() {
+    if (!ws || ws.readyState !== 1) return;
+    seq++;
+    pending[seq] = now();
+    R.ws.n++;
+    try { ws.send(JSON.stringify({ type: 'ping', seq: seq, c: now() })); } catch (e) { /* 断了会走 onclose */ }
+  }
+
+  function sweepLost() {
+    var t = now();
+    for (var k in pending) {
+      if (t - pending[k] > PONG_TIMEOUT) { delete pending[k]; if (!document.hidden) R.ws.lost++; else R.ws.n--; }
+    }
+    row('lost', R.ws.lost + ' / ' + R.ws.n, R.ws.lost === 0 ? 'ok' : R.ws.lost / Math.max(1, R.ws.n) <= 0.02 ? 'warn' : 'bad');
+  }
+
+  /* ---------------------------------------------------------------- 4. 锁屏 / 切后台（手机标准测试才测） */
+  var hiddenAt = null, bgReturnAt = null, lockAsked = false, bgDropsAtHide = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (!t0 || finished) return;
+    if (document.hidden) { hiddenAt = now(); bgDropsAtHide = R.ws.bgDrops; return; }
+    // 页面一隐藏，屏幕常亮锁就会被系统收回；回来时再要一次
+    if (MODE === 'long' && R.wakeLock !== 'unsupported' && (!wake || wake.released)) keepAwake();
+    if (hiddenAt == null) return;
+    var hid = now() - hiddenAt;
+    hiddenAt = null;
+    if (!lockTest() || !lockAsked || R.bg.tested || hid < 5000) return;   // 只认提示之后、超过 5 秒的那一次
+    R.bg.tested = true; R.bg.hiddenMs = hid; bgReturnAt = now();
+    $('prompt').hidden = true;
+    if (R.ws.bgDrops > bgDropsAtHide && ws && ws.readyState === 1) {
+      R.bg.survived = false; R.bg.reconnectMs = 0;
+      R.bg.text = '后台时断过，回来时已经重连好';
+      row('bg', R.bg.text, 'ok');
+      return;
+    }
+    if (!ws || ws.readyState !== 1) {
+      R.bg.survived = false;
+      R.bg.text = '断了，正在重连…';
+      row('bg', R.bg.text, 'warn');
+      return;
+    }
+    var before = lastPong;
+    ping();
+    setTimeout(function () {
+      if (lastPong > before) {
+        R.bg.survived = true;
+        R.bg.text = '锁屏 ' + Math.round(hid / 1000) + ' 秒，连接一直保持';
+        row('bg', R.bg.text, 'ok');
+      } else {
+        R.bg.survived = false;
+        R.bg.text = '断了，正在重连…';
+        row('bg', R.bg.text, 'warn');
+        try { ws.close(); } catch (e) { /* ignore */ }
+      }
+    }, 4000);
+  });
+
+  /* ---------------------------------------------------------------- 上报（同一次测试反复上报会覆盖，长测中途每 5 分钟一次） */
+  async function report(partial) {
+    R.partial = partial;
+    R.durationS = Math.round(el() / 1000);
+    try {
+      var res = await withTimeout(fetch('/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(R) }), 8000);
+      var j = await res.json();
+      return j && j.ok ? j.id : null;
+    } catch (e) { return null; }
+  }
+
+  /* ---------------------------------------------------------------- 节奏 */
+  var nextPing = 0, nextInterim = 0;
+  function fmtLeft(ms) {
+    var m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60;
+    return m + ':' + ('0' + s).slice(-2);
+  }
+  function tick() {
+    if (finished) return;
+    var e = el();
+    var left = Math.max(0, CFG.total - e);
+    if (lockAsked && !R.bg.tested && hiddenAt != null) left = Math.max(left, 20000);
+    $('left').textContent = fmtLeft(left);
+    $('prog').style.width = Math.min(100, (e / CFG.total) * 100) + '%';
+
+    var sparse = e >= CFG.sparseFrom && e < CFG.sparseTo;
+    $('phase').textContent = !everOpen ? '正在连接服务器'
+      : MODE === 'long' ? '长测中：每 5 秒一次心跳，已断线 ' + R.ws.fgDrops + ' 次'
+      : sparse ? '安静阶段：心跳放慢，看连接会不会被掐断' : '测速中：每 2 秒一次心跳';
+    if (now() >= nextPing) { ping(); nextPing = now() + (sparse ? SPARSE : CFG.dense); }
+    sweepLost();
+
+    if (CFG.interim && now() >= nextInterim) { if (nextInterim) report(true); nextInterim = now() + CFG.interim; }
+
+    if (lockTest()) {
+      if (e >= CFG.lockAt && !lockAsked) { lockAsked = true; $('prompt').hidden = false; row('bg', '等你锁屏…'); }
+      if (e >= CFG.lockGiveUp && !R.bg.tested && hiddenAt == null && !$('prompt').hidden) { $('prompt').hidden = true; row('bg', '未测（没有锁屏）', 'warn'); }
+    }
+
+    var waitingBg = R.bg.tested && R.bg.survived === false && R.bg.reconnectMs == null && now() - bgReturnAt < 15000;
+    if (e >= CFG.total && hiddenAt == null && !waitingBg) return finish();
+    setTimeout(tick, 250);
+  }
+
+  function verdict() {
+    var why = [];
+    var bad = false, warn = false;
+    if (R.ws.connectMs == null) { bad = true; why.push('WebSocket 连不上'); }
+    else {
+      var lossRate = R.ws.lost / Math.max(1, R.ws.n);
+      if (R.ws.med == null || R.ws.med > 1000) { bad = true; why.push('往返延迟太高'); }
+      else if (R.ws.p95 > 800) { warn = true; why.push('偶尔延迟偏高（95% 超过 0.8 秒）'); }
+      if (lossRate > 0.05) { bad = true; why.push('心跳丢失超过 5%'); }
+      else if (lossRate > 0.01) { warn = true; why.push('有少量心跳丢失'); }
+      if (R.ws.fgDrops > 0) { warn = true; why.push('页面开着时断线 ' + R.ws.fgDrops + ' 次'); }
+      if (R.ws.maxDownMs != null && R.ws.maxDownMs > 5000) { warn = true; why.push('有一次断开超过 5 秒才接上'); }
+      if (R.bg.tested && R.bg.survived === false && R.bg.reconnectMs == null) { bad = true; why.push('锁屏回来后没能重连'); }
+    }
+    if (!R.gh.ok) { warn = true; why.push('主站 yxzzxy.com 打不开（评委页要换地方放）'); }
+    R.verdict = bad ? 'fail' : warn ? 'warn' : 'pass';
+    R.verdictText = bad ? '不通过' : warn ? '勉强' : '通过';
+    return why;
+  }
+
+  /* 最后：连一下放在别处的服务器，对比哪边更快（国内流量常被分到美西的接入节点） */
+  function compareOne(loc) {
+    return new Promise(function (resolve) {
+      var s = now(), c = null, a = [], sent = 0, sq = 0, pend = {}, done = false, doColo = '', connectMs = null, iv = null;
+      function fin() {
+        if (done) return; done = true;
+        if (iv) clearInterval(iv);
+        try { if (c) c.close(); } catch (x) { /* ignore */ }
+        resolve({ loc: loc, doColo: doColo, connectMs: connectMs, n: sent, ok: a.length, med: pct(a, 0.5) });
+      }
+      try { c = new WebSocket(wsUrl() + '?loc=' + loc); } catch (x) { return fin(); }
+      c.onopen = function () {
+        connectMs = now() - s;
+        iv = setInterval(function () {
+          if (sent >= 6) { clearInterval(iv); iv = null; setTimeout(fin, 2000); return; }
+          sent++; sq++; pend[sq] = now();
+          try { c.send(JSON.stringify({ type: 'ping', seq: sq, c: now() })); } catch (x) { /* ignore */ }
+        }, 1000);
+      };
+      c.onmessage = function (e) {
+        var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+        if (m.type === 'hello') doColo = m.doColo || '';
+        if (m.type === 'pong' && pend[m.seq]) { delete pend[m.seq]; a.push(now() - m.c); }
+      };
+      c.onclose = function () { setTimeout(fin, 0); };
+      setTimeout(fin, 16000);
+    });
+  }
+  async function compareOthers() {
+    row('cmp', '测试中…');
+    var out = [];
+    var locs = ['wnam', 'apacse'];
+    for (var i = 0; i < locs.length; i++) out.push(await compareOne(locs[i]));
+    R.cmp = out;
+    row('cmp', out.map(function (x) { return (x.doColo || '?') + ' ' + (x.med == null ? '连不上' : x.med + ' ms'); }).join('；'));
+  }
+
+  async function finish() {
+    finished = true;
+    try { if (ws) ws.close(1000, 'done'); } catch (e) { /* ignore */ }
+    $('phase').textContent = '最后半分钟：和另外两个机房对比一下';
+    $('prompt').hidden = true;
+    await compareOthers();
+    var why = verdict();
+    $('run').hidden = true;
+    $('done').hidden = false;
+    $('verdict').textContent = R.verdictText;
+    $('verdict').className = 'verdict ' + (R.verdict === 'pass' ? 'ok' : R.verdict === 'warn' ? 'warn' : 'bad');
+    $('why').textContent = why.length ? why.join('；') : '连接稳定，延迟正常。';
+    $('sent').textContent = '正在上报结果…';
+    for (var i = 0; i < 4; i++) {
+      var id = await report(false);
+      if (id) { $('sent').textContent = '结果已上报，编号 #' + id + '。请把这一页截图发回来。'; return; }
+      await sleep(1500);
+    }
+    $('sent').textContent = '结果没能上报，请把这一页截图发回来。';
+  }
+
+  /* ---------------------------------------------------------------- 开始 */
+  function start(which) {
+    net = which; R.net = which;
+    t0 = now(); R.startedAt = t0;
+    $('intro').hidden = true;
+    $('run').hidden = false;
+    buildTable();
+    row('drops', '0 次', 'ok');
+    if (lockTest()) row('bg', '稍后测');
+    if (MODE === 'long') keepAwake();
+    testHttps().then(testMainSite);
+    setTimeout(connect, 400);
+    tick();
+  }
+  var btns = document.querySelectorAll('#intro button');
+  for (var i = 0; i < btns.length; i++) btns[i].addEventListener('click', function () { start(this.getAttribute('data-net')); });
+})();
+</script>
+</body>
+</html>

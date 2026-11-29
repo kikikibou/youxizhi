@@ -1,7 +1,9 @@
 {
   "detector": {
     "ignoreRules": [],
-    "ignoreFiles": [],
+    "ignoreFiles": [
+      "srcx-server/public/**"
+    ],
     "ignoreValues": [
       {
         "rule": "design-system-font",
@@ -170,6 +172,285 @@
         ],
         "createdAt": "2026-11-27T17:39:29.971Z",
         "reason": "User confirmed (2026-11-28): the scrolling LED 快讯 ticker belongs to the dbtk world the owner chose (src/dbtk/DESIGN.md); these are its /new-world samples"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "ma shan zheng",
+        "files": [
+          "设计世界/样张/srcx/02-guabian.html"
+        ],
+        "createdAt": "2026-11-27T19:50:23.301Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "alfa slab one",
+        "files": [
+          "设计世界/样张/srcx/02-guabian.html"
+        ],
+        "createdAt": "2026-11-27T19:50:23.551Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "young serif",
+        "files": [
+          "设计世界/样张/srcx/04-zhuoyou.html"
+        ],
+        "createdAt": "2026-11-27T19:50:23.774Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "zcool xiaowei",
+        "files": [
+          "设计世界/样张/srcx/04-zhuoyou.html"
+        ],
+        "createdAt": "2026-11-27T19:50:23.998Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "jost",
+        "files": [
+          "设计世界/样张/srcx/03-lvban.html"
+        ],
+        "createdAt": "2026-11-27T19:50:24.222Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "microsoft yahei ui light",
+        "files": [
+          "设计世界/样张/srcx/03-lvban.html"
+        ],
+        "createdAt": "2026-11-27T19:50:24.452Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "smiley sans oblique",
+        "files": [
+          "设计世界/样张/srcx/01-tanzhu.html"
+        ],
+        "createdAt": "2026-11-27T19:58:09.765Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "bsd",
+        "files": [
+          "设计世界/样张/srcx/01-tanzhu.html"
+        ],
+        "createdAt": "2026-11-27T19:58:10.000Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction (bsd = local alias for Big Shoulders Display)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "long cang",
+        "files": [
+          "设计世界/样张/srcx/05-liangtong.html"
+        ],
+        "createdAt": "2026-11-27T20:00:22.503Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "overpass mono",
+        "files": [
+          "设计世界/样张/srcx/05-liangtong.html"
+        ],
+        "createdAt": "2026-11-27T20:00:22.725Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "lexend exa",
+        "files": [
+          "设计世界/样张/srcx/06-quanjing.html"
+        ],
+        "createdAt": "2026-11-28T06:00:24.372Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "noto sans sc",
+        "files": [
+          "设计世界/样张/srcx/06-quanjing.html"
+        ],
+        "createdAt": "2026-11-28T06:00:24.562Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "b612",
+        "files": [
+          "设计世界/样张/srcx/07-anchang.html"
+        ],
+        "createdAt": "2026-11-28T06:00:24.752Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "archivo",
+        "files": [
+          "设计世界/样张/srcx/09-guji.html"
+        ],
+        "createdAt": "2026-11-28T06:00:24.931Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "archivo narrow",
+        "files": [
+          "设计世界/样张/srcx/09-guji.html"
+        ],
+        "createdAt": "2026-11-28T06:00:25.117Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "noto sans sc",
+        "files": [
+          "设计世界/样张/srcx/09-guji.html"
+        ],
+        "createdAt": "2026-11-28T06:00:25.306Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "dm serif display",
+        "files": [
+          "设计世界/样张/srcx/10-yingguang.html"
+        ],
+        "createdAt": "2026-11-28T06:00:25.495Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "dm sans",
+        "files": [
+          "设计世界/样张/srcx/10-yingguang.html"
+        ],
+        "createdAt": "2026-11-28T06:00:25.682Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "设计世界/样张/srcx/07-anchang.html"
+        ],
+        "createdAt": "2026-11-28T06:00:25.877Z",
+        "reason": "/new-world sample (srcx): tight 3px/11px halo only on lit annunciator legends, the physical look of a backlit cockpit lamp the direction is built from; unlit legends carry no glow"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "设计世界/样张/srcx/09-guji.html"
+        ],
+        "createdAt": "2026-11-28T06:00:26.066Z",
+        "reason": "/new-world sample (srcx): the glow is the small red step LED above each key and the moving playhead LED, i.e. the drum machine's own lamps; panels and digits carry no glow"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "设计世界/样张/srcx/06-quanjing.html"
+        ],
+        "createdAt": "2026-11-28T06:00:26.253Z",
+        "reason": "/new-world sample (srcx): #E7E6E1 is the near-neutral grey-white of the board game's white base box the direction borrows from, not a reflex warm off-white"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "设计世界/样张/srcx/06-quanjing.html"
+        ],
+        "createdAt": "2026-11-28T06:00:26.439Z",
+        "reason": "/new-world sample (srcx): the orange radial sits at opacity 0 and only pulses during the 最后一格 (last cell) warning on a light page; not a standing background wash"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "saira sc",
+        "files": [
+          "设计世界/样张/srcx/08-huangguang.html"
+        ],
+        "createdAt": "2026-11-28T06:21:58.370Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction (Saira SC = local alias for Saira)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "azeret mono",
+        "files": [
+          "设计世界/样张/srcx/11-jiantu.html"
+        ],
+        "createdAt": "2026-11-28T08:27:26.761Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "michroma",
+        "files": [
+          "设计世界/样张/srcx/11-jiantu.html"
+        ],
+        "createdAt": "2026-11-28T08:27:26.949Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "sora",
+        "files": [
+          "设计世界/样张/srcx/12-fengdong.html"
+        ],
+        "createdAt": "2026-11-28T08:27:35.831Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "b612",
+        "files": [
+          "设计世界/样张/srcx/13-feichuan.html"
+        ],
+        "createdAt": "2026-11-28T11:00:06.137Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "martian mono",
+        "files": [
+          "设计世界/样张/srcx/13-feichuan.html"
+        ],
+        "createdAt": "2026-11-28T11:00:06.326Z",
+        "reason": "/new-world sample for a new sub-site world (srcx); root DESIGN.md governs only the town, fonts are the sample's own direction"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "b612",
+        "files": [
+          "设计世界/定稿/srcx/13-feichuan.html"
+        ],
+        "createdAt": "2026-11-28T14:56:57.265Z",
+        "reason": "Archived approved /new-world sample; it sits under the town's root DESIGN.md, its own rules are src/srcx/DESIGN.md"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "martian mono",
+        "files": [
+          "设计世界/定稿/srcx/13-feichuan.html"
+        ],
+        "createdAt": "2026-11-28T14:56:57.465Z",
+        "reason": "Archived approved /new-world sample; it sits under the town's root DESIGN.md, its own rules are src/srcx/DESIGN.md"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/srcx/judge/judge.css"
+        ],
+        "createdAt": "2026-11-29T01:31:29.338Z",
+        "reason": "srcx judge page: the 7px inset bottom shadow on .guard-cover is the orange guard's moulded lower lip (the guard part from the approved sample 13, src/srcx/DESIGN.md), not a decorative accent bar on a card"
       }
     ]
   }

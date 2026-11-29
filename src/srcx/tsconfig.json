@@ -1,0 +1,19 @@
+{
+  // 「双人成行」网页部分（大屏、主控台、单机模式同步）的类型检查。打包由 Vite 完成，见根目录 vite.config.js。
+  // 规则引擎有自己更严的设置（src/srcx/engine/tsconfig.json：不许碰 DOM）。
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "types": ["vite/client"]
+  },
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["engine/test/**", "engine/env.d.ts"]
+}
