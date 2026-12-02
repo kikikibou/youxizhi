@@ -12,6 +12,9 @@ import { U } from './paint.js';
  *    little wobbly and broken, in a graphite grey, like pencil under a wash;
  *  - a watercolour finish: washes darken a little at their edges, pigment
  *    settles into the paper's tooth;
+ *  - the lettering, drawn sharp at the screen's own resolution in a pass of
+ *    its own (tText; as the site draws it, World.renderText), laid in over
+ *    the lines;
  *  - the glow round the lamp's lens, a light grade and a soft vignette.
  */
 
@@ -26,6 +29,7 @@ uniform sampler2D tOther;
 uniform sampler2D tMask;
 uniform sampler2D tNormal;
 uniform sampler2D tDepth;
+uniform sampler2D tText;  // the lettering, premultiplied, at the screen's resolution
 uniform sampler2D uBrush;
 uniform vec2 uRes;
 uniform float uNear;
@@ -44,6 +48,7 @@ uniform float uSplitOn;   // the debate page's split line, drawn over the pictur
 uniform vec2 uSplitO;     // a point on it (aspect NDC)
 uniform vec2 uSplitD;     // its direction
 uniform vec3 uSplitCol;
+uniform float uPaper;     // 0: no paper grain or vignette (the site's 颗粒/暗角 switch)
 varying vec2 vUv;
 
 float viewZ(vec2 uv) {
@@ -113,6 +118,10 @@ void main() {
     col = mix(col, ink, e * mix(0.4, 0.34, uAloof) * uInk);
   }
 
+  // the lettering, over the lines
+  vec4 t = texture2D(tText, vUv);
+  col = col * (1.0 - t.a) + t.rgb;
+
   // the lamp's lens: a soft glow (over the lines, as light is)
   if (uGlowK > 0.0) {
     vec2 d = (vUv * uRes - uGlowPos) / uGlowR;
@@ -137,7 +146,7 @@ void main() {
   col = mix(col, col * vec3(0.97, 1.0, 1.04) * 1.03, uAloof);
   // paper: grain and a faint tooth, the pigment settling more in the darks
   vec3 paper = texture2D(uBrush, vUv * uRes / 380.0 + 0.5).rgb;
-  col *= 0.985 + ((paper.b - 0.5) * 0.05 + (paper.g - 0.5) * 0.02) * (0.6 + 0.8 * (1.0 - l)) * (0.6 + 0.4 * uWet);
+  col *= 1.0 + (-0.015 + ((paper.b - 0.5) * 0.05 + (paper.g - 0.5) * 0.02) * (0.6 + 0.8 * (1.0 - l)) * (0.6 + 0.4 * uWet)) * uPaper;
   // the light changing: the bright parts swell a little (the site's bloom haze)
   if (uHaze > 0.0) {
     float lb = dot(col, vec3(0.299, 0.587, 0.114));
@@ -145,7 +154,7 @@ void main() {
   }
   // vignette
   vec2 v = vUv - 0.5;
-  col *= 1.0 - dot(v, v) * 0.22 * (1.0 - uAloof);
+  col *= 1.0 - dot(v, v) * 0.22 * (1.0 - uAloof) * uPaper;
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
@@ -154,7 +163,7 @@ export class Post {
   constructor(renderer, { samples = 4 } = {}) {
     this.renderer = renderer;
     this.samples = samples;
-    this.color = new THREE.WebGLRenderTarget(2, 2, { samples, type: THREE.UnsignedByteType });
+    this.color = this.makeColor(samples);
     this.other = new THREE.WebGLRenderTarget(2, 2, { samples, type: THREE.UnsignedByteType });
     this.mask = new THREE.WebGLRenderTarget(2, 2, { samples, depthBuffer: false });
     this.normal = this.makeNormal();
@@ -168,6 +177,7 @@ export class Post {
         tMask: { value: this.mask.texture },
         tNormal: { value: this.normal.texture },
         tDepth: { value: this.normal.depthTexture },
+        tText: { value: null },
         uBrush: U.uBrush,
         uRes: { value: new THREE.Vector2(2, 2) },
         uNear: { value: 0.1 },
@@ -186,6 +196,7 @@ export class Post {
         uSplitO: { value: new THREE.Vector2() },
         uSplitD: { value: new THREE.Vector2(0, 1) },
         uSplitCol: { value: new THREE.Color(0xf2545b) },
+        uPaper: { value: 1 },
       },
       depthTest: false,
       depthWrite: false,
@@ -198,6 +209,18 @@ export class Post {
     this.ink = true;
     this.swap = [];
     this.size = new THREE.Vector2(2, 2);
+    this.masked = false; // (whether the mask holds anything: cleared once the reveal is gone)
+    this.other.resolveDepthBuffer = this.mask.resolveDepthBuffer = false;
+  }
+
+  /**
+   * The picture's target; its depth kept (resolved from the samples), for
+   * the sharp lettering to hide behind what stands in front of it (CRISP).
+   */
+  makeColor(samples) {
+    const rt = new THREE.WebGLRenderTarget(2, 2, { samples, type: THREE.UnsignedByteType, depthTexture: new THREE.DepthTexture(2, 2) });
+    rt.depthTexture.type = THREE.UnsignedIntType;
+    return rt;
   }
 
   /**
@@ -215,9 +238,14 @@ export class Post {
     if (samples !== undefined && samples !== this.samples) {
       this.samples = samples;
       for (const k of ['color', 'other', 'mask']) {
+        this[k].depthTexture?.dispose();
         this[k].dispose();
-        this[k] = new THREE.WebGLRenderTarget(w, h, k === 'mask' ? { samples, depthBuffer: false } : { samples, type: THREE.UnsignedByteType });
       }
+      this.color = this.makeColor(samples);
+      this.other = new THREE.WebGLRenderTarget(w, h, { samples, type: THREE.UnsignedByteType });
+      this.mask = new THREE.WebGLRenderTarget(w, h, { samples, depthBuffer: false });
+      this.other.resolveDepthBuffer = this.mask.resolveDepthBuffer = false;
+      this.masked = true; // (a fresh target: cleared on the next frame without a reveal)
       this.mat.uniforms.tColor.value = this.color.texture;
       this.mat.uniforms.tOther.value = this.other.texture;
       this.mat.uniforms.tMask.value = this.mask.texture;
@@ -246,12 +274,27 @@ export class Post {
    * screen), main(), other() } where main/other set the shared uniforms to
    * each time of day.
    */
-  render(scene, camera, beam = null) {
+  /** Clear the reveal mask (nothing revealed: the lettering reads it too). */
+  clearMask() {
+    const r = this.renderer;
+    const clear = r.getClearColor(new THREE.Color());
+    const alpha = r.getClearAlpha();
+    r.setClearColor(0x000000, 0);
+    r.setRenderTarget(this.mask);
+    r.clear();
+    r.setClearColor(clear, alpha);
+    this.masked = false;
+  }
+
+  /** `before`: called just before the finishing pass (the lettering's own pass, see WorldB.renderText). */
+  render(scene, camera, beam = null, before = null) {
     const r = this.renderer;
     const u = this.mat.uniforms;
     u.uBeam.value = 0;
     const on = beam && beam.box;
+    if (!on && this.masked) this.clearMask();
     if (on) {
+      this.masked = true;
       // the mask first (the lettering reads it to change colour in the beam):
       // white where the other time of day shows
       const clear = r.getClearColor(new THREE.Color());
@@ -306,6 +349,7 @@ export class Post {
     u.uNear.value = camera.near;
     u.uFar.value = camera.far;
     u.uInk.value = this.ink ? 1 : 0;
+    before?.();
     r.setRenderTarget(null);
     r.render(this.qScene, this.qCam);
   }

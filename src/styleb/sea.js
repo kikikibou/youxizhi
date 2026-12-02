@@ -1,6 +1,6 @@
 import './cm.js';
 import * as THREE from 'three';
-import { SEA } from '../../three/sea.js';
+import { SEA } from '../three/sea.js';
 import { U } from './paint.js';
 
 /*

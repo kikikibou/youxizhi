@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 /*
  * Style B ("hand-painted"): every surface is shaded by our own shaders, in
- * display colours (no colour management, see main.js), so a hex value here is
+ * display colours (no colour management, see cm.js), so a hex value here is
  * what reaches the screen. Light is a warm key and a cool, lavender fill: a
  * lit side and a shadow side in a few flat tones, the edge between them
  * wandering with the brush strokes, as a background painter would lay it.
@@ -248,7 +248,7 @@ export const U = {
   uPaving: { value: new THREE.Color() },
   uSea: { value: new THREE.Color() },
   uShadowK: { value: 1 },
-  // The manner: 0 hand-painted, 1 detached (still, flat, white, empty; see main.js)
+  // The manner: 0 hand-painted, 1 detached (still, flat, white, empty; see WorldB.js)
   uAloof: { value: 0 },
   // The walls' surface: 0 tiles (running bond), 1 plain render, 2 large
   // panels, 3 board-formed concrete, 4 fair-faced concrete with tie holes
@@ -258,7 +258,7 @@ export const U = {
   uGlassHi: { value: new THREE.Color() },
   uRoom: { value: new THREE.Color() },
   uTone: { value: 0 }, // 0 = tone b's material colours, 1 = tone a's
-  uElev: { value: 0.78 }, // the sun's height (rad); its heading follows the camera (main.js)
+  uElev: { value: 0.78 }, // the sun's height (rad); its heading follows the camera (WorldB.js)
   uHalo: { value: new THREE.Color() },
   uLayer: { value: 0 }, // the site's soft cloud layers in the sky
   uPuffs: { value: 1 }, // the sample's cumulus
@@ -655,7 +655,7 @@ export function buildingMaterials() {
     gold: solidMaterial(0xe0ad55),
     bone: solidMaterial(0xece4d2),
     padLight: solidMaterial(0xf3d79a, 2, { glow: 0xffd27a, glowDay: 0.2 }),
-    // (placeholders: the builder's own low-poly trees are swapped for painted ones, see main.js)
+    // (placeholders: the builder's own low-poly trees are swapped for painted ones, see WorldB.js)
     leaf: solidMaterial(0x3c6e57),
     // the 问答 page's frosted and lit panes (its low wing's maze relief)
     skyWin: solidMaterial(0xc9c4c4, 0, { colorA: 0xd4c8c6 }),

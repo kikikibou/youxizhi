@@ -1,7 +1,7 @@
 import './cm.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { inSea } from '../../three/sea.js';
+import { inSea } from '../three/sea.js';
 import { solidMaterial } from './paint.js';
 
 /*

@@ -18,6 +18,7 @@ import shade from './fonts/loader/shade.woff2?url';
 import './style.css';
 
 import { paletteById, paletteCss, initialPaletteId } from './palettes.js';
+import { STYLE, pickStyle } from './three/style.js';
 
 // The Chinese fonts set the middle dot (·) a full em wide, which leaves wide
 // gaps round it in Chinese copy; 'Latin Dot' (first in --cn, style.css) sets
@@ -85,5 +86,14 @@ paletteStyle.id = 'palette-css';
 paletteStyle.textContent = paletteCss(paletteById(initialPaletteId()));
 document.head.appendChild(paletteStyle);
 
-// The 3D app (and three.js) loads after this, behind the loading screen.
-import('./app.js');
+// The 3D app (and three.js) loads after this, behind the loading screen:
+// first the town's world in the look chosen (style.js), then the app that
+// drives it. (Style B turns three.js's colour management off before any of
+// its modules makes a colour: cm.js first.)
+STYLE.id = pickStyle();
+document.documentElement.dataset.style = STYLE.id;
+const loadWorld = STYLE.id === 'b' ? import('./styleb/cm.js').then(() => import('./styleb/WorldB.js')) : import('./three/World.js');
+loadWorld.then((m) => {
+  STYLE.World = m.World;
+  return import('./app.js');
+});

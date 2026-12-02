@@ -26,7 +26,7 @@ export default defineConfig({
         dbtk: 'dbtk/index.html',
         // 大辩题库的后台：站主审核投稿（口令在后端）
         dbtkAdmin: 'dbtk/admin.html',
-        // 风格 B 小样（手绘动画背景）：不挂在网站上，不给搜索引擎
+        // 风格 B 小样的旧地址：现在跳到主站的 ?style=b（风格 B 已搬进主站，见 src/three/style.js）
         labB: 'lab/b/index.html',
       },
     },

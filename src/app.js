@@ -1,5 +1,5 @@
 import { PAGES } from './pages.js';
-import { World } from './three/World.js';
+import { STYLE } from './three/style.js';
 import { renderNav, renderPages, renderFooter, Drawer, passHtml, foldCoverHtml } from './ui.js';
 import { foldMap } from './foldmap.js';
 import { inkWash } from './inkwash.js';
@@ -24,7 +24,8 @@ const drawer = new Drawer($('#drawer'));
 renderNav(PAGES, nav);
 renderPages(PAGES, stage);
 
-const world = new World($('#gl'), PAGES);
+// (the town in the look main.js chose: World.js, or style B's WorldB.js)
+const world = new STYLE.World($('#gl'), PAGES);
 // The poems' letters drawn again over the 3D frame, so they change colour
 // inside the reveal like the 3D titles (poemink.js).
 const poemInk = new PoemInk([...stage.querySelectorAll('.page')]);

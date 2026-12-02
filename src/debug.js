@@ -2,8 +2,11 @@
  * Debug panel: frame rate, GPU time, resolution, and quality switches.
  * Loaded only when the site is opened with ?debug (see app.js); the choices
  * are remembered on this device so a reload keeps them. ` (backquote) folds it.
+ * At the top, the town's look: A (the site's own) or B (hand-painted, on
+ * trial; switching loads the site again), and in B its own options.
  */
 import { QUALITY_DEFAULTS, loadQuality, saveQuality } from './three/perf.js';
+import { STYLE, switchStyle } from './three/style.js';
 
 const CSS = `
 .dbg { position: fixed; left: 12px; bottom: 72px; z-index: 60; width: 272px; max-width: calc(100vw - 24px);
@@ -35,6 +38,11 @@ const CSS = `
 .dbg-foot { display: flex; gap: 6px; margin-top: 8px; }
 .dbg-legend { display: flex; gap: 10px; opacity: 0.7; font-size: 10px; }
 .dbg-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px; vertical-align: -1px; }
+.dbg-style { margin-top: 2px; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
+.dbg-style .dbg-row:first-child { margin-top: 4px; }
+.dbg-style .dbg-row { display: grid; grid-template-columns: 34px 1fr; align-items: baseline; gap: 6px; margin-top: 5px; }
+.dbg-style .dbg-row > span { margin: 0; }
+.dbg-body { max-height: calc(100vh - 150px); overflow: auto; }
 `;
 
 // (shares of the highest resolution, World.maxPixelRatio; the 画质 menu
@@ -52,6 +60,10 @@ const CAPS = [
   [0, '不限'],
   [60, '60'],
   [30, '30'],
+];
+const STYLES = [
+  ['a', 'A 原版'],
+  ['b', 'B 手绘'],
 ];
 const TOGGLES = [
   ['shadows', '阴影'],
@@ -80,6 +92,7 @@ export function mountDebug(world) {
       <span class="dbg-fold">▾</span>
     </div>
     <div class="dbg-body">
+      <div class="dbg-style"><div class="dbg-row"><span>风格</span><div class="dbg-seg" data-style></div></div></div>
       <canvas width="252" height="46"></canvas>
       <div class="dbg-legend"><span><i style="background:#7fd18b"></i>帧间隔</span><span><i style="background:#ffb070"></i>GPU</span><span>线：60 / 30 fps</span></div>
       <div class="dbg-stats"></div>
@@ -115,6 +128,37 @@ export function mountDebug(world) {
       box.appendChild(b);
     }
   }
+  // The look: A or B (switching loads the site again); in B, its own options.
+  const styleBox = $('.dbg-style');
+  const styleSeg = $('[data-style]');
+  for (const [v, label] of STYLES) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.title = '切换后重新载入';
+    b.classList.toggle('is-on', v === STYLE.id);
+    b.addEventListener('click', () => v !== STYLE.id && switchStyle(v));
+    styleSeg.appendChild(b);
+  }
+  const bRows = [];
+  for (const [k, label, opts] of world.styleOptions || []) {
+    const row = document.createElement('div');
+    row.className = 'dbg-row';
+    row.innerHTML = `<span>${label}</span><div class="dbg-seg"></div>`;
+    for (const [v, name] of opts) {
+      const b = document.createElement('button');
+      b.textContent = name;
+      b.addEventListener('click', () => {
+        world.setStyleB({ [k]: v });
+        syncB();
+      });
+      row.lastChild.appendChild(b);
+      bRows.push([k, v, b]);
+    }
+    styleBox.appendChild(row);
+  }
+  const syncB = () => bRows.forEach(([k, v, b]) => b.classList.toggle('is-on', world.b[k] === v));
+  syncB();
+
   const toggles = $('.dbg-toggles');
   for (const [k, label] of TOGGLES) {
     const l = document.createElement('label');
@@ -151,6 +195,8 @@ export function mountDebug(world) {
   el.querySelector('[data-act="reset"]').addEventListener('click', () => {
     world.setQuality({ ...QUALITY_DEFAULTS });
     saveQuality(world.quality);
+    world.resetStyleB?.();
+    syncB();
     sync();
   });
 
@@ -162,6 +208,7 @@ export function mountDebug(world) {
       `GPU ${p.gpuMs == null ? '无法计时' : p.gpuMs.toFixed(1) + ' ms'}，显示器约 ${Math.round(p.refreshHz)} Hz`,
       `分辨率 ${Math.round(world.scaleNow * 100)}%，像素比 ${world.pixelRatio.toFixed(2)}（屏幕 ${world.dpr}），3D ${size.x}×${size.y}`,
       `绘制 ${p.calls} 次，${(p.triangles / 1e6).toFixed(2)} M 三角形`,
+      `风格 ${STYLE.id.toUpperCase()}${world.b ? ` ${JSON.stringify(world.b)}` : ''}`,
       `设置 ${JSON.stringify(world.quality)}`,
       `浏览器 ${navigator.userAgent}`,
       ...p.log.map((l) => `${l.t.toFixed(1)}s ${l.msg}`),
