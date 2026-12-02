@@ -18,12 +18,15 @@ import { BUILDERS } from '../../three/buildings.js';
 import { PaperPlane } from '../../three/props.js';
 import { SlideDevice, RibbonDevice, BeaconDevice } from '../../three/devices.js';
 import { Ribbon } from '../../three/props.js';
-import { buildDetails, rng } from '../../three/details.js';
+import { buildDetails, rng, mazeRoute, mazeChest } from '../../three/details.js';
+import { createRoute } from '../../three/route.js';
+import { createChest } from '../../three/chest.js';
+import { PoemInk } from '../../poemink.js';
 import { TextBlock, buildCluster, loadFonts, setTextColors, MASK } from '../../three/typography.js';
 import { PAGES } from '../../pages.js';
 import { paletteById, paletteCss } from '../../palettes.js';
-import { renderNav, renderPages, renderFooter } from '../../ui.js';
-import { TONES, U, applyLook, buildingMaterials } from './paint.js';
+import { renderNav, renderPages, renderFooter, passHtml } from '../../ui.js';
+import { TONES, U, applyLook, buildingMaterials, solidMaterial } from './paint.js';
 import { brushTexture, leafTexture, ivyTexture } from './textures.js';
 import { createSky, createClouds, createHorizon } from './sky.js';
 import { createFoliage, createIvy, createDrift } from './foliage.js';
@@ -198,12 +201,17 @@ renderer.shadowMap.autoUpdate = false;
 
 const QUALITY = {
   high: { pr: 2, samples: 4, shadow: 2048, grass: 1, leaves: 1 },
-  mid: { pr: 1.25, samples: 2, shadow: 1024, grass: 0.55, leaves: 0.8 },
+  // (mid: the screen's own resolution, as high: drawn coarser and stretched,
+  // edges and lines looked jagged; 2x antialiasing instead of 4x)
+  mid: { pr: 2, samples: 2, shadow: 1024, grass: 0.55, leaves: 0.8 },
   low: { pr: 1, samples: 0, shadow: 1024, grass: 0.3, leaves: 0.6 },
 };
 const phone = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
 // (a computer starts at high, a phone at mid)
 let quality = params.get('q') in QUALITY ? params.get('q') : phone ? 'mid' : 'high';
+// (for measuring: ?pr= ?samples= ?shadow= ?grass= ?leaves= override the quality's own)
+for (const k of ['pr', 'samples', 'shadow', 'grass', 'leaves']) if (params.has(k)) for (const q of Object.values(QUALITY)) q[k] = +params.get(k);
+if (params.get('ink') === '0') queueMicrotask(() => (post.ink = false));
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.3, 2000);
@@ -302,12 +310,11 @@ for (const id of LAB_IDS) {
     if (o.isMesh) o.castShadow = o.receiveShadow = true;
   });
   group.add(building);
-  // The site's planting round the building: kept for the 问答 page (its hedge
-  // maze) and the 消遣 page (balloons, bunting, flowers); the other pages have
-  // painted shrubs of their own instead. (Built for every page all the same,
-  // so the shared random sequence runs as on the site.)
+  // The site's own planting round each building (details.js: flower boxes,
+  // planters, beds, the 问答 maze, the 消遣 balloons and bunting, the roof
+  // round the helipad...), painted in the leaf tones, as on the site.
   const details = buildDetails({ page }, { R: detailR, mats });
-  if (details && (id === 'puzzle' || id === 'games' || id === 'about')) {
+  if (details) {
     details.traverse((o) => {
       if (o.isMesh) o.receiveShadow = true;
     });
@@ -638,6 +645,33 @@ for (const id of LAB_IDS) {
     site.plane.mesh.userData.maskMaterial = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
     group.add(site.plane.mesh);
   }
+  // A close-up's route on the ground (the way through the 问答 hedge maze) and
+  // its hidden chest, as World.buildSites; there only at the close-up.
+  site.routes = [];
+  site.chests = [];
+  site.grounds = [];
+  for (const card of page.cards) {
+    if (card.spot?.route === 'maze') {
+      const [x, , z] = card.spot.dive;
+      const route = createRoute(mazeRoute([x, z + 0.35]));
+      group.add(route.group);
+      site.routes.push({ spot: card.spot, route, t: 0, speed: 0 });
+    }
+    if (card.spot?.chest === 'maze') {
+      const chest = createChest(mats);
+      // (its wood and iron painted like the rest; the gold and gems keep their glow)
+      chest.group.traverse((o) => {
+        const m = o.material;
+        if (o.isMesh && m?.isMeshStandardMaterial && m.emissive.getHex() === 0) o.material = solidMaterial(m.color.getHex());
+      });
+      const at = mazeChest();
+      chest.group.position.set(at.x, 0.035, at.z);
+      chest.group.rotation.y = at.rotY;
+      chest.group.visible = false;
+      group.add(chest.group);
+      site.chests.push({ spot: card.spot, chest });
+    }
+  }
   sites.push(site);
 }
 
@@ -684,6 +718,7 @@ const lettered = (async () => {
     { t: s.sc.cluster.of || '', f: 'display' },
     { t: s.sc.cluster.caps || '', f: 'caps' },
     { t: (s.sc.cluster.script || '') + (s.sc.cluster.decor || ''), f: 'script' },
+    ...s.page.cards.flatMap((c) => c.spot?.ground?.items || []),
   ]);
   await loadFonts(all);
   const aniso = renderer.capabilities.getMaxAnisotropy();
@@ -703,6 +738,26 @@ const lettered = (async () => {
       mm.uniforms.map.value = b.material.uniforms.map.value;
       mm.depthTest = b.material.depthTest;
       b.mesh.userData.maskMaterial = mm;
+    }
+  }
+  // Lettering laid flat on the ground round a card's close-up (spot.ground),
+  // shown only while the camera is there, as on the site.
+  for (const s of sites) {
+    for (const card of s.page.cards) {
+      const gr = card.spot?.ground;
+      if (!gr) continue;
+      const holder = new THREE.Group();
+      const blocks = gr.items.map((it) => {
+        const b = new TextBlock({ ...it, p: [it.at[0], 0, -it.at[1]], r: [-Math.PI / 2, 0, it.turn || 0] }, aniso);
+        if (it.under) b.mesh.renderOrder = 5;
+        const mm = LETTER_MASK.clone();
+        mm.uniforms.map.value = b.material.uniforms.map.value;
+        b.mesh.userData.maskMaterial = mm;
+        holder.add(b.mesh);
+        return b;
+      });
+      s.group.add(holder);
+      s.grounds.push({ spot: card.spot, ground: gr, group: holder, blocks, shown: 0 });
     }
   }
   fitClusters();
@@ -760,6 +815,7 @@ function fly(from, to, mid, duration) {
   });
 }
 function flyTo(k, duration = 2.8) {
+  closeUp = null; // (back from a close-up, if the camera was at one)
   const to = sites[k].view;
   const from = { pos: basePos.clone(), quat: baseQuat.clone(), fov: baseFov };
   const mid = from.pos.clone().add(to.pos).multiplyScalar(0.5);
@@ -780,6 +836,80 @@ function intro(k) {
   return flyTo(k, 3.6);
 }
 const progress = () => (flight ? flight.t : 1);
+
+let closeUp = null; // { spot, k (site), tall, cabin, ride, last }
+function closeUpFor(k, spot) {
+  const tall = camera.aspect < 0.9 && !!spot.portrait;
+  const prev = closeUp?.spot === spot ? closeUp : null;
+  const wheel = sites[k].building.userData.wheel;
+  const cabin = spot.ride ? (prev?.cabin ?? wheel.nearest(spot.ride.start, time)) : -1;
+  return (closeUp = { spot, k, tall, cabin, ride: !!spot.ride, last: null });
+}
+function rideOrigin(c, out) {
+  return c.ride ? sites[c.k].building.userData.wheel.cabinAt(c.cabin, time, out) : null;
+}
+// (a view in a site's frame, from an origin in it: a ride's cabin)
+function viewAt(group, v, origin) {
+  const pos = new THREE.Vector3(...v.pos);
+  const target = new THREE.Vector3(...v.target);
+  if (origin) {
+    pos.add(origin);
+    target.add(origin);
+  }
+  group.localToWorld(pos);
+  group.localToWorld(target);
+  const quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, target, UP));
+  quat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), v.roll || 0));
+  return { pos, quat, fov: v.fov };
+}
+function spotView(c) {
+  return viewAt(sites[c.k].group, c.tall ? c.spot.portrait : c.spot.view, rideOrigin(c, new THREE.Vector3()));
+}
+function diveTarget(c) {
+  const v = new THREE.Vector3(...c.spot.dive);
+  if (c.ride) v.add(rideOrigin(c, new THREE.Vector3()));
+  return sites[c.k].group.localToWorld(v);
+}
+// At a ride's close-up the camera moves with its cabin (World.followRide).
+const rideNow = new THREE.Vector3();
+const rideStep = new THREE.Vector3();
+function followRide() {
+  const c = closeUp;
+  if (!c?.ride) return;
+  const now = sites[c.k].group.localToWorld(rideOrigin(c, rideNow));
+  const d = c.last ? rideStep.copy(now).sub(c.last) : rideStep.set(0, 0, 0);
+  c.last = (c.last || new THREE.Vector3()).copy(now);
+  const f = flight;
+  if (!f) basePos.add(d);
+  else if (f.carry) {
+    f.from.pos.addScaledVector(d, f.carry[0]);
+    f.mid.addScaledVector(d, f.carry[1]);
+    f.to.pos.addScaledVector(d, f.carry[2]);
+  }
+}
+function flyToSpot(k, spot, duration = 3.4) {
+  const c = closeUpFor(k, spot);
+  const to = spotView(c);
+  const from = { pos: basePos.clone(), quat: baseQuat.clone(), fov: baseFov };
+  const mid = from.pos.clone().lerp(to.pos, 0.3);
+  mid.y = to.pos.y + 4;
+  const fl = fly(from, to, mid, duration);
+  flight.carry = [0, 0.5, 1];
+  return fl;
+}
+function dive(duration = 1.5) {
+  const c = closeUp;
+  const from = { pos: basePos.clone(), quat: baseQuat.clone(), fov: baseFov };
+  const target = diveTarget(c);
+  const g = sites[c.k].group;
+  const pos = c.spot.diveAt ? g.localToWorld(new THREE.Vector3(...c.spot.diveAt)) : from.pos.clone().sub(target).setLength(2.6).add(target);
+  const quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, target, UP));
+  const to = { pos, quat, fov: baseFov - 6 };
+  const mid = c.spot.diveVia ? g.localToWorld(new THREE.Vector3(...c.spot.diveVia)) : from.pos.clone().lerp(pos, 0.5);
+  const fl = fly(from, to, mid, duration);
+  flight.carry = [1, 1, 1];
+  return fl;
+}
 function adaptFov(fov) {
   const ref = 1.25;
   if (camera.aspect >= ref) return fov;
@@ -787,6 +917,7 @@ function adaptFov(fov) {
   return Math.min(THREE.MathUtils.radToDeg(half * 2), 92);
 }
 function updateCamera(dt, t) {
+  followRide();
   if (controls) {
     controls.update();
     if (camera.position.y < 0.6) camera.position.y = 0.6;
@@ -1011,7 +1142,7 @@ function frame(dt) {
   post.mat.uniforms.uSplitOn.value = 0;
   let lead = sites[0];
   sites.forEach((s, i) => {
-    const on = i === active && p > 0.62 ? 1 : 0;
+    const on = i === active && p > 0.62 && !closeUp ? 1 : 0;
     s.activity = damp(s.activity, on, on ? 2.6 : 5, dt);
     if (s.activity > lead.activity) lead = s;
     s.plane?.update(t);
@@ -1019,7 +1150,38 @@ function frame(dt) {
     if (s.building.userData.animate?.(t, dt, U.uNight.value, i === active)) sunMoved = true;
     s.update(t);
     s.setReveal(beamOn ? s.activity : 0);
-    s.texts.forEach((b, k) => b.update(dark, THREE.MathUtils.clamp(s.activity * 1.6 - k * 0.12, 0, 1)));
+    // (a close-up that looks at the building's own lettering keeps it lit: the 问答 door's sign)
+    const keep = i === active && closeUp?.spot.keepTexts;
+    s.texts.forEach((b, k) => b.update(dark, keep ? 1 : THREE.MathUtils.clamp(s.activity * 1.6 - k * 0.12, 0, 1)));
+    // its close-ups' route, chest and ground lettering
+    for (const r of s.routes) {
+      if (closeUp?.spot !== r.spot) r.speed = r.t = 0;
+      else if (r.speed) r.t = Math.min(1, r.t + dt * r.speed);
+      const e = r.t < 0.5 ? 2 * r.t * r.t : 1 - (-2 * r.t + 2) ** 2 / 2;
+      r.route.setProgress(e);
+    }
+    for (const c of s.chests) {
+      const here = closeUp?.spot === c.spot;
+      if (!here && c.chest.group.visible) c.chest.reset();
+      c.chest.group.visible = here;
+      if (!here) continue;
+      const px = post.size.y / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      if (c.chest.update(dt, t, U.uNight.value, px)) sunMoved = true;
+    }
+    for (const gr of s.grounds) {
+      const here = closeUp?.spot === gr.spot ? 1 : 0;
+      gr.shown = damp(gr.shown, here, here ? 1.1 : 3.5, dt);
+      const tall = (here ? closeUp.tall : camera.aspect < 0.9) && gr.ground.portrait;
+      const v = tall || gr.ground;
+      gr.group.position.set(v.p[0], 0.05, v.p[1]);
+      gr.group.rotation.y = v.r || 0;
+      gr.group.scale.setScalar(v.scale || 1);
+      gr.blocks.forEach((b, k) => {
+        const it = gr.ground.items[k];
+        const hide = tall && it.portrait === false;
+        b.update(dark, hide ? 0 : THREE.MathUtils.clamp(gr.shown * 1.8 - k * 0.12, 0, 1) * (it.alpha ?? 1));
+      });
+    }
   });
   // the leading site's own light glows: the lamp's lens (lit inside its own
   // beam by day, brightest at night), the clash point between the towers
@@ -1040,6 +1202,9 @@ function frame(dt) {
   renderer.shadowMap.needsUpdate = sunMoved || frameNo++ % 2 === 0;
   beam.box = beamOn && lead.activity > 0.002 ? lead.box(revealBox) : null;
   post.render(scene, camera, beam);
+  // the poems' letters, drawn over the frame through the same reveal, so
+  // they change colour inside it like the titles (poemink.js, as on the site)
+  poemInk?.render(renderer, dark);
 }
 
 /* ------------------------- the site's overlay --------------------------- */
@@ -1055,6 +1220,8 @@ const bottom = document.getElementById('bottom');
 renderNav(PAGES, nav);
 renderPages(PAGES, stage);
 const pageEls = [...stage.querySelectorAll('.page')];
+const poemInk = new PoemInk(pageEls);
+poemInk.setInk(scheme.ink);
 // (the pages made in style B stay in the sample; the others are the site's)
 nav.querySelectorAll('a').forEach((el) => {
   if (!LAB_IDS.includes(el.dataset.nav)) el.href = `/#/${el.dataset.nav}`;
@@ -1091,6 +1258,7 @@ function showPage(idx, delay) {
 function go(id, mode = 'fly') {
   const idx = PAGES.findIndex((p) => p.id === id);
   if (idx === current) return;
+  if (spot) dropSpot(); // (another page chosen from a close-up: fly there instead)
   const prev = current;
   current = idx;
   lastNav = performance.now();
@@ -1124,13 +1292,127 @@ function go(id, mode = 'fly') {
   }
   showPage(idx, delay);
 }
+const spotEl = document.getElementById('spot');
+let spot = null; // { k, idx, c, landed }
+function openSpot(c) {
+  if (!c?.spot) return;
+  const idx = current;
+  const k = sites.findIndex((x) => x.page === PAGES[idx]);
+  const s = (spot = { k, idx, c, landed: false });
+  const el = pageEls[idx];
+  if (el.contains(document.activeElement)) document.activeElement.blur();
+  el.classList.remove('is-in', 'is-settled');
+  el.inert = bottom.inert = true;
+  bottom.classList.add('is-swapping');
+  document.body.classList.add('is-spot');
+  // (the stub prints the card site's address: from this sample's own, not /lab/b/)
+  spotEl.innerHTML = passHtml(c).replaceAll(`${location.host}/lab/b/`, `${location.host}/`);
+  spotEl.setAttribute('aria-hidden', 'false');
+  lastNav = performance.now();
+  flyToSpot(k, c.spot).then(() => {
+    if (spot !== s || s.landed) return;
+    s.landed = true;
+    sites[k].building.userData.bin?.set(false);
+    spotEl.classList.add('is-open');
+  });
+}
+function dropSpot() {
+  spot = null;
+  pageEls.forEach((p) => (p.inert = false));
+  bottom.inert = false;
+  spotEl.classList.remove('is-open', 'is-boarding');
+  spotEl.setAttribute('aria-hidden', 'true');
+  if (spotEl.contains(document.activeElement)) document.activeElement.blur();
+  document.body.classList.remove('is-spot');
+  for (const s of sites) s.building.userData.bin?.set(false);
+}
+function closeSpot() {
+  if (!spot) return;
+  const { k, idx } = spot;
+  dropSpot();
+  lastNav = performance.now();
+  flyTo(k);
+  const delay = flight.duration * 1000;
+  setTimeout(() => {
+    if (current !== idx || spot) return;
+    renderFooter(PAGES[idx], bottom);
+    bottom.classList.remove('is-swapping');
+  }, delay * 0.7);
+  showPage(idx, delay * 0.62);
+}
+// 登机 / 上车 / 推门: the stub torn, the camera drops into the spot, and on to
+// the card's site. (The site's own leavings, the ink wash, the folded map, the
+// LED board, come with the move into the main site.)
+function board() {
+  if (!spot?.landed) return;
+  const s = spot;
+  s.landed = false;
+  spotEl.classList.add('is-boarding');
+  sites[s.k].building.userData.bin?.set(true);
+  if (s.c.spot.route) {
+    for (const r of sites[s.k].routes) if (r.spot === s.c.spot) (r.t = 0), (r.speed = 1 / 0.95);
+  }
+  setTimeout(() => {
+    if (spot !== s) return;
+    dive(s.c.spot.route ? 1.6 : 1.4).then(() => spot === s && (location.href = new URL(s.c.href, location.origin + '/').href));
+  }, s.c.spot.route ? 900 : 380);
+}
+spotEl.addEventListener('click', (e) => {
+  if (e.target.closest('.pass-back')) closeSpot();
+  const b = e.target.closest('.pass-board');
+  if (b && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+    e.preventDefault();
+    board();
+  }
+});
+// the cards: a close-up, another page, or the card's own site
+stage.addEventListener('click', (e) => {
+  const card = e.target.closest('.card');
+  if (!card || card.disabled || card.closest('.page') !== pageEls[current]) return;
+  if (card.dataset.go) location.hash = `#/${card.dataset.go}`;
+  else if (card.dataset.spot && !spot) openSpot(PAGES[current].cards[card.dataset.spot]);
+  else if (card.dataset.href) location.href = new URL(card.dataset.href, location.origin + '/').href;
+  else if (card.dataset.tool) location.href = `/#/${PAGES[current].id}`;
+});
+// ↑ / ↓: from a page up to its cards' close-ups in card order, and back down (as app.js climb)
+function climb(dir) {
+  if (performance.now() - lastNav < 900) return;
+  const ups = PAGES[current].cards.filter((c) => c.spot && c.ready);
+  const next = (spot ? ups.indexOf(spot.c) : -1) + dir;
+  if (next < -1 || next >= ups.length) return;
+  if (next === -1) return closeSpot();
+  if (spot) dropSpot();
+  openSpot(ups[next]);
+}
+// the chest in the maze opens to a click
+const ray = new THREE.Raycaster();
+function chestAt(x, y, poke = false) {
+  const c = closeUp && sites[closeUp.k].chests.find((ch) => ch.spot === closeUp.spot);
+  if (!c) return false;
+  ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
+  const on = ray.intersectObject(c.chest.hit, false).length > 0;
+  if (on && poke) c.chest.toggle();
+  return on;
+}
+canvas.addEventListener('pointermove', (e) => (canvas.style.cursor = spot?.landed && chestAt(e.clientX, e.clientY) ? 'pointer' : ''));
+canvas.addEventListener('click', (e) => spot?.landed && chestAt(e.clientX, e.clientY, true));
+// (the current page's own name in the nav also flies back down)
+nav.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-nav]');
+  if (spot && a && PAGES.findIndex((p) => p.id === a.dataset.nav) === current) {
+    e.preventDefault();
+    closeSpot();
+  }
+});
+
 function currentId() {
   const id = location.hash.replace(/^#\/?/, '');
   return LAB_IDS.includes(id) ? id : params.get('page') === 'debate' ? 'debate' : 'home';
 }
 addEventListener('hashchange', () => ready && go(currentId()));
 // ← → / the wheel / a swipe: the next page round (of the ones here)
-function step(dir) {
+function step(dir, keys = false) {
+  if (spot && !keys) return;
   if (performance.now() - lastNav < 1400) return;
   const i = LAB_IDS.indexOf(PAGES[current].id);
   location.hash = `#/${LAB_IDS[(i + dir + LAB_IDS.length) % LAB_IDS.length]}`;
@@ -1145,8 +1427,11 @@ addEventListener(
 );
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input, textarea')) return;
-  if (e.key === 'ArrowRight') step(1);
-  if (e.key === 'ArrowLeft') step(-1);
+  if (spot && e.key === 'Escape') return closeSpot();
+  if (e.key === 'ArrowRight') step(1, true);
+  if (e.key === 'ArrowLeft') step(-1, true);
+  if (e.key === 'ArrowUp') climb(1);
+  if (e.key === 'ArrowDown') climb(-1);
 });
 let touchX = null;
 addEventListener('touchstart', (e) => (touchX = e.touches[0].clientX), { passive: true });
@@ -1321,6 +1606,8 @@ window.__b = {
   setWall,
   go,
   jump: (id) => go(id, 'jump'),
+  openSpot: (n) => openSpot(PAGES[current].cards[n]),
+  closeSpot,
   step(n = 1, dt = 1 / 60) {
     for (let i = 0; i < n; i++) frame(dt);
   },

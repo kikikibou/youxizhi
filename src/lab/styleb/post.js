@@ -76,10 +76,12 @@ void main() {
   if (uInk > 0.0) {
     // the pencil wobbles a little along its line
     vec3 wob = texture2D(uBrush, vUv * uRes / 900.0).rgb;
-    vec2 uv = vUv + (wob.rg - 0.5) * px * 1.4 * (1.0 - uAloof);
+    // (read half a pixel over: each read blends four pixels, so a line's
+    // edge comes out graded, not stepped)
+    vec2 uv = vUv + (wob.rg - 0.5) * px * 1.4 * (1.0 - uAloof) + px * 0.5;
     vec4 nC = texture2D(tNormal, uv);
     float e = 0.0;
-    if (nC.a > 0.75) {
+    if (nC.a > 0.6) {
       float zC = viewZ(uv);
       vec3 n0 = nC.xyz * 2.0 - 1.0;
       float w = uLine;
@@ -89,9 +91,9 @@ void main() {
       for (int i = 0; i < 8; i++) {
         vec2 q = uv + offs[i] * px;
         vec4 nN = texture2D(tNormal, q);
-        if (nN.a < 0.25) {
-          e = max(e, 1.0); // against the sky
-        } else if (nN.a > 0.75) {
+        if (nN.a < 0.4) {
+          e = max(e, 1.0 - nN.a * 2.0); // against the sky (an edge pixel half sky: half a line)
+        } else if (nN.a > 0.6) {
           vec3 n1 = nN.xyz * 2.0 - 1.0;
           float zN = viewZ(q);
           e = max(e, smoothstep(0.2, 0.45, 1.0 - dot(n0, n1)));
@@ -100,7 +102,8 @@ void main() {
       }
       // thinner and fainter far off; broken here and there like a pencil line
       e *= 1.0 - smoothstep(90.0, 320.0, zC);
-      e *= mix(0.65 + 0.35 * smoothstep(0.35, 0.6, wob.b), 1.0, uAloof);
+      float brk = texture2D(uBrush, vUv * uRes / 2600.0 + 0.41).g;
+      e *= mix(0.6 + 0.4 * smoothstep(0.3, 0.6, brk), 1.0, uAloof);
     }
     // graphite: the local colour, darkened and greyed
     // a light graphite line, a little of the local colour darkened (lighter
@@ -154,8 +157,7 @@ export class Post {
     this.color = new THREE.WebGLRenderTarget(2, 2, { samples, type: THREE.UnsignedByteType });
     this.other = new THREE.WebGLRenderTarget(2, 2, { samples, type: THREE.UnsignedByteType });
     this.mask = new THREE.WebGLRenderTarget(2, 2, { samples, depthBuffer: false });
-    this.normal = new THREE.WebGLRenderTarget(2, 2, { depthTexture: new THREE.DepthTexture(2, 2) });
-    this.normal.depthTexture.type = THREE.UnsignedIntType;
+    this.normal = this.makeNormal();
     this.normalMat = new THREE.MeshNormalMaterial();
     this.mat = new THREE.ShaderMaterial({
       vertexShader: VERT,
@@ -196,6 +198,17 @@ export class Post {
     this.ink = true;
     this.swap = [];
     this.size = new THREE.Vector2(2, 2);
+  }
+
+  /**
+   * The normal + depth target for the lines. (Not multisampled: that cost
+   * as much as the rest of the lines; their edges are smoothed in the shader
+   * instead, by reading it between pixels, see FRAG.)
+   */
+  makeNormal() {
+    const rt = new THREE.WebGLRenderTarget(2, 2, { depthTexture: new THREE.DepthTexture(2, 2) });
+    rt.depthTexture.type = THREE.UnsignedIntType;
+    return rt;
   }
 
   setSize(w, h, samples) {

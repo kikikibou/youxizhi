@@ -205,7 +205,7 @@ const LOOKS_A = {
     cloudMid: c(0x977f94),
     cloudSh: c(0x624a64),
     night: 1,
-    leaf: [c(0x2a2136), c(0x363247), c(0x434c58), c(0x566e69), c(0x869a8d)],
+    leaf: [c(0x1b1527), c(0x252136), c(0x2f3543), c(0x3d4c4f), c(0x5f716a)],
     grassRoot: c(0x1a1424),
     grassTip: c(0x52605e),
     ground: c(0x343238),
@@ -314,6 +314,7 @@ uniform vec3 uSunDir;
 uniform vec3 uSun;
 uniform vec3 uShade;
 uniform vec3 uSkyTop;
+uniform vec3 uSkyMid;
 uniform vec3 uSkyHor;
 uniform vec3 uFog;
 uniform float uFogNear;
@@ -538,20 +539,37 @@ void main() {
   }
   col = paintLit(albedo, n, lit, br, p.y);
 #elif KIND == 1
-  // glass: a deep blue that lightens toward the top of each band of panes,
-  // two painted diagonal glints, the sky's colour along the top
-  float band = fract((p.x + p.z) * 0.16 + p.y * 0.22);
-  float glint = smoothstep(0.0, 0.025, band) * (1.0 - smoothstep(0.07, 0.1, band));
-  float glint2 = smoothstep(0.28, 0.3, band) * (1.0 - smoothstep(0.31, 0.33, band));
-  vec3 g = mix(uGlassLo, uGlassHi, clamp(0.55 + 0.5 * n.y + (br.r - 0.5) * 0.5, 0.0, 1.0));
-  g = mix(g, uSkyHor * 0.75, 0.18);
-  g += (glint * 0.42 + glint2 * 0.18) * mix(uSkyHor, uSun, 0.5) * mix(0.75, 1.0, lit);
-  // lit rooms at dusk: warm, painted in uneven patches
-  // (each pane of glass its own: lit or not; uLit says how many are, so dark
-  // glass stays mostly dark and the windows laid on it to be lit all glow)
-  float on = step(hash12(floor(vec2(p.x + p.z, p.y) / vec2(2.4, 3.6))), uLit);
-  vec3 room = mix(uRoom, mix(uRoom, vec3(1.0), 0.3), br.r);
-  col = mix(g, room, uNight * on * 0.9);
+  // glass: dark, the sky's colour coming into it at a glancing angle (so
+  // panes facing different ways differ, as the cube's modules do); a pane
+  // here and there catches the light in one or two painted strokes, each
+  // pane its own (a grid of 2.4 x 3.6 m panes along the facade)
+  vec3 V = normalize(cameraPosition - p);
+  float glance = pow(1.0 - clamp(abs(dot(V, n)), 0.0, 1.0), 2.0);
+  vec3 g = mix(uGlassLo, uGlassHi, clamp(0.45 + 0.35 * n.y + (br.r - 0.5) * 0.3, 0.0, 1.0));
+  g = mix(g, mix(uSkyMid, uSkyHor, 0.5) * 0.8, 0.1 + 0.4 * glance);
+  vec2 q = abs(n.x) > abs(n.z) ? vec2(p.z * sign(n.x), p.y) : vec2(-p.x * sign(n.z), p.y);
+  vec2 cell = floor(q / vec2(2.4, 3.6));
+  vec2 f = fract(q / vec2(2.4, 3.6));
+  // (by the way the facade faces, in eighths: on curved glass the normal
+  // turns from pixel to pixel, and hashing it scattered the strokes into grain)
+  float facing = floor(atan(n.z, n.x) * 1.27324 + 0.5);
+  float h1 = hash12(cell + vec2(facing * 17.0, abs(n.y) > 0.5 ? 5.0 : 0.0));
+  float h2 = hash12(cell * 1.7 + 3.1);
+  float d = f.x - f.y * 0.55 + 0.275; // across a diagonal stroke
+  float c0 = 0.2 + 0.6 * h2;
+  float w0 = 0.05 + 0.1 * fract(h1 * 7.3);
+  float aa = fwidth(d) * 1.2;
+  float stroke = smoothstep(w0 + aa, w0, abs(d - c0)) * step(0.5, h1);
+  float thin = smoothstep(0.022 + aa, 0.022, abs(d - c0 - w0 - 0.07)) * step(0.72, h1);
+  // (a stroke fades toward the pane's lower edge, as a reflection does)
+  float glint = (stroke * 0.32 + thin * 0.22) * smoothstep(0.0, 0.35, f.y);
+  g += glint * mix(uSkyHor, uSun, 0.55) * mix(0.7, 1.0, lit) * (1.0 - uNight * 0.8);
+  // lit rooms by night: every pane of a lit material (uLit 1), as on the
+  // site; each a slightly different warmth
+  vec3 room = mix(uRoom, mix(uRoom, vec3(1.0), 0.3), 0.3 + 0.5 * h2);
+  col = mix(g, room, uNight * uLit * 0.9);
+  // (the dark glass keeps a faint cool glow by night, as on the site)
+  col += vec3(0.27, 0.36, 0.55) * 0.08 * uNight * (1.0 - uLit);
 #elif KIND == 3
   // clipped hedges, cushions, grasses: the trees' leaf tones in flat patches,
   // dappled by small dabs; the piece's own shade (vertex colour) lifts its top
@@ -612,9 +630,11 @@ export function buildingMaterials() {
     whiteShade: solidMaterial(0xefe8dc, 0, { colorA: 0xf5e9df, white: 0.6 }),
     concrete: solidMaterial(0xcfc3b0, 0, { colorA: 0xd2bdb0 }),
     metal: solidMaterial(0x5d6673, 0, { colorA: 0x7b6f75 }),
-    glass: solidMaterial(0x24324a, 1, { lit: 0.5 }),
-    glassDark: solidMaterial(0x1b2638, 1, { lit: 0.12 }),
-    paneNight: solidMaterial(0x1b2638, 1, { lit: 0.9 }),
+    // (as the site's: glass lit all over by night, dark glass never, the
+    // windows laid on glass to be lit always)
+    glass: solidMaterial(0x24324a, 1, { lit: 1 }),
+    glassDark: solidMaterial(0x1b2638, 1, { lit: 0 }),
+    paneNight: solidMaterial(0x1b2638, 1, { lit: 1 }),
     // (tone a: the site's lit ground floors, ~#d9907e by day, ~#d8876b by night)
     warm: solidMaterial(0xc98f5c, 2, { glow: 0xffc27a, glowA: 0xe08c70, glowDay: 0.3, colorA: 0xe0907e }),
     strip: solidMaterial(0xffe1b0, 2, { glow: 0xfff0c8, glowA: 0xfff3d8, glowDay: 0.35, colorA: 0xfff1c4 }),

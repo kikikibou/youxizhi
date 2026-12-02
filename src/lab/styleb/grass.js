@@ -51,7 +51,8 @@ void main() {
   float joint = 1.0 - smoothstep(0.46, 0.49, max(f.x, f.y));
   vec3 pave = uPaving * (0.94 + 0.1 * br.r) * mix(0.82, 1.0, joint);
   float rr = length(p.xz) + (br2.g - 0.5) * 1.6 + (br.g - 0.5) * 0.5;
-  float onPave = smoothstep(uPaveR - 0.15, uPaveR + 0.15, rr) * (1.0 - smoothstep(98.0, 102.0, rr));
+  // (the lawn in the plaza's middle; paving from its rim outward, as the site's ground)
+  float onPave = smoothstep(uPaveR - 0.15, uPaveR + 0.15, rr);
   // (detached: a flat, even lawn, greyer)
   lawn = mix(lawn, uGround * mix(1.0, 0.95, onPave), uAloof * 0.7);
   lawn = mix(lawn, vec3(dot(lawn, vec3(0.299, 0.587, 0.114))) * vec3(0.95, 1.0, 0.98), 0.35 * uAloof);
