@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BUILDERS } from '../../three/buildings.js';
 import { PaperPlane } from '../../three/props.js';
-import { SlideDevice } from '../../three/devices.js';
+import { SlideDevice, RibbonDevice } from '../../three/devices.js';
 import { buildDetails, rng } from '../../three/details.js';
 import { TextBlock, buildCluster, loadFonts, setTextColors, MASK } from '../../three/typography.js';
 import { PAGES } from '../../pages.js';
@@ -31,7 +31,7 @@ import { Post } from './post.js';
 import { createSkyline } from './skyline.js';
 
 /*
- * Style B sample: the site's home, debate and quiz pages in a hand-painted look,
+ * Style B sample: the site's home, debate, quiz and games pages in a hand-painted look,
  * standing on the plaza where they stand on the site, seen and switched as on
  * the site (src/three/World.js, src/app.js): the same views, the same camera
  * flight between them, the same day / night change, the same overlay. Not
@@ -151,6 +151,33 @@ const SPECS = {
       { x0: -40, x1: 48, z0: 13, z1: 40, share: 0.2 },
     ],
   },
+  // (the balloons at the ticket booth, the bunting and the flower bed round
+  // the wheel's base are the site's own, details.js)
+  games: {
+    own: 2,
+    trees: [
+      // (the site's two, at about its size: bigger, they hid the wheel's foot and the balloons)
+      { x: -44, z: 6, trunk: 2.8, r: 3.2, seed: 91 },
+      { x: 32, z: 8, trunk: 2.8, r: 3.2, seed: 92 },
+      { x: 38, z: -10, trunk: 4.5, r: 5.6, seed: 93 },
+      { x: -54, z: -12, trunk: 5, r: 6, seed: 94 },
+      { x: 4, z: -42, trunk: 8, r: 7, seed: 95 },
+      { x: -20, z: -38, trunk: 7, r: 6.5, seed: 96 },
+      { x: 42, z: -30, trunk: 7, r: 6.5, seed: 97 },
+      { x: 26, z: 20, trunk: 3, r: 4, seed: 98 },
+      { x: 17, z: 4, trunk: 0, r: 2.2, squash: 0.62, cards: 24, seed: 99 },
+      { x: 6, z: 9, trunk: 0, r: 2, squash: 0.62, cards: 24, seed: 100 },
+      { x: 27, z: 1, trunk: 0, r: 2.4, squash: 0.62, cards: 26, seed: 101 },
+      { x: -30, z: 16, trunk: 0, r: 2.8, squash: 0.62, cards: 26, seed: 102 },
+    ],
+    // (the drum is round: no ivy hangs well from it)
+    ivy: [],
+    grass: [
+      { x0: -40, x1: 30, z0: 13, z1: 36, share: 0.6 },
+      { x0: -24, x1: 2, z0: 19, z1: 28, share: 0.2, tall: 1.5 },
+      { x0: -50, x1: 44, z0: 13, z1: 40, share: 0.2 },
+    ],
+  },
 };
 const LAB_IDS = Object.keys(SPECS);
 
@@ -211,11 +238,11 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0xd8c8c0, 1.6));
 
 // As World.buildSites: page i's building on the plaza's rim, facing its middle.
 const sites = [];
-const ownTrees = [];
-const extraTrees = [];
 const ivy = [];
-const grassAreas = [];
 const clear = [];
+// (per building: its own trees, its other trees and shrubs, its grass; each
+// skipped when out of sight)
+const plantings = [];
 const maskScene = new THREE.Scene();
 const LETTER_MASK = new THREE.ShaderMaterial({
   uniforms: { map: { value: null } },
@@ -259,9 +286,11 @@ for (const id of LAB_IDS) {
   building.traverse((o) => {
     if (o.isMesh && o.material === mats.leaf) lowPoly.add(o.parent);
   });
+  const ownTrees = [];
+  const extraTrees = [];
   for (const g of lowPoly) {
     const p = toWorld(g.position.x, g.position.y, g.position.z);
-    extraTrees.push({ x: p.x, y: p.y, z: p.z, trunk: 3 * g.scale.x, r: 3.6 * g.scale.x, seed: 60 + extraTrees.length, cards: 30 });
+    extraTrees.push({ x: p.x, y: p.y, z: p.z, trunk: 3 * g.scale.x, r: 3.6 * g.scale.x, seed: 60 + i * 10 + extraTrees.length, cards: 30 });
     g.parent.remove(g);
   }
   building.traverse((o) => {
@@ -269,10 +298,11 @@ for (const id of LAB_IDS) {
   });
   group.add(building);
   // The site's planting round the building: kept for the 问答 page (its hedge
-  // maze); the other pages have painted shrubs of their own instead. (Built
-  // for every page all the same, so the shared random sequence runs as on the site.)
+  // maze) and the 消遣 page (balloons, bunting, flowers); the other pages have
+  // painted shrubs of their own instead. (Built for every page all the same,
+  // so the shared random sequence runs as on the site.)
   const details = buildDetails({ page }, { R: detailR, mats });
-  if (details && id === 'puzzle') {
+  if (details && (id === 'puzzle' || id === 'games')) {
     details.traverse((o) => {
       if (o.isMesh) o.receiveShadow = true;
     });
@@ -297,9 +327,9 @@ for (const id of LAB_IDS) {
       }
     }
   }
-  for (const area of spec.grass) grassAreas.push({ ...area, m });
   const view = viewFor(group, sc.view);
   clear.push([view.pos.x, view.pos.z, 3.2]);
+  plantings.push({ ownTrees, extraTrees, grass: spec.grass.map((area) => ({ ...area, m })) });
 
   const site = { id, i, page, sc, group, view, building, activity: 0, texts: [], cluster: null, plane: null, glowAt: null, glowR: 1.6, box: () => null, update: () => {}, setReveal: () => {} };
 
@@ -508,6 +538,58 @@ for (const id of LAB_IDS) {
     };
   }
 
+  if (sc.device?.type === 'ribbons') {
+    // The site's own RibbonDevice: two wide ribbons of the other time waving
+    // through the park. Its masks drawn into the reveal mask here (no punch:
+    // the other time is drawn in the ribbons' box on screen).
+    const device = new RibbonDevice(sc.device);
+    device.group.remove(device.punch);
+    device.mask.traverse((o) => o.layers.set(0));
+    const holder = new THREE.Group();
+    holder.matrixAutoUpdate = false;
+    holder.matrix.copy(group.matrixWorld);
+    holder.add(device.group);
+    maskScene.add(holder);
+    let dt0 = 0;
+    site.update = (t) => {
+      const dt = Math.max(0, Math.min(0.1, t - dt0));
+      dt0 = t;
+      device.update(t, dt, U.uNight.value, site.activity);
+      holder.updateMatrixWorld(true);
+    };
+    site.setReveal = (v) => device.setReveal(v);
+    // The ribbons' box on screen: the corners of their bounds (the whole frame if one is behind the camera).
+    const corner = new THREE.Vector3();
+    const bound = new THREE.Box3();
+    site.box = (out) => {
+      const w = post.size.x;
+      const hh = post.size.y;
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (const r of device.ribbons) {
+        bound.copy(r.band.geometry.boundingBox);
+        const mw = device.mask.children[device.ribbons.indexOf(r)].matrixWorld;
+        for (let k = 0; k < 8; k++) {
+          corner.set(k & 1 ? bound.max.x : bound.min.x, k & 2 ? bound.max.y : bound.min.y, k & 4 ? bound.max.z : bound.min.z).applyMatrix4(mw);
+          if (tmpW.copy(corner).applyMatrix4(camera.matrixWorldInverse).z > -camera.near * 2) return out.set(0, 0, w, hh);
+          corner.project(camera);
+          x0 = Math.min(x0, corner.x);
+          x1 = Math.max(x1, corner.x);
+          y0 = Math.min(y0, corner.y);
+          y1 = Math.max(y1, corner.y);
+        }
+      }
+      const px0 = Math.max(0, Math.floor(((x0 + 1) / 2) * w) - 4);
+      const py0 = Math.max(0, Math.floor(((y0 + 1) / 2) * hh) - 4);
+      const px1 = Math.min(w, Math.ceil(((x1 + 1) / 2) * w) + 4);
+      const py1 = Math.min(hh, Math.ceil(((y1 + 1) / 2) * hh) + 4);
+      if (px1 <= px0 || py1 <= py0) return null;
+      return out.set(px0, py0, px1 - px0, py1 - py0);
+    };
+  }
+
   // the home page's paper plane (both sides of the paper, as on the site)
   if (sc.plane) {
     site.plane = new PaperPlane(sc.plane);
@@ -518,10 +600,16 @@ for (const id of LAB_IDS) {
   sites.push(site);
 }
 
-const ownFoliage = createFoliage(ownTrees, leafTex, mats.trunk);
-scene.add(ownFoliage.group);
-const extraFoliage = createFoliage(extraTrees, leafTex, mats.trunk);
-scene.add(extraFoliage.group);
+const ownFoliage = [];
+const extraFoliage = [];
+const grasses = [];
+plantings.forEach((p, k) => {
+  if (p.ownTrees.length) ownFoliage.push(createFoliage(p.ownTrees, leafTex, mats.trunk));
+  if (p.extraTrees.length) extraFoliage.push(createFoliage(p.extraTrees, leafTex, mats.trunk));
+  grasses.push(createGrass({ count: 10000, areas: p.grass, paveR: 43.5, clear, seed: 7 + k }));
+});
+for (const f of [...ownFoliage, ...extraFoliage]) scene.add(f.group);
+for (const g of grasses) scene.add(g.mesh);
 // (shuffled, so the middle manner keeps an even half of the strands)
 {
   let s = 11;
@@ -535,8 +623,7 @@ const ivyMesh = createIvy(ivy, ivyTex);
 scene.add(ivyMesh);
 const drift = createDrift(80);
 scene.add(drift);
-const grass = createGrass({ count: 40000, areas: grassAreas, paveR: 43.5, clear });
-scene.add(grass.mesh);
+
 
 /* ------------------------------ the lettering ------------------------------ */
 
@@ -544,7 +631,7 @@ const lettered = (async () => {
   const all = sites.flatMap((s) => [
     ...s.sc.texts,
     { t: s.sc.cluster.title, f: 'display' },
-    { t: s.sc.cluster.cn || '', f: 'cn' },
+    { t: (s.sc.cluster.cn || '') + (s.sc.cluster.of || ''), f: 'cn' },
     { t: s.sc.cluster.of || '', f: 'display' },
     { t: s.sc.cluster.caps || '', f: 'caps' },
     { t: (s.sc.cluster.script || '') + (s.sc.cluster.decor || ''), f: 'script' },
@@ -746,8 +833,7 @@ function applyQuality() {
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
   }
-  ownFoliage.mesh.geometry.instanceCount = Math.round(ownFoliage.count * q.leaves);
-  extraFoliage.mesh.geometry.instanceCount = Math.round(extraFoliage.count * q.leaves);
+  for (const f of [...ownFoliage, ...extraFoliage]) f.mesh.geometry.instanceCount = Math.round(f.count * q.leaves);
   document.querySelectorAll('[data-q]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.q === quality));
 }
 function resize() {
@@ -841,11 +927,14 @@ function frame(dt) {
   if (a.value !== mood) a.value = mood > a.value ? Math.min(mood, a.value + dt / 1.2) : Math.max(mood, a.value - dt / 1.2);
   const busy = 1 - a.value;
   const q = QUALITY[quality];
-  extraFoliage.group.visible = a.value < 0.75;
-  grass.mesh.geometry.instanceCount = Math.round(grass.count * q.grass * busy);
+  for (const f of extraFoliage) f.group.visible = a.value < 0.75;
+  for (const g of grasses) {
+    g.mesh.geometry.instanceCount = Math.round(g.count * q.grass * busy);
+    g.mesh.visible = busy > 0.01;
+  }
   ivyMesh.geometry.instanceCount = Math.round(ivy.length * busy);
   drift.geometry.instanceCount = Math.round(drift.userData.count * busy);
-  grass.mesh.visible = ivyMesh.visible = drift.visible = busy > 0.01;
+  ivyMesh.visible = drift.visible = busy > 0.01;
   U.uWind.value = 1 - 0.7 * a.value;
 
   // the time of day
@@ -1185,5 +1274,5 @@ window.__b = {
   step(n = 1, dt = 1 / 60) {
     for (let i = 0; i < n; i++) frame(dt);
   },
-  stats: () => ({ calls: renderer.info.render.calls, cards: ownFoliage.count + extraFoliage.count, blades: grass.count, quality, active: sites[active].id, flying: !!flight }),
+  stats: () => ({ calls: renderer.info.render.calls, cards: [...ownFoliage, ...extraFoliage].reduce((n, f) => n + f.count, 0), blades: grasses.reduce((n, g) => n + g.count, 0), quality, active: sites[active].id, flying: !!flight }),
 };

@@ -198,9 +198,13 @@ export function createGrass({ count = 24000, areas, paveR = 43.5, seed = 7, clea
   geo.setAttribute('iBlade', new THREE.InstancedBufferAttribute(blade, 4));
   geo.setAttribute('iTint', new THREE.InstancedBufferAttribute(tint, 1));
   geo.instanceCount = n;
+  // (round all the blades: three skips them when they are out of sight)
+  const box = new THREE.Box3();
+  for (let i = 0; i < n; i++) box.expandByPoint(v.set(root[i * 3], 0, root[i * 3 + 2]));
+  geo.boundingSphere = box.isEmpty() ? new THREE.Sphere(new THREE.Vector3(), 1) : box.getBoundingSphere(new THREE.Sphere());
+  geo.boundingSphere.radius += 3;
   const mat = litMaterial({ vertexShader: BLADE_VERT, fragmentShader: BLADE_FRAG, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.frustumCulled = false;
   mesh.receiveShadow = true;
   mesh.userData.maskMaterial = new THREE.ShaderMaterial({
     vertexShader: BLADE_MASK_VERT,

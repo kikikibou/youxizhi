@@ -405,9 +405,15 @@ void main() {
   #include <begin_vertex>
   #include <project_vertex>
   #include <worldpos_vertex>
-  vec4 wp = modelMatrix * vec4(transformed, 1.0);
+  vec4 wp = vec4(transformed, 1.0);
+  vec3 wn = objectNormal;
+  #ifdef USE_INSTANCING
+  wp = instanceMatrix * wp;
+  wn = mat3(instanceMatrix) * wn;
+  #endif
+  wp = modelMatrix * wp;
   vWorldPos = wp.xyz;
-  vWorldNormal = normalize(mat3(modelMatrix) * objectNormal);
+  vWorldNormal = normalize(mat3(modelMatrix) * wn);
   #include <shadowmap_vertex>
 }
 `;

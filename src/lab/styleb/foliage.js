@@ -214,6 +214,15 @@ export function createFoliage(specs, leafTex, trunkMat, { density = 1 } = {}) {
   attr('iCanopy', 4, (c) => c.slice(6, 10));
   attr('iData', 4, (c) => c.slice(10, 14));
   geo.instanceCount = cards.length;
+  // (round all the cards, with room for the largest and for the sway)
+  const box = new THREE.Box3();
+  let size = 0;
+  for (const c of cards) {
+    box.expandByPoint(new THREE.Vector3(c[0], c[1], c[2]));
+    size = Math.max(size, c[10]);
+  }
+  geo.boundingSphere = box.isEmpty() ? new THREE.Sphere(new THREE.Vector3(), 1) : box.getBoundingSphere(new THREE.Sphere());
+  geo.boundingSphere.radius += size + 1;
 
   const mat = litMaterial({
     vertexShader: FOLIAGE_VERT,
@@ -222,7 +231,6 @@ export function createFoliage(specs, leafTex, trunkMat, { density = 1 } = {}) {
     alphaToCoverage: true,
   });
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.frustumCulled = false;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.customDepthMaterial = depthMaterial(leafTex);
