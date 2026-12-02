@@ -196,9 +196,9 @@ export class Post {
   }
 
   /**
-   * beam: null, or { maskScene, punchScene, box: Vector4 (px, or null for
-   * the whole frame), main(), other() } where main/other set the shared
-   * uniforms to each time of day.
+   * beam: null, or { maskScene, box: Vector4 (px; null when the cone is off
+   * screen), main(), other() } where main/other set the shared uniforms to
+   * each time of day.
    */
   render(scene, camera, beam = null) {
     const r = this.renderer;
@@ -221,23 +221,14 @@ export class Post {
     r.render(scene, camera);
 
     if (on) {
-      // the other time of day, only inside the cone's box: depth cleared to
-      // "near" so everything fails, the cone punched back to "far", then the scene
+      // the other time of day, only inside the cone's box on screen
       beam.other();
       const auto = r.shadowMap.autoUpdate;
       r.shadowMap.autoUpdate = false;
       this.other.scissor.copy(beam.box);
       this.other.scissorTest = true;
       r.setRenderTarget(this.other);
-      const depth = r.state.buffers.depth;
-      depth.setClear(0);
-      r.clear();
-      depth.setClear(1);
-      const autoClear = r.autoClear;
-      r.autoClear = false;
-      r.render(beam.punchScene, camera);
       r.render(scene, camera);
-      r.autoClear = autoClear;
       this.other.scissorTest = false;
       r.shadowMap.autoUpdate = auto;
       beam.main();

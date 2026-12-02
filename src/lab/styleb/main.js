@@ -186,22 +186,6 @@ const coneGeo = new THREE.CylinderGeometry(LAMP.r0, LAMP.r1, LAMP.top, 72, 1, tr
 coneGeo.translate(LAMP.x, LAMP.top / 2, LAMP.z);
 const maskScene = new THREE.Scene();
 maskScene.add(new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false, depthWrite: false })));
-const punchScene = new THREE.Scene();
-const punchGeo = coneGeo.clone().translate(-LAMP.x, 0, -LAMP.z).scale(1.06, 1, 1.06).translate(LAMP.x, 0, LAMP.z);
-punchScene.add(
-  new THREE.Mesh(
-    punchGeo,
-    new THREE.ShaderMaterial({
-      vertexShader: 'void main() { vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); p.z = p.w; gl_Position = p; }',
-      fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
-      colorWrite: false,
-      depthTest: true,
-      depthFunc: THREE.AlwaysDepth,
-      depthWrite: true,
-      side: THREE.DoubleSide,
-    }),
-  ),
-);
 let beamOn = params.get('beam') !== '0';
 
 // The cone's box on screen (in the render's pixels), or the whole frame when
@@ -376,7 +360,6 @@ const sunPos = new THREE.Vector3();
 const lens = new THREE.Vector3(LAMP.x, LAMP.top, LAMP.z);
 const beam = {
   maskScene,
-  punchScene,
   box: null,
   main: () => applyLook(look.from, look.to, look.e),
   // by day or at dusk the beam shows the night; by night, the day
@@ -467,6 +450,7 @@ if (params.get('look') in LOOKS) {
 
 // For checking frames by hand (headless captures): step the scene n frames.
 window.__b = {
+  beam,
   renderer,
   scene,
   camera,
