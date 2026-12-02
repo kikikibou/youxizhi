@@ -16,6 +16,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BUILDERS } from '../../three/buildings.js';
 import { PaperPlane } from '../../three/props.js';
+import { SlideDevice } from '../../three/devices.js';
+import { buildDetails, rng } from '../../three/details.js';
 import { TextBlock, buildCluster, loadFonts, setTextColors, MASK } from '../../three/typography.js';
 import { PAGES } from '../../pages.js';
 import { paletteById, paletteCss } from '../../palettes.js';
@@ -29,7 +31,7 @@ import { Post } from './post.js';
 import { createSkyline } from './skyline.js';
 
 /*
- * Style B sample: the site's home and debate pages in a hand-painted look,
+ * Style B sample: the site's home, debate and quiz pages in a hand-painted look,
  * standing on the plaza where they stand on the site, seen and switched as on
  * the site (src/three/World.js, src/app.js): the same views, the same camera
  * flight between them, the same day / night change, the same overlay. Not
@@ -122,6 +124,33 @@ const SPECS = {
       { x0: -40, x1: 45, z0: 14, z1: 40, share: 0.2 },
     ],
   },
+  // (the hedge maze, its gates and planting, and the clipped cubes are the
+  // site's own, details.js; painted here in the leaf tones)
+  puzzle: {
+    own: 2,
+    trees: [
+      { x: -22, z: 7, trunk: 3.4, r: 4.6, seed: 71 },
+      { x: 44, z: 6, trunk: 3.2, r: 4.2, seed: 72 },
+      { x: -30, z: 14, trunk: 3, r: 4.8, seed: 73 },
+      { x: 40, z: 15, trunk: 3.2, r: 4.6, seed: 74 },
+      { x: -32, z: -6, trunk: 5, r: 6, seed: 75 },
+      { x: 44, z: -14, trunk: 5, r: 5.8, seed: 76 },
+      { x: 2, z: -34, trunk: 8, r: 7, seed: 77 },
+      { x: 26, z: -30, trunk: 7, r: 6.5, seed: 78 },
+      { x: -24, z: -30, trunk: 7, r: 6.5, seed: 79 },
+      { x: 16, z: 1.5, trunk: 0, r: 2, squash: 0.62, cards: 24, seed: 80 },
+      { x: 38.5, z: -3.5, trunk: 0, r: 2.2, squash: 0.62, cards: 24, seed: 81 },
+      { x: 30, z: 16, trunk: 0, r: 2.6, squash: 0.62, cards: 26, seed: 82 },
+      { x: -18, z: 16, trunk: 0, r: 2.6, squash: 0.62, cards: 26, seed: 83 },
+    ],
+    // (only at the low wing's right end: its maze relief stays clear)
+    ivy: [[30.5, 36.5, 11.2, -5.78, 3, 3, [1.5, 4.5]]],
+    grass: [
+      { x0: -26, x1: 40, z0: 13, z1: 36, share: 0.6 },
+      { x0: 6, x1: 30, z0: 19, z1: 28, share: 0.2, tall: 1.5 },
+      { x0: -40, x1: 48, z0: 13, z1: 40, share: 0.2 },
+    ],
+  },
 };
 const LAB_IDS = Object.keys(SPECS);
 
@@ -208,6 +237,7 @@ function viewFor(group, v) {
   return { pos, quat, fov: v.fov };
 }
 
+const detailR = rng(20261118); // (World.buildDetails: one sequence over the pages, in order)
 for (const id of LAB_IDS) {
   const i = PAGES.findIndex((p) => p.id === id);
   const page = PAGES[i];
@@ -238,6 +268,16 @@ for (const id of LAB_IDS) {
     if (o.isMesh) o.castShadow = o.receiveShadow = true;
   });
   group.add(building);
+  // The site's planting round the building: kept for the 问答 page (its hedge
+  // maze); the other pages have painted shrubs of their own instead. (Built
+  // for every page all the same, so the shared random sequence runs as on the site.)
+  const details = buildDetails({ page }, { R: detailR, mats });
+  if (details && id === 'puzzle') {
+    details.traverse((o) => {
+      if (o.isMesh) o.receiveShadow = true;
+    });
+    group.add(details);
+  }
 
   // painted trees, ivy, grass: in the plaza's frame
   spec.trees.forEach((t, k) => {
@@ -409,6 +449,62 @@ for (const id of LAB_IDS) {
       const x0 = right ? Math.max(0, Math.floor(Math.min(...xs) * size.x) - 3) : 0;
       const x1 = right ? size.x : Math.min(size.x, Math.ceil(Math.max(...xs) * size.x) + 3);
       return out.set(x0, 0, Math.max(1, x1 - x0), size.y);
+    };
+  }
+
+  if (sc.device?.type === 'slide') {
+    // The site's own SlideDevice: four tiles sliding like a 15-puzzle on a
+    // grid before the cube, each showing the other time. Its masks drawn into
+    // the reveal mask here (no punch: the other time is drawn in the tiles'
+    // box on screen, as for the lamp).
+    const device = new SlideDevice(mats.orange, sc.device);
+    device.group.remove(device.punch);
+    device.mask.traverse((o) => o.layers.set(0));
+    const holder = new THREE.Group();
+    holder.matrixAutoUpdate = false;
+    holder.matrix.copy(group.matrixWorld);
+    holder.add(device.group);
+    maskScene.add(holder);
+    let dt0 = 0;
+    site.update = (t) => {
+      const dt = Math.max(0, Math.min(0.1, t - dt0));
+      dt0 = t;
+      device.update(t, dt, U.uNight.value, site.activity);
+      holder.updateMatrixWorld(true);
+    };
+    site.setReveal = (v) => device.setReveal(v);
+    // The tiles' box on screen: their corners projected (the whole frame if one is behind the camera).
+    const half = sc.device.cell / 2;
+    const corner = new THREE.Vector3();
+    site.box = (out) => {
+      const w = post.size.x;
+      const hh = post.size.y;
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (const tile of device.tiles) {
+        for (const [dx, dy] of [
+          [-half, -half],
+          [half, -half],
+          [-half, half],
+          [half, half],
+        ]) {
+          corner.set(dx, dy, 0).applyMatrix4(tile.mask.matrixWorld);
+          if (tmpW.copy(corner).applyMatrix4(camera.matrixWorldInverse).z > -camera.near * 2) return out.set(0, 0, w, hh);
+          corner.project(camera);
+          x0 = Math.min(x0, corner.x);
+          x1 = Math.max(x1, corner.x);
+          y0 = Math.min(y0, corner.y);
+          y1 = Math.max(y1, corner.y);
+        }
+      }
+      const px0 = Math.max(0, Math.floor(((x0 + 1) / 2) * w) - 4);
+      const py0 = Math.max(0, Math.floor(((y0 + 1) / 2) * hh) - 4);
+      const px1 = Math.min(w, Math.ceil(((x1 + 1) / 2) * w) + 4);
+      const py1 = Math.min(hh, Math.ceil(((y1 + 1) / 2) * hh) + 4);
+      if (px1 <= px0 || py1 <= py0) return null;
+      return out.set(px0, py0, px1 - px0, py1 - py0);
     };
   }
 
@@ -894,7 +990,7 @@ function currentId() {
   return LAB_IDS.includes(id) ? id : params.get('page') === 'debate' ? 'debate' : 'home';
 }
 addEventListener('hashchange', () => ready && go(currentId()));
-// ← → / the wheel / a swipe: the next page round (of the two here)
+// ← → / the wheel / a swipe: the next page round (of the ones here)
 function step(dir) {
   if (performance.now() - lastNav < 1400) return;
   const i = LAB_IDS.indexOf(PAGES[current].id);
@@ -1065,6 +1161,15 @@ requestAnimationFrame(loop);
 
 // For checking frames by hand (headless captures).
 window.__b = {
+  // which material is at a pixel (for comparing with the site)
+  pick(x, y) {
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
+    const hit = rc.intersectObjects(scene.children, true).find((h) => h.object.material?.defines?.KIND !== undefined);
+    if (!hit) return null;
+    const key = Object.keys(mats).find((k) => mats[k] === hit.object.material);
+    return { key, kind: hit.object.material.defines.KIND, n: hit.face?.normal.clone().transformDirection(hit.object.matrixWorld).toArray().map((v) => +v.toFixed(2)) };
+  },
   beam,
   renderer,
   scene,

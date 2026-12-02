@@ -187,8 +187,9 @@ const LOOKS_A = {
   },
   night: {
     sunDir: v3(-0.55, 0.66, 0.52),
-    sun: c(0xa58f76), // (as the site's walls at night: a warm grey-brown, ~#9c856b)
-    shade: c(0x8a7762),
+    sun: c(0x837573), // (as the site's walls at night: a grey with a little pink, ~#776a68;
+    // warmer near the home page's lamp, its spill: lampLight)
+    shade: c(0x716366),
     skyTop: c(0x170b1e),
     skyMid: c(0x2b1630),
     skyHor: c(0x42203f),
@@ -327,8 +328,13 @@ vec3 lampLight(vec3 p, vec3 n, vec3 br) {
   float h = length(p.xz - uLampTop.xz) + (br.g - 0.5) * 0.9;
   float inside = 1.0 - smoothstep(r * 0.82, r * 1.02, h);
   inside *= step(p.y, uLampTop.y);
-  float face = 0.45 + 0.55 * max(n.y, 0.0) + 0.3 * max(dot(n, normalize(vec3(uLampTop.x, uLampTop.y, uLampTop.z) - p)), 0.0);
-  return uLampCol * uNight * inside * face * mix(0.75, 0.42, t);
+  vec3 toLamp = vec3(uLampTop.x, uLampTop.y, uLampTop.z) - p;
+  float face = 0.45 + 0.55 * max(n.y, 0.0) + 0.3 * max(dot(n, normalize(toLamp)), 0.0);
+  vec3 pool = uLampCol * inside * face * mix(0.75, 0.42, t);
+  // and, as the site's spotlight on its hero lamp, a soft warm spill on what
+  // stands round it (the home page's facade by night)
+  float spill = (1.0 - smoothstep(6.0, 34.0, length(toLamp))) * (0.35 + 0.65 * max(dot(n, normalize(toLamp)), 0.0));
+  return (pool + uLampCol * spill * 0.2) * uNight;
 }
 
 // The brush texture laid on a surface along its dominant axis (no blending
@@ -387,7 +393,13 @@ const SOLID_VERT = /* glsl */ `
 #include <shadowmap_pars_vertex>
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
+varying vec3 vCol;
 void main() {
+  #ifdef USE_COLOR
+  vCol = color;
+  #else
+  vCol = vec3(1.0);
+  #endif
   #include <beginnormal_vertex>
   #include <defaultnormal_vertex>
   #include <begin_vertex>
@@ -436,6 +448,8 @@ uniform vec3 uGlowA;
 uniform float uGlowDay;
 uniform float uPanel;
 uniform float uWhite; // walls whiten (more so when detached)
+uniform vec3 uLeaf[5];
+varying vec3 vCol;
 uniform float uWall;
 uniform float uLit;
 float hash12(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -444,7 +458,7 @@ float joint(float d, float aa, float w) { return 1.0 - smoothstep(w, w + aa, d);
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 void main() {
-  vec3 uColor = mix(uColorB, uColorA, uTone);
+  vec3 uColor = mix(uColorB, uColorA, uTone) * (KIND == 3 ? vec3(1.0) : vCol);
   vec3 n = normalize(vWorldNormal);
   if (!gl_FrontFacing) n = -n;
   vec3 p = vWorldPos;
@@ -524,6 +538,19 @@ void main() {
   float on = step(hash12(floor(vec2(p.x + p.z, p.y) / vec2(2.4, 3.6))), uLit);
   vec3 room = mix(uRoom, mix(uRoom, vec3(1.0), 0.3), br.r);
   col = mix(g, room, uNight * on * 0.9);
+#elif KIND == 3
+  // clipped hedges, cushions, grasses: the trees' leaf tones in flat patches,
+  // dappled by small dabs; the piece's own shade (vertex colour) lifts its top
+  vec3 bh = brushAt(p, n, 0.55);
+  float ndl = dot(n, uSunDir);
+  float v = ndl * 0.42 + 0.52 + (bh.g - 0.5) * 0.42 + (bh.b - 0.5) * 0.16 + (vCol.r - 1.15) * 0.45;
+  v = min(v, mix(0.3, 1.0, mix(1.0, smoothstep(0.35, 0.65, sh + (br.g - 0.5) * 0.4), uShadowK)));
+  col = uLeaf[0];
+  col = mix(col, uLeaf[1], smoothstep(0.26, 0.29, v));
+  col = mix(col, uLeaf[2], smoothstep(0.42, 0.45, v));
+  col = mix(col, uLeaf[3], smoothstep(0.6, 0.63, v));
+  col = mix(col, uLeaf[4], smoothstep(0.84, 0.87, v));
+  col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))) * vec3(0.96, 1.0, 1.0), 0.35 * uAloof);
 #else
   // glowing pieces: their own colour, brighter as the light goes
   vec3 albedo = uColor;
@@ -539,11 +566,12 @@ void main() {
 `;
 
 /** color: tone b's; colorA: tone a's (the site's scheme), same when omitted. */
-export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowA = glow, glowDay = 0, panel = 0, colorA = color, side = THREE.FrontSide, white = 0, lit = 0.5 } = {}) {
+export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowA = glow, glowDay = 0, panel = 0, colorA = color, side = THREE.FrontSide, white = 0, lit = 0.5, vertexColors = false } = {}) {
   const m = litMaterial({
     vertexShader: SOLID_VERT,
     fragmentShader: SOLID_FRAG,
     side,
+    vertexColors,
     defines: { KIND: kind },
     uniforms: {
       uColorB: { value: new THREE.Color(color) },
@@ -593,5 +621,16 @@ export function buildingMaterials() {
     padLight: solidMaterial(0xf3d79a, 2, { glow: 0xffd27a, glowDay: 0.2 }),
     // (placeholders: the builder's own low-poly trees are swapped for painted ones, see main.js)
     leaf: solidMaterial(0x3c6e57),
+    // the 问答 page's frosted and lit panes (its low wing's maze relief)
+    skyWin: solidMaterial(0xc9c4c4, 0, { colorA: 0xd4c8c6 }),
+    skyWinLit: solidMaterial(0xc9c4c4, 2, { colorA: 0xd4c8c6, glow: 0xffc890, glowA: 0xffb39c, glowDay: 0 }),
+    // the site's planting pieces (details.js): hedges, cushions, grasses in
+    // the leaf tones; flowers in their own colours; pots, soil, gravel
+    bush: solidMaterial(0x3c6e57, 3, { vertexColors: true }),
+    grass: solidMaterial(0x7aa070, 3, { vertexColors: true, side: THREE.DoubleSide }),
+    flower: solidMaterial(0xffffff, 0, { vertexColors: true, side: THREE.DoubleSide }),
+    pot: solidMaterial(0xc8714f, 0, { colorA: 0xcf7c62 }),
+    soil: solidMaterial(0x4a3426),
+    gravel: solidMaterial(0xd6c4a0, 0, { colorA: 0xdccbb0 }),
   };
 }
