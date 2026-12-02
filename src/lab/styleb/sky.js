@@ -304,8 +304,11 @@ void main() {
 }
 `;
 
-/** Rings of low hills and a far tree line, pale with distance, round the town. */
-export function createHorizon() {
+/**
+ * Rings of low hills and a far tree line, pale with distance, round the town.
+ * hide(x, z): true where none may stand (the open sea behind the lighthouse).
+ */
+export function createHorizon(hide = () => false) {
   const group = new THREE.Group();
   const ring = (radius, height, bumps, seed, color, haze, treeline = false) => {
     const r = rng(seed);
@@ -320,7 +323,8 @@ export function createHorizon() {
       if (treeline) h += height * 0.35 * Math.abs(Math.sin(a * 140 + Math.sin(a * 37) * 2)) * (0.6 + 0.4 * r());
       const x = Math.sin(a) * radius;
       const z = Math.cos(a) * radius;
-      pos.push(x, -2, z, x, Math.max(h, 1), z);
+      if (hide(x, z)) h = -3; // (sunk below the sea)
+      pos.push(x, -2, z, x, Math.max(h, -3), z);
       top.push(0, 1);
       if (i < n) {
         const k = i * 2;

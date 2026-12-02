@@ -16,7 +16,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BUILDERS } from '../../three/buildings.js';
 import { PaperPlane } from '../../three/props.js';
-import { SlideDevice, RibbonDevice } from '../../three/devices.js';
+import { SlideDevice, RibbonDevice, BeaconDevice } from '../../three/devices.js';
+import { Ribbon } from '../../three/props.js';
 import { buildDetails, rng } from '../../three/details.js';
 import { TextBlock, buildCluster, loadFonts, setTextColors, MASK } from '../../three/typography.js';
 import { PAGES } from '../../pages.js';
@@ -29,9 +30,11 @@ import { createFoliage, createIvy, createDrift } from './foliage.js';
 import { createGround, createGrass } from './grass.js';
 import { Post } from './post.js';
 import { createSkyline } from './skyline.js';
+import { createSea } from './sea.js';
+import { inSea } from '../../three/sea.js';
 
 /*
- * Style B sample: the site's home, debate, quiz and games pages in a hand-painted look,
+ * Style B sample: the site's five pages in a hand-painted look,
  * standing on the plaza where they stand on the site, seen and switched as on
  * the site (src/three/World.js, src/app.js): the same views, the same camera
  * flight between them, the same day / night change, the same overlay. Not
@@ -178,6 +181,9 @@ const SPECS = {
       { x0: -50, x1: 44, z0: 13, z1: 40, share: 0.2 },
     ],
   },
+  // (out on the pier: the island's cushions, the planters and the lifebuoy
+  // are the site's own, details.js; no trees, as on the site)
+  about: { own: 0, trees: [], ivy: [], grass: [] },
 };
 const LAB_IDS = Object.keys(SPECS);
 
@@ -227,7 +233,6 @@ const sky = createSky();
 scene.add(sky);
 const clouds = createClouds();
 scene.add(clouds.mesh);
-scene.add(createHorizon());
 // (the site's distant city blocks, where they stand on the site)
 scene.add(createSkyline(PAGES));
 // (a few parts keep the site's own materials, e.g. the bin's labels: they are
@@ -302,7 +307,7 @@ for (const id of LAB_IDS) {
   // painted shrubs of their own instead. (Built for every page all the same,
   // so the shared random sequence runs as on the site.)
   const details = buildDetails({ page }, { R: detailR, mats });
-  if (details && (id === 'puzzle' || id === 'games')) {
+  if (details && (id === 'puzzle' || id === 'games' || id === 'about')) {
     details.traverse((o) => {
       if (o.isMesh) o.receiveShadow = true;
     });
@@ -538,6 +543,42 @@ for (const id of LAB_IDS) {
     };
   }
 
+  if (sc.sea) group.add(createSea());
+  if (sc.ribbon) {
+    // (the site's little streamer by the lighthouse, in the accent)
+    const rib = new Ribbon(mats.ribbon, sc.ribbon);
+    rib.mesh.position.set(...sc.ribbon.p);
+    rib.mesh.rotation.set(...sc.ribbon.r);
+    group.add(rib.mesh);
+    site.ribbon = rib;
+  }
+  if (sc.device?.type === 'beacon') {
+    // The site's own BeaconDevice: the lighthouse's beam, a wedge on the
+    // screen turning like a clock hand; inside it the other time. Its mask
+    // drawn into the reveal mask here; its halo over the picture.
+    const device = new BeaconDevice(sc.device);
+    device.group.remove(device.punch);
+    device.group.remove(device.halo);
+    device.mask.traverse((o) => o.layers.set(0));
+    scene.add(device.halo);
+    const holder = new THREE.Group();
+    holder.matrixAutoUpdate = false;
+    holder.matrix.copy(group.matrixWorld);
+    holder.add(device.group);
+    maskScene.add(holder);
+    let dt0 = 0;
+    site.glowAt = new THREE.Vector3(...sc.device.p).applyMatrix4(group.matrixWorld);
+    site.glowR = 2.2;
+    site.update = (t) => {
+      const dt = Math.max(0, Math.min(0.1, t - dt0));
+      dt0 = t;
+      holder.updateMatrixWorld(true);
+      device.update(t, dt, U.uNight.value, site.activity, camera);
+      device.applyTime(U.uNight.value, beamOn ? site.activity : 0);
+    };
+    site.setReveal = (v) => device.setReveal(v * device.fade);
+    site.box = (out) => (device.fade > 0.002 ? device.screenBox(post.size, out) : null);
+  }
   if (sc.device?.type === 'ribbons') {
     // The site's own RibbonDevice: two wide ribbons of the other time waving
     // through the park. Its masks drawn into the reveal mask here (no punch:
@@ -600,13 +641,21 @@ for (const id of LAB_IDS) {
   sites.push(site);
 }
 
+// The far hills all round, but where the sea is (open to the horizon, as on the site).
+{
+  const seaSite = sites.find((s) => s.sc.sea);
+  const toSea = seaSite ? seaSite.group.matrixWorld.clone().invert() : null;
+  const v = new THREE.Vector3();
+  scene.add(createHorizon((x, z) => !!toSea && inSea(v.set(x, 0, z).applyMatrix4(toSea).x, v.z)));
+}
+
 const ownFoliage = [];
 const extraFoliage = [];
 const grasses = [];
 plantings.forEach((p, k) => {
   if (p.ownTrees.length) ownFoliage.push(createFoliage(p.ownTrees, leafTex, mats.trunk));
   if (p.extraTrees.length) extraFoliage.push(createFoliage(p.extraTrees, leafTex, mats.trunk));
-  grasses.push(createGrass({ count: 10000, areas: p.grass, paveR: 43.5, clear, seed: 7 + k }));
+  if (p.grass.length) grasses.push(createGrass({ count: 10000, areas: p.grass, paveR: 43.5, clear, seed: 7 + k }));
 });
 for (const f of [...ownFoliage, ...extraFoliage]) scene.add(f.group);
 for (const g of grasses) scene.add(g.mesh);
@@ -966,6 +1015,7 @@ function frame(dt) {
     s.activity = damp(s.activity, on, on ? 2.6 : 5, dt);
     if (s.activity > lead.activity) lead = s;
     s.plane?.update(t);
+    s.ribbon?.update(t + s.i * 3.1);
     if (s.building.userData.animate?.(t, dt, U.uNight.value, i === active)) sunMoved = true;
     s.update(t);
     s.setReveal(beamOn ? s.activity : 0);

@@ -40,6 +40,7 @@ const LOOKS_B = {
     grassTip: c(0xa9cf5a),
     ground: c(0x6fa648),
     paving: c(0xe6ded0),
+    sea: c(0x3b6c8f),
     bounce: c(0x6fa648),
     lamp: c(0xffc98c),
     halo: c(0xffd9a8),
@@ -70,6 +71,7 @@ const LOOKS_B = {
     grassTip: c(0xc9b766),
     ground: c(0x7a9150),
     paving: c(0xe8cdb8),
+    sea: c(0x5c5b86),
     shadowK: 1,
     bounce: c(0x7a9150),
     lamp: c(0xffc98c),
@@ -103,6 +105,7 @@ const LOOKS_B = {
     grassTip: c(0x3d6466),
     ground: c(0x274449),
     paving: c(0x8e8cb0),
+    sea: c(0x16223f),
     shadowK: 0.4,
     bounce: c(0x274449),
     lamp: c(0xffc98c),
@@ -142,6 +145,7 @@ const LOOKS_A = {
     grassTip: c(0xaad087),
     ground: c(0x7aa86c),
     paving: c(0xf6e6dc),
+    sea: c(0x5f7f9c),
     shadowK: 1,
     bounce: c(0xf0d2c4),
     lamp: c(0xffb89a),
@@ -173,6 +177,7 @@ const LOOKS_A = {
     grassTip: c(0xd6c27e),
     ground: c(0x839662),
     paving: c(0xf2d0c2),
+    sea: c(0x6e5f83),
     shadowK: 1,
     bounce: c(0xf0b8a8),
     lamp: c(0xffb89a),
@@ -205,6 +210,7 @@ const LOOKS_A = {
     grassTip: c(0x52605e),
     ground: c(0x343238),
     paving: c(0x927e94),
+    sea: c(0x26061f),
     shadowK: 0.4,
     bounce: c(0x6e4a44),
     lamp: c(0xffb89a),
@@ -240,6 +246,7 @@ export const U = {
   uGrassTip: { value: new THREE.Color() },
   uGround: { value: new THREE.Color() },
   uPaving: { value: new THREE.Color() },
+  uSea: { value: new THREE.Color() },
   uShadowK: { value: 1 },
   // The manner: 0 hand-painted, 1 detached (still, flat, white, empty; see main.js)
   uAloof: { value: 0 },
@@ -287,6 +294,7 @@ export function applyLook(a, b, t) {
   lerpC(U.uGrassTip, a.grassTip, b.grassTip);
   lerpC(U.uGround, a.ground, b.ground);
   lerpC(U.uPaving, a.paving, b.paving);
+  lerpC(U.uSea, a.sea, b.sea);
   U.uShadowK.value = (a.shadowK ?? 1) + ((b.shadowK ?? 1) - (a.shadowK ?? 1)) * t;
   lerpC(U.uBounce, a.bounce, b.bounce);
   lerpC(U.uGlassLo, a.glassLo, b.glassLo);
@@ -617,6 +625,8 @@ export function buildingMaterials() {
     lamp: solidMaterial(0x4d5763, 0, { colorA: 0x6f646b }),
     bulb: solidMaterial(0xfff1d6, 2, { glow: 0xfff3d8, glowDay: 0.5 }),
     paper: solidMaterial(0xfbf8f2, 0, { side: THREE.DoubleSide }),
+    // (the 其他 page's streamer: the accent, both sides)
+    ribbon: solidMaterial(0xf2545b, 2, { glow: 0xff8a7a, glowDay: 0.05, side: THREE.DoubleSide }),
     // (the debate page's: the clash point's plates, the stage's line, the LED bars, the bin's lid)
     orange: solidMaterial(0xf2545b, 2, { glow: 0xff8a7a, glowDay: 0.05 }),
     blind: solidMaterial(0xf1e6d4, 2, { glow: 0xffd2a0, glowA: 0xffc9b0, glowDay: 0 }),
