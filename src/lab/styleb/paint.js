@@ -224,6 +224,9 @@ export const U = {
   uShadowK: { value: 1 },
   // The manner: 0 hand-painted, 1 detached (still, flat, white, empty; see main.js)
   uAloof: { value: 0 },
+  // The walls' surface: 0 tiles (running bond), 1 plain render, 2 large
+  // panels, 3 board-formed concrete, 4 fair-faced concrete with tie holes
+  uWall: { value: 1 },
   uBounce: { value: new THREE.Color() },
   uGlassLo: { value: new THREE.Color() },
   uGlassHi: { value: new THREE.Color() },
@@ -409,6 +412,10 @@ uniform vec3 uGlow;
 uniform float uGlowDay;
 uniform float uPanel;
 uniform float uWhite; // walls whiten (more so when detached)
+uniform float uWall;
+float hash12(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// A joint line at distance d (m), anti-aliased by the derivative aa.
+float joint(float d, float aa, float w) { return 1.0 - smoothstep(w, w + aa, d); }
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 void main() {
@@ -430,17 +437,51 @@ void main() {
   albedo *= 1.0 - smoothstep(0.55, 0.8, streak) * 0.045 * (1.0 - abs(n.y)) * wob;
   // broad, soft mottling over big faces, like a second wash
   albedo *= 1.0 + (texture2D(uBrush, (abs(n.x) > abs(n.z) ? p.zy : p.xy) * 0.013 + 0.37).g - 0.5) * 0.06 * wob;
-  // panel joints on the render, drawn as a faint, broken pencil line
+  // The wall's surface (uWall), drawn faintly, broken like a pencil line
   if (uPanel > 0.5 && abs(n.y) < 0.5) {
     vec2 q = abs(n.x) > abs(n.z) ? vec2(p.z, p.y) : vec2(p.x, p.y);
-    float row = floor(q.y / 1.6);
-    float dy = abs(fract(q.y / 1.6 + 0.5) - 0.5) * 1.6;
-    float dx = abs(fract((q.x + mod(row, 2.0) * 1.6) / 3.2 + 0.5) - 0.5) * 3.2;
     vec2 aa = fwidth(q) * 0.9;
-    float seam = max(1.0 - smoothstep(0.02, 0.02 + aa.y, dy), 1.0 - smoothstep(0.02, 0.02 + aa.x, dx));
-    seam *= 0.45 + 0.55 * smoothstep(0.3, 0.6, br.b);
-    seam *= 1.0 - smoothstep(25.0, 70.0, distance(p, cameraPosition));
-    albedo *= 1.0 - seam * 0.045 * wob;
+    float near = 1.0 - smoothstep(25.0, 80.0, distance(p, cameraPosition));
+    float broken = mix(0.45 + 0.55 * smoothstep(0.3, 0.6, br.b), 1.0, uAloof);
+    float k = mix(1.0, 0.7, uAloof); // (quieter when detached)
+    float seam = 0.0; // a joint line
+    float tone = 0.0; // each piece its own shade (+/-)
+    float dots = 0.0;
+    int style = int(uWall + 0.5);
+    if (style == 0) {
+      // tiles in running bond, 3.2 x 1.6 m
+      float row = floor(q.y / 1.6);
+      float dy = abs(fract(q.y / 1.6 + 0.5) - 0.5) * 1.6;
+      float dx = abs(fract((q.x + mod(row, 2.0) * 1.6) / 3.2 + 0.5) - 0.5) * 3.2;
+      seam = max(joint(dy, aa.y, 0.02), joint(dx, aa.x, 0.02)) * 0.045;
+    } else if (style == 2) {
+      // large precast panels, 4.8 x 3.6 m: few lines, each panel a hair different
+      vec2 cell = floor(q / vec2(4.8, 3.6));
+      float dy = abs(fract(q.y / 3.6 + 0.5) - 0.5) * 3.6;
+      float dx = abs(fract(q.x / 4.8 + 0.5) - 0.5) * 4.8;
+      seam = max(joint(dy, aa.y, 0.025), joint(dx, aa.x, 0.025)) * 0.06;
+      tone = (hash12(cell) - 0.5) * 0.035;
+    } else if (style == 3) {
+      // board-formed concrete: level boards 0.3 m high, each its own shade, a grain along it
+      float board = floor(q.y / 0.3);
+      float dy = abs(fract(q.y / 0.3 + 0.5) - 0.5) * 0.3;
+      seam = joint(dy, aa.y, 0.006) * 0.03;
+      float grain = texture2D(uBrush, vec2(q.x * 0.035, q.y * 0.9 + board * 0.37)).r;
+      tone = (hash12(vec2(board, floor(q.x / 2.4))) - 0.5) * 0.04 + (grain - 0.5) * 0.03;
+    } else if (style == 4) {
+      // fair-faced concrete: form panels 1.8 x 0.9 m, six tie holes each
+      vec2 cell = floor(q / vec2(1.8, 0.9));
+      vec2 f = fract(q / vec2(1.8, 0.9)) * vec2(1.8, 0.9);
+      float dy = min(f.y, 0.9 - f.y);
+      float dx = min(f.x, 1.8 - f.x);
+      seam = max(joint(dy, aa.y, 0.008), joint(dx, aa.x, 0.008)) * 0.05;
+      tone = (hash12(cell) - 0.5) * 0.03;
+      vec2 hole = vec2(0.3 + 0.6 * clamp(floor(f.x / 0.6), 0.0, 2.0), f.y < 0.45 ? 0.225 : 0.675);
+      dots = 1.0 - smoothstep(0.03, 0.03 + max(aa.x, aa.y), length(f - hole));
+    }
+    // style 1 (plain render): nothing but the washes above
+    albedo *= 1.0 + tone * k;
+    albedo *= 1.0 - (seam * broken + dots * 0.18) * near * k;
   }
   col = paintLit(albedo, n, lit, br, p.y);
 #elif KIND == 1
@@ -512,5 +553,15 @@ export function buildingMaterials() {
     lamp: solidMaterial(0x4d5763, 0, { colorA: 0x6f646b }),
     bulb: solidMaterial(0xfff1d6, 2, { glow: 0xfff3d8, glowDay: 0.5 }),
     paper: solidMaterial(0xfbf8f2, 0, { side: THREE.DoubleSide }),
+    // (the debate page's: the clash point's plates, the stage's line, the LED bars, the bin's lid)
+    orange: solidMaterial(0xf2545b, 2, { glow: 0xff8a7a, glowDay: 0.05 }),
+    blind: solidMaterial(0xf1e6d4, 2, { glow: 0xffd2a0, glowDay: 0 }),
+    beacon: solidMaterial(0x8a2a20, 2, { glow: 0xff4a30, glowDay: 0 }),
+    stone: solidMaterial(0x2a2420),
+    gold: solidMaterial(0xe0ad55),
+    bone: solidMaterial(0xece4d2),
+    padLight: solidMaterial(0xf3d79a, 2, { glow: 0xffd27a, glowDay: 0.2 }),
+    // (placeholders: the builder's own low-poly trees are swapped for painted ones, see main.js)
+    leaf: solidMaterial(0x3c6e57),
   };
 }

@@ -151,7 +151,8 @@ export function createFoliage(specs, leafTex, trunkMat, { density = 1 } = {}) {
   for (const s of specs) {
     const r = rng(s.seed ?? 1);
     const squash = s.squash ?? 0.8;
-    const cy = s.trunk + s.r * squash;
+    const base = s.y ?? 0; // (a tree in a raised garden stands on its bed)
+    const cy = base + s.trunk + s.r * squash;
     const canopy = [s.x, cy, s.z, s.r];
     const nClumps = s.clumps ?? Math.round(6 + s.r * 1.4);
     for (let k = 0; k < nClumps; k++) {
@@ -171,13 +172,13 @@ export function createFoliage(specs, leafTex, trunkMat, { density = 1 } = {}) {
         const x = kx + Math.cos(a) * Math.sin(b) * rr;
         const y = ky + Math.cos(b) * rr * 0.85;
         const z = kz + Math.sin(a) * Math.sin(b) * rr;
-        if (y < 0.15) continue;
+        if (y < base + 0.15) continue;
         cards.push([x, y, z, kx, ky, kz, ...canopy, kr * (0.9 + r() * 0.6), r() * 6.28, r(), 0]);
       }
     }
     if (s.trunk > 0.6) {
       const t = new THREE.CylinderGeometry(s.r * 0.05, s.r * 0.085, s.trunk + s.r * 0.6, 9);
-      t.translate(s.x, (s.trunk + s.r * 0.6) / 2, s.z);
+      t.translate(s.x, base + (s.trunk + s.r * 0.6) / 2, s.z);
       trunks.push(t);
       // two or three limbs reaching into the crown
       for (let j = 0; j < 3; j++) {
@@ -186,7 +187,7 @@ export function createFoliage(specs, leafTex, trunkMat, { density = 1 } = {}) {
         limb.translate(0, L / 2, 0);
         limb.rotateZ((r() - 0.5) * 1.6);
         limb.rotateY(r() * 6.28);
-        limb.translate(s.x, s.trunk * (0.75 + r() * 0.2), s.z);
+        limb.translate(s.x, base + s.trunk * (0.75 + r() * 0.2), s.z);
         trunks.push(limb);
       }
     }

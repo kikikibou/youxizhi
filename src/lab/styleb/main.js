@@ -1,6 +1,6 @@
 import './cm.js';
 // The site's own fonts and stylesheet (as src/main.js loads them), for the
-// home page's overlay drawn by its own ui.js.
+// page's overlay drawn by its own ui.js.
 import '@fontsource/anton';
 import '@fontsource/oswald/500.css';
 import '@fontsource/oswald/600.css';
@@ -26,18 +26,112 @@ import { createSky, createClouds, createHorizon } from './sky.js';
 import { createFoliage, createIvy, createDrift } from './foliage.js';
 import { createGround, createGrass } from './grass.js';
 import { Post } from './post.js';
+import { createSkyline } from './skyline.js';
 
 /*
- * Style B sample: the home page in a hand-painted look, seen as on the site
- * (its camera, its overlay). Not linked from the site; see lab/b/index.html.
- * ?free: a camera you can turn (for checking other angles).
+ * Style B sample: the site's pages in a hand-painted look, each seen as on
+ * the site (its camera, its overlay, its reveal). Not linked from the site;
+ * see lab/b/index.html.
+ *   ?page=debate   the debate page (default: home)
+ *   ?free          a camera you can turn (for checking other angles)
  */
 
 document.fonts.add(new FontFace('Latin Dot', `url(${latinDot}) format('woff2')`, { unicodeRange: 'U+00B7', weight: '100 900' }));
 document.fonts.add(new FontFace('Anton Extra', `url(${antonExtra}) format('woff2')`, { unicodeRange: 'U+0391-03A9, U+2190, U+2192', weight: '400' }));
 
-
 const params = new URLSearchParams(location.search);
+const PAGE_ID = params.get('page') === 'debate' ? 'debate' : 'home';
+const PAGE = PAGES.find((p) => p.id === PAGE_ID);
+const SC = PAGE.scene;
+
+/* --------------------------- each page's dressing --------------------------- */
+
+// Painted trees (r: crown radius, trunk: below the crown; no trunk: a shrub),
+// ivy (bunches hanging from an edge: x0, x1, top y, face z, groups, strands
+// each, lengths), grass, and how far the paving reaches toward the camera.
+// The first `own` trees are the site's own (the detached manner keeps only those).
+const SPECS = {
+  home: {
+    own: 3,
+    trees: [
+      { x: -21, z: 8, trunk: 3.4, r: 4.4, seed: 1 },
+      { x: 36, z: -2, trunk: 4.2, r: 5.2, seed: 2 },
+      { x: -27, z: 14, trunk: 3, r: 5, seed: 3 },
+      { x: -17, z: 21, trunk: 2.6, r: 4.2, seed: 4 },
+      { x: 25, z: 14, trunk: 3.2, r: 4.4, seed: 5 },
+      { x: 44, z: 6, trunk: 4, r: 5.5, seed: 6 },
+      { x: -38, z: 2, trunk: 4, r: 6, seed: 7 },
+      // behind the building, over the low wing's roof
+      { x: 20, z: -30, trunk: 7, r: 6.5, seed: 8 },
+      { x: 2, z: -34, trunk: 8, r: 7, seed: 9 },
+      { x: -40, z: -22, trunk: 6, r: 6.5, seed: 10 },
+      { x: 44, z: -24, trunk: 6, r: 6, seed: 11 },
+      // shrubs along the building's foot and the lawn's edge
+      { x: -25, z: 5.2, trunk: 0, r: 2.3, squash: 0.62, cards: 26, seed: 12 },
+      { x: -10, z: 5.5, trunk: 0, r: 1.9, squash: 0.6, cards: 24, seed: 13 },
+      { x: 14, z: 0.6, trunk: 0, r: 2.1, squash: 0.62, cards: 24, seed: 14 },
+      { x: 27, z: 0.4, trunk: 0, r: 2.4, squash: 0.62, cards: 26, seed: 15 },
+      { x: 39, z: 13, trunk: 0, r: 3, squash: 0.65, cards: 30, seed: 16 },
+      { x: -33, z: 18, trunk: 0, r: 3.2, squash: 0.65, cards: 30, seed: 17 },
+      { x: 12, z: 16.5, trunk: 0, r: 1.8, squash: 0.6, cards: 22, seed: 18 },
+      { x: -3, z: 7.2, trunk: 0, r: 1.6, squash: 0.6, cards: 22, seed: 19 },
+      { x: 20, z: 3.2, trunk: 0, r: 1.8, squash: 0.6, cards: 22, seed: 20 },
+    ],
+    // (none on the cantilever's face: it read as a stain behind the title's "Jeu de")
+    ivy: [
+      [-25.5, 5.5, 5.0, 2.45, 8, 3, [1.2, 3.4]],
+      [8.5, 31, 8.8, -4.95, 8, 3, [1.5, 4.4]],
+      [32.6, 36.4, 25, -7.95, 2, 3, [6, 14]],
+      [-13.4, -6.6, 25.2, -4.9, 2, 3, [1.5, 3.2]],
+    ],
+    grass: [
+      { x0: -26, x1: 32, z0: 12, z1: 34, share: 0.55 },
+      // tall grass just in front of the camera, filling the foot of the picture
+      { x0: -14, x1: 20, z0: 18, z1: 27, share: 0.22, tall: 1.6 },
+      { x0: -60, x1: 75, z0: 12, z1: 70, share: 0.23 },
+    ],
+    pave: 11.8,
+    sunAt: [4, 6, -2],
+  },
+  debate: {
+    own: 2,
+    trees: [
+      { x: -24, z: 7, trunk: 3.5, r: 4.6, seed: 31 },
+      { x: 26, z: 8, trunk: 3.2, r: 4.2, seed: 32 },
+      { x: -31, z: 15, trunk: 3, r: 4.8, seed: 33 },
+      { x: 33, z: 15, trunk: 3.2, r: 5, seed: 34 },
+      { x: -34, z: -4, trunk: 5, r: 6, seed: 35 },
+      { x: 34, z: -6, trunk: 4.5, r: 5.6, seed: 36 },
+      // behind, in the gap between the towers and beyond them
+      { x: 1, z: -30, trunk: 8, r: 7, seed: 37 },
+      { x: -28, z: -30, trunk: 7, r: 6.5, seed: 38 },
+      { x: 30, z: -28, trunk: 7, r: 6.5, seed: 39 },
+      // shrubs along the towers' feet and the plaza's edge (clear of the bin)
+      { x: -22.5, z: 1.5, trunk: 0, r: 2.2, squash: 0.62, cards: 26, seed: 40 },
+      { x: -4.5, z: 1.2, trunk: 0, r: 1.7, squash: 0.6, cards: 22, seed: 41 },
+      { x: 24.5, z: 2, trunk: 0, r: 2.3, squash: 0.62, cards: 26, seed: 42 },
+      { x: -17, z: 15.5, trunk: 0, r: 2.6, squash: 0.62, cards: 26, seed: 43 },
+      { x: 17, z: 15.5, trunk: 0, r: 2.4, squash: 0.62, cards: 24, seed: 44 },
+    ],
+    ivy: [
+      // tower A's lobby canopy and the top of its sky garden; tower B's parapet
+      [-19.5, -6.5, 5.2, -1.38, 6, 3, [1.2, 3.2]],
+      [-19.6, -15.6, 19.25, -2.98, 3, 3, [1.5, 4.5]],
+      [13, 21.5, 28.4, -0.64, 4, 3, [3, 9]],
+    ],
+    grass: [
+      { x0: -30, x1: 32, z0: 14, z1: 36, share: 0.6 },
+      { x0: -20, x1: 8, z0: 20, z1: 29, share: 0.2, tall: 1.5 },
+      { x0: -60, x1: 75, z0: 14, z1: 70, share: 0.2 },
+    ],
+    pave: 13.8,
+    sunAt: [0, 10, -6],
+  },
+};
+const SPEC = SPECS[PAGE_ID];
+
+/* ------------------------------- renderer ---------------------------------- */
+
 const canvas = document.getElementById('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -55,11 +149,8 @@ const phone = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, in
 let quality = params.get('q') in QUALITY ? params.get('q') : phone ? 'mid' : 'high';
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.3, 2000);
-const HOME = { pos: new THREE.Vector3(-6, 1.5, 28), target: new THREE.Vector3(6, 15.5, 0) };
-camera.position.copy(HOME.pos);
+const camera = new THREE.PerspectiveCamera(SC.view.fov, innerWidth / innerHeight, 0.3, 2000);
 
-const HOME_SCENE = PAGES.find((p) => p.id === 'home').scene;
 // how dark it is, for the lettering's colours (0 day and dusk, 1 night)
 for (const t of Object.values(TONES)) {
   t.day.dark = 0;
@@ -77,32 +168,54 @@ applyLook(TONES[tone].day, TONES[tone].day, 0);
 /* ------------------------------ the scene ------------------------------- */
 
 const mats = buildingMaterials();
-const building = BUILDERS.home(mats);
+const building = BUILDERS[PAGE.building](mats);
+// The builder's own low-poly trees (the debate towers' sky gardens) give
+// way to painted ones in the same places.
+const lowPoly = new Set();
+building.traverse((o) => {
+  if (o.isMesh && o.material === mats.leaf) lowPoly.add(o.parent);
+});
+const raisedTrees = [...lowPoly].map((g) => ({ x: g.position.x, y: g.position.y, z: g.position.z, s: g.scale.x }));
+for (const g of lowPoly) g.parent.remove(g);
 building.traverse((o) => {
   if (o.isMesh) o.castShadow = o.receiveShadow = true;
 });
 scene.add(building);
+// (a few of the debate building's parts keep the site's own materials, e.g.
+// the bin's labels: they are lit by these, the rest is shaded by paint.js)
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd8c8c0, 1.6));
 
-// The street lamp of the home page (its pole and head; the beam is style A's device).
-const lamp = new THREE.Group();
-const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 20.3, 14), mats.lamp);
-pole.position.y = 10.15;
-const head = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.35, 0.36, 48), mats.lamp);
-head.position.y = 20.12;
-const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 0.2, 24), mats.lamp);
-cap.position.y = 20.4;
-const bulb = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.32, 0.08, 48), mats.bulb);
-bulb.position.y = 19.9;
-const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.62, 0.4, 16), mats.lamp);
-foot.position.y = 0.2;
-for (const m of [pole, head, cap, bulb, foot]) {
-  m.castShadow = m.receiveShadow = true;
-  lamp.add(m);
+// The home page's street lamp (its pole and head; its beam: see below).
+let lens = null;
+if (SC.lamp) {
+  const h = SC.lamp.h;
+  const lamp = new THREE.Group();
+  const parts = [
+    [new THREE.CylinderGeometry(0.1, 0.16, h + 0.3, 14), mats.lamp, (h + 0.3) / 2],
+    [new THREE.CylinderGeometry(1.55, 1.35, 0.36, 48), mats.lamp, h + 0.12],
+    [new THREE.CylinderGeometry(0.45, 0.65, 0.2, 24), mats.lamp, h + 0.4],
+    [new THREE.CylinderGeometry(1.32, 1.32, 0.08, 48), mats.bulb, h - 0.1],
+    [new THREE.CylinderGeometry(0.5, 0.62, 0.4, 16), mats.lamp, 0.2],
+  ];
+  for (const [g, m, y] of parts) {
+    const mesh = new THREE.Mesh(g, m);
+    mesh.position.y = y;
+    mesh.castShadow = mesh.receiveShadow = true;
+    lamp.add(mesh);
+  }
+  lamp.position.set(SC.lamp.p[0], 0, SC.lamp.p[1]);
+  scene.add(lamp);
+  lens = new THREE.Vector3(SC.lamp.p[0], h - 0.14, SC.lamp.p[1]);
+  U.uLampTop.value.set(SC.lamp.p[0], h - 0.14, SC.lamp.p[1], 1.25);
+  U.uLampR.value = h * 0.42;
+} else {
+  // (no lamp: nothing lit by one at night)
+  U.uLampTop.value.set(0, -100, 0, 0);
+  U.uLampR.value = 0;
 }
-lamp.position.set(6.5, 0, 13);
-scene.add(lamp);
 
 const ground = createGround();
+ground.material.uniforms.uPaveEdge.value = SPEC.pave - 0.3;
 scene.add(ground);
 
 const sky = createSky();
@@ -110,149 +223,191 @@ scene.add(sky);
 const clouds = createClouds();
 scene.add(clouds.mesh);
 scene.add(createHorizon());
+// (the site's distant city blocks, where they stand on the site)
+scene.add(createSkyline(PAGES, PAGES.indexOf(PAGE)));
 
-// Trees: the home page's three (bigger and leafier here), others framing the
-// picture, shrubs along the foot of the building, a few crowns behind it.
-const TREES = [
-  { x: -21, z: 8, trunk: 3.4, r: 4.4, seed: 1 },
-  { x: 36, z: -2, trunk: 4.2, r: 5.2, seed: 2 },
-  { x: -27, z: 14, trunk: 3, r: 5, seed: 3 },
-  { x: -17, z: 21, trunk: 2.6, r: 4.2, seed: 4 },
-  { x: 25, z: 14, trunk: 3.2, r: 4.4, seed: 5 },
-  { x: 44, z: 6, trunk: 4, r: 5.5, seed: 6 },
-  { x: -38, z: 2, trunk: 4, r: 6, seed: 7 },
-  // behind the building, over the low wing's roof
-  { x: 20, z: -30, trunk: 7, r: 6.5, seed: 8 },
-  { x: 2, z: -34, trunk: 8, r: 7, seed: 9 },
-  { x: -40, z: -22, trunk: 6, r: 6.5, seed: 10 },
-  { x: 44, z: -24, trunk: 6, r: 6, seed: 11 },
-  // shrubs (no trunk) along the building's foot and the lawn's edge
-  { x: -25, z: 5.2, trunk: 0, r: 2.3, squash: 0.62, cards: 26, seed: 12 },
-  { x: -10, z: 5.5, trunk: 0, r: 1.9, squash: 0.6, cards: 24, seed: 13 },
-  { x: 14, z: 0.6, trunk: 0, r: 2.1, squash: 0.62, cards: 24, seed: 14 },
-  { x: 27, z: 0.4, trunk: 0, r: 2.4, squash: 0.62, cards: 26, seed: 15 },
-  { x: 39, z: 13, trunk: 0, r: 3, squash: 0.65, cards: 30, seed: 16 },
-  { x: -33, z: 18, trunk: 0, r: 3.2, squash: 0.65, cards: 30, seed: 17 },
-  { x: 12, z: 16.5, trunk: 0, r: 1.8, squash: 0.6, cards: 22, seed: 18 },
-  { x: -3, z: 7.2, trunk: 0, r: 1.6, squash: 0.6, cards: 22, seed: 19 },
-  { x: 20, z: 3.2, trunk: 0, r: 1.8, squash: 0.6, cards: 22, seed: 20 },
-];
-// (the site's own three trees apart: the detached manner keeps only those)
-const foliage = createFoliage(TREES.slice(0, 3), leafTex, mats.trunk);
+const ownTrees = SPEC.trees.slice(0, SPEC.own);
+const foliage = createFoliage(ownTrees, leafTex, mats.trunk);
 scene.add(foliage.group);
-const extraTrees = createFoliage(TREES.slice(3), leafTex, mats.trunk);
+// (the sky gardens' trees count as the building's own)
+const extraTrees = createFoliage(
+  [...SPEC.trees.slice(SPEC.own), ...raisedTrees.map((t, i) => ({ x: t.x, y: t.y, z: t.z, trunk: 3 * t.s, r: 3.6 * t.s, seed: 60 + i, cards: 30 }))],
+  leafTex,
+  mats.trunk,
+);
 scene.add(extraTrees.group);
 
-// Ivy hanging from the cantilever, the balcony slab, the terrace and the stair tower.
 const ivy = [];
 {
   let s = 3;
   const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const run = (x0, x1, y, z, n, len, facing = 'z') => {
-    for (let i = 0; i < n; i++) {
-      const x = x0 + r() * (x1 - x0);
-      ivy.push({ x: facing === 'z' ? x : z, y, z: facing === 'z' ? z : x, w: 1.0 + r() * 0.6, len: len[0] + r() * (len[1] - len[0]), facing });
-    }
-  };
   // (in bunches: a few strands close together, as ivy grows)
-  const bunch = (x0, x1, y, z, groups, per, len) => {
+  for (const [x0, x1, y, z, groups, per, len] of SPEC.ivy) {
     for (let g = 0; g < groups; g++) {
       const cx = x0 + r() * (x1 - x0);
-      run(cx - 0.9, cx + 0.9, y, z, per, len);
+      for (let i = 0; i < per; i++) ivy.push({ x: cx - 0.9 + r() * 1.8, y, z, w: 1.0 + r() * 0.6, len: len[0] + r() * (len[1] - len[0]), facing: 'z' });
     }
-  };
-  // (none on the cantilever's face: it read as a stain behind the title's "Jeu de")
-  bunch(-25.5, 5.5, 5.0, 2.45, 8, 3, [1.2, 3.4]);
-  bunch(8.5, 31, 8.8, -4.95, 8, 3, [1.5, 4.4]);
-  bunch(32.6, 36.4, 25, -7.95, 2, 3, [6, 14]);
-  bunch(-13.4, -6.6, 25.2, -4.9, 2, 3, [1.5, 3.2]);
+  }
 }
 const ivyMesh = createIvy(ivy, ivyTex);
 scene.add(ivyMesh);
 const drift = createDrift();
 scene.add(drift);
 
-const grass = createGrass({
-  count: 30000,
-  areas: [
-    { x0: -26, x1: 32, z0: 12, z1: 34, share: 0.55 },
-    // tall grass just in front of the camera, filling the foot of the picture
-    { x0: -14, x1: 20, z0: 18, z1: 27, share: 0.22, tall: 1.6 },
-    { x0: -60, x1: 75, z0: 12, z1: 70, share: 0.23 },
-  ],
-  paveEdge: 11.8,
-  clear: [-6, 28, 3.2],
-});
+const grass = createGrass({ count: 30000, areas: SPEC.grass, paveEdge: SPEC.pave, clear: [SC.view.pos[0], SC.view.pos[2], 3.2] });
 scene.add(grass.mesh);
 
 // The sun (only its shadows are used: the shading is our own, see paint.js).
-const sun = new THREE.DirectionalLight(0xffffff, 0);
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
 sun.castShadow = true;
-sun.shadow.camera.left = -62;
-sun.shadow.camera.right = 62;
-sun.shadow.camera.top = 52;
-sun.shadow.camera.bottom = -40;
+sun.shadow.camera.left = -66;
+sun.shadow.camera.right = 66;
+sun.shadow.camera.top = 60;
+sun.shadow.camera.bottom = -44;
 sun.shadow.camera.near = 1;
-sun.shadow.camera.far = 320;
+sun.shadow.camera.far = 340;
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.05;
 sun.shadow.radius = 2.5;
-const SUN_AT = new THREE.Vector3(4, 6, -2);
+const SUN_AT = new THREE.Vector3(...SPEC.sunAt);
 sun.target.position.copy(SUN_AT);
 scene.add(sun, sun.target);
 
-/* ---------------------- the lamp's beam (as on the site) --------------------- */
+/* --------------------------- the paper plane ------------------------------ */
 
-// Inside the cone the picture shows the other time of day (post.js).
-const LAMP = { x: HOME_SCENE.lamp.p[0], z: HOME_SCENE.lamp.p[1], top: HOME_SCENE.lamp.h - 0.14, r0: 1.25, r1: HOME_SCENE.lamp.h * 0.42 };
-const coneGeo = new THREE.CylinderGeometry(LAMP.r0, LAMP.r1, LAMP.top, 72, 1, true);
-coneGeo.translate(LAMP.x, LAMP.top / 2, LAMP.z);
+// (seen from below, its underside: the paper is drawn on both sides, as on the site)
+const plane = SC.plane ? new PaperPlane(SC.plane) : null;
+if (plane) {
+  plane.mesh.material = mats.paper;
+  plane.mesh.userData.maskMaterial = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
+  scene.add(plane.mesh);
+}
+
+/* -------------------- the reveal: the other time of day -------------------- */
+
+// Inside it the picture shows the other time of day (post.js): the home
+// page's lamp beam, a cone; the debate page's split line, the half of the
+// picture to one side of a line through the gap between the towers.
 const maskScene = new THREE.Scene();
-maskScene.add(new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false, depthWrite: false })));
 let beamOn = params.get('beam') !== '0';
-
-// The cone's box on screen (in the render's pixels), or the whole frame when
-// the camera stands inside or behind it; null when it is off screen.
 const beamBox = new THREE.Vector4();
 const tmpV = new THREE.Vector3();
 const tmpW = new THREE.Vector3();
-function coneBox() {
-  const w = post.size.x;
-  const h = post.size.y;
-  let x0 = Infinity;
-  let y0 = Infinity;
-  let x1 = -Infinity;
-  let y1 = -Infinity;
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
-    for (const [y, r] of [
-      [LAMP.top, LAMP.r0],
-      [0, LAMP.r1],
-    ]) {
-      tmpV.set(LAMP.x + Math.cos(a) * r, y, LAMP.z + Math.sin(a) * r);
-      if (tmpW.copy(tmpV).applyMatrix4(camera.matrixWorldInverse).z > -camera.near * 2) return beamBox.set(0, 0, w, h);
-      tmpV.project(camera);
-      x0 = Math.min(x0, tmpV.x);
-      x1 = Math.max(x1, tmpV.x);
-      y0 = Math.min(y0, tmpV.y);
-      y1 = Math.max(y1, tmpV.y);
+let revealBox = () => null;
+let revealUpdate = () => {};
+let glowAt = null; // where the reveal's own light glows (the lamp's lens, the clash point)
+let glowR = 1.6;
+
+if (SC.lamp) {
+  const L = { x: SC.lamp.p[0], z: SC.lamp.p[1], top: SC.lamp.h - 0.14, r0: 1.25, r1: SC.lamp.h * 0.42 };
+  const coneGeo = new THREE.CylinderGeometry(L.r0, L.r1, L.top, 72, 1, true);
+  coneGeo.translate(L.x, L.top / 2, L.z);
+  maskScene.add(new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false, depthWrite: false })));
+  glowAt = lens;
+  // The cone's box on screen (render pixels), the whole frame when the camera
+  // stands inside or behind it; null when it is off screen.
+  revealBox = () => {
+    const w = post.size.x;
+    const h = post.size.y;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      for (const [y, r] of [
+        [L.top, L.r0],
+        [0, L.r1],
+      ]) {
+        tmpV.set(L.x + Math.cos(a) * r, y, L.z + Math.sin(a) * r);
+        if (tmpW.copy(tmpV).applyMatrix4(camera.matrixWorldInverse).z > -camera.near * 2) return beamBox.set(0, 0, w, h);
+        tmpV.project(camera);
+        x0 = Math.min(x0, tmpV.x);
+        x1 = Math.max(x1, tmpV.x);
+        y0 = Math.min(y0, tmpV.y);
+        y1 = Math.max(y1, tmpV.y);
+      }
     }
-  }
-  const px0 = Math.max(0, Math.floor(((x0 + 1) / 2) * w) - 4);
-  const py0 = Math.max(0, Math.floor(((y0 + 1) / 2) * h) - 4);
-  const px1 = Math.min(w, Math.ceil(((x1 + 1) / 2) * w) + 4);
-  const py1 = Math.min(h, Math.ceil(((y1 + 1) / 2) * h) + 4);
-  if (px1 <= px0 || py1 <= py0) return null;
-  return beamBox.set(px0, py0, px1 - px0, py1 - py0);
+    const px0 = Math.max(0, Math.floor(((x0 + 1) / 2) * w) - 4);
+    const py0 = Math.max(0, Math.floor(((y0 + 1) / 2) * h) - 4);
+    const px1 = Math.min(w, Math.ceil(((x1 + 1) / 2) * w) + 4);
+    const py1 = Math.min(h, Math.ceil(((y1 + 1) / 2) * h) + 4);
+    if (px1 <= px0 || py1 <= py0) return null;
+    return beamBox.set(px0, py0, px1 - px0, py1 - py0);
+  };
+} else if (SC.device?.type === 'split') {
+  // As the site's SplitDevice: a line through the gap, rocking slowly like a
+  // balance and pushed to and fro between the towers, the `side` of it showing
+  // the other time.
+  const cfg = { sway: 0.06, period: 13, push: 3.6, pushPeriod: 19, side: SC.device.side ?? 1 };
+  const P = new THREE.Vector3(...SC.device.p);
+  const S = {
+    uOrigin: { value: new THREE.Vector2() },
+    uDir: { value: new THREE.Vector2(0, 1) },
+    uSide: { value: cfg.side },
+    uRes: { value: new THREE.Vector2(1, 1) },
+  };
+  const half = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      uniforms: S,
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: /* glsl */ `
+        uniform vec2 uOrigin;
+        uniform vec2 uDir;
+        uniform float uSide;
+        uniform vec2 uRes;
+        void main() {
+          vec2 uv = gl_FragCoord.xy / uRes;
+          vec2 p = vec2((uv.x * 2.0 - 1.0) * uRes.x / uRes.y, uv.y * 2.0 - 1.0) - uOrigin;
+          float d = (p.x * uDir.y - p.y * uDir.x) * uSide; // > 0: the revealed side
+          float a = clamp(d * uRes.y * 0.5 + 0.5, 0.0, 1.0);
+          gl_FragColor = vec4(vec3(a), 1.0);
+        }`,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  half.frustumCulled = false;
+  maskScene.add(half);
+  const origin = new THREE.Vector3();
+  let on = false;
+  revealUpdate = (t) => {
+    const pw = (Math.PI * 2) / cfg.pushPeriod;
+    const shift = cfg.push * (Math.sin(t * pw) * 0.8 + Math.sin(t * pw * 2.7 + 0.5) * 0.2);
+    origin.copy(P);
+    origin.x += shift;
+    on = tmpW.copy(origin).applyMatrix4(camera.matrixWorldInverse).z < -camera.near;
+    const o = tmpV.copy(origin).project(camera);
+    const w = (Math.PI * 2) / cfg.period;
+    const tilt = cfg.sway * (Math.sin(t * w) * 0.85 + Math.sin(t * w * 2.3 + 1.1) * 0.15);
+    S.uOrigin.value.set(o.x * camera.aspect, o.y);
+    S.uDir.value.set(-Math.sin(tilt), Math.cos(tilt));
+    S.uRes.value.copy(post.size);
+    const g = post.mat.uniforms;
+    g.uSplitOn.value = beamOn && on ? 1 : 0;
+    g.uSplitO.value.copy(S.uOrigin.value);
+    g.uSplitD.value.copy(S.uDir.value);
+  };
+  glowAt = origin;
+  glowR = 1.4;
+  // The revealed side's box on screen (as SplitDevice.screenBox).
+  revealBox = () => {
+    if (!on) return null;
+    const size = post.size;
+    const a = camera.aspect;
+    const o = S.uOrigin.value;
+    const d = S.uDir.value;
+    if (Math.abs(d.y) < 0.2) return beamBox.set(0, 0, size.x, size.y);
+    const xs = [-1, 1].map((y) => ((o.x + (d.x * (y - o.y)) / d.y) / a) * 0.5 + 0.5);
+    const right = d.y * S.uSide.value > 0; // (the side of the line the shader reveals)
+    const x0 = right ? Math.max(0, Math.floor(Math.min(...xs) * size.x) - 3) : 0;
+    const x1 = right ? size.x : Math.min(size.x, Math.ceil(Math.max(...xs) * size.x) + 3);
+    return beamBox.set(x0, 0, Math.max(1, x1 - x0), size.y);
+  };
 }
 
-/* ------------------------- the paper plane, the lettering ------------------- */
-
-// (seen from below, its underside: the paper is drawn on both sides, as on the site)
-const plane = new PaperPlane(HOME_SCENE.plane);
-plane.mesh.material = mats.paper;
-plane.mesh.userData.maskMaterial = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
-scene.add(plane.mesh);
+/* ----------------------------- the lettering ------------------------------- */
 
 const texts = [];
 const scheme = paletteById('grapefruit');
@@ -265,19 +420,20 @@ const LETTER_MASK = new THREE.ShaderMaterial({
 });
 let cluster = null;
 (async () => {
-  const c = HOME_SCENE.cluster;
+  const c = SC.cluster;
   await loadFonts([
-    ...HOME_SCENE.texts,
+    ...SC.texts,
     { t: c.title, f: 'display' },
-    { t: c.cn, f: 'cn' },
-    { t: c.caps, f: 'caps' },
+    { t: c.cn || '', f: 'cn' },
+    { t: c.of || '', f: 'display' },
+    { t: c.caps || '', f: 'caps' },
     { t: (c.script || '') + (c.decor || ''), f: 'script' },
   ]);
   const aniso = renderer.capabilities.getMaxAnisotropy();
   cluster = buildCluster(c, aniso);
   scene.add(cluster.group);
   texts.push(...cluster.blocks);
-  for (const spec of HOME_SCENE.texts) {
+  for (const spec of SC.texts) {
     const b = new TextBlock(spec, aniso);
     scene.add(b.mesh);
     texts.push(b);
@@ -299,7 +455,7 @@ let cluster = null;
 // place, and shrinks, as the screen gets narrower.
 function placeCluster() {
   if (!cluster) return;
-  const c = HOME_SCENE.cluster;
+  const c = SC.cluster;
   const t = 1 - THREE.MathUtils.smoothstep(camera.aspect, 0.62, 1.1);
   cluster.group.position.fromArray(c.p);
   cluster.group.scale.setScalar(1);
@@ -312,11 +468,13 @@ function placeCluster() {
 
 // As on the site (World.viewFor / updateCamera): the page's view, its slight
 // roll, and a hand-held drift that follows the pointer.
-const VIEW = HOME_SCENE.view;
+const VIEW = SC.view;
 const basePos = new THREE.Vector3(...VIEW.pos);
 const baseQuat = new THREE.Quaternion()
   .setFromRotationMatrix(new THREE.Matrix4().lookAt(basePos, new THREE.Vector3(...VIEW.target), new THREE.Vector3(0, 1, 0)))
   .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), VIEW.roll || 0));
+camera.position.copy(basePos);
+camera.quaternion.copy(baseQuat);
 const pointer = new THREE.Vector2();
 const parallax = new THREE.Vector2();
 const qDrift = new THREE.Quaternion();
@@ -326,7 +484,7 @@ const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 let controls = null;
 if (params.has('free')) {
   controls = new OrbitControls(camera, canvas);
-  controls.target.copy(HOME.target);
+  controls.target.set(...VIEW.target);
   controls.enableDamping = true;
   controls.update();
 }
@@ -350,6 +508,7 @@ function updateCamera(dt) {
 
 const post = new Post(renderer, { samples: QUALITY[quality].samples });
 post.collect(scene);
+post.mat.uniforms.uSplitCol.value.set(scheme.accent);
 MASK.tMask.value = post.mask.texture;
 
 function applyQuality() {
@@ -360,7 +519,7 @@ function applyQuality() {
   const w = Math.round(innerWidth * pr);
   const h = Math.round(innerHeight * pr);
   post.setSize(w, h, q.samples);
-  // (the lettering finds the beam by its pixel on the mask: same size as the render)
+  // (the lettering finds the reveal by its pixel on the mask: same size as the render)
   MASK.tMask.value = post.mask.texture;
   MASK.uMaskRes.value.copy(post.size);
   if (sun.shadow.mapSize.x !== q.shadow) {
@@ -371,18 +530,14 @@ function applyQuality() {
   grass.mesh.geometry.instanceCount = Math.round(grass.count * q.grass);
   foliage.mesh.geometry.instanceCount = Math.round(foliage.count * q.leaves);
   extraTrees.mesh.geometry.instanceCount = Math.round(extraTrees.count * q.leaves);
-  document.querySelectorAll('[data-mood]').forEach((b) => {
-  b.setAttribute('aria-pressed', +b.dataset.mood === mood);
-  b.addEventListener('click', () => setMood(+b.dataset.mood));
-});
-document.querySelectorAll('[data-q]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.q === quality));
+  document.querySelectorAll('[data-q]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.q === quality));
 }
 
 function resize() {
   camera.aspect = innerWidth / innerHeight;
   // a narrow, upright screen keeps the width of view of a 5:4 one (as the
   // site does, World.adaptFov), up to 92 degrees
-  const fov = HOME_SCENE.view.fov;
+  const fov = VIEW.fov;
   camera.fov = camera.aspect >= 1.25 ? fov : Math.min(THREE.MathUtils.radToDeg(2 * Math.atan((Math.tan(THREE.MathUtils.degToRad(fov) / 2) * 1.25) / camera.aspect)), 92);
   camera.updateProjectionMatrix();
   applyQuality();
@@ -409,14 +564,40 @@ function setTone(t) {
 }
 function structuredCloneLook(l) {
   const out = {};
-  const a = l.from, b = l.to, t = Math.min(l.t, 1);
+  const a = l.from;
+  const b = l.to;
+  const t = Math.min(l.t, 1);
   for (const k of Object.keys(b)) {
-    const x = a[k], y = b[k];
+    const x = a[k];
+    const y = b[k];
     if (typeof y === 'number') out[k] = x + (y - x) * t;
     else if (Array.isArray(y)) out[k] = y.map((c, i) => x[i].clone().lerp(c, t));
     else out[k] = x.clone().lerp(y, t);
   }
   return out;
+}
+
+// The manner:
+//   0 hand-painted
+//   1 detached: still, flat, white and empty (only the site's own trees, no
+//     ivy, grass blades or drifting leaves, knife-edged shadows, a pale, quiet
+//     sky, thin cold lines, less colour)
+//   2 bare: detached, and only white, grey and the one accent (the coral) left
+const MOODS = { paint: 0, aloof: 1, bare: 2 };
+let mood = MOODS[params.get('mood')] ?? 0;
+U.uAloof.value = Math.min(mood, 1);
+post.mat.uniforms.uMono.value = mood === 2 ? 1 : 0;
+function setMood(m) {
+  mood = m;
+  document.querySelectorAll('[data-mood]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.mood === m));
+}
+
+// The walls' surface (paint.js uWall): 0 tiles, 1 plain, 2 panels, 3 boards, 4 fair-faced concrete
+const WALLS = { tile: 0, plain: 1, panel: 2, board: 3, tie: 4 };
+U.uWall.value = WALLS[params.get('wall')] ?? 1;
+function setWall(w) {
+  U.uWall.value = w;
+  document.querySelectorAll('[data-wall]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.wall === w));
 }
 
 /* -------------------------------- loop ---------------------------------- */
@@ -427,36 +608,30 @@ let acc = 0;
 let frames = 0;
 const sunPos = new THREE.Vector3();
 
-const lens = new THREE.Vector3(LAMP.x, LAMP.top, LAMP.z);
 const beam = {
   maskScene,
   box: null,
   main: () => applyLook(look.from, look.to, look.e),
-  // by day or at dusk the beam shows the night; by night, the day
+  // by day or at dusk the reveal shows the night; by night, the day
   other: () => {
     const o = TONES[tone][look.name === 'night' ? 'day' : 'night'];
     applyLook(o, o, 0);
-    // (as on the site: the night seen through the beam keeps fewer clouds,
-    // so by day the beam reads as a deep, clear night)
+    // (as on the site: the night seen through the reveal keeps fewer clouds,
+    // so by day it reads as a deep, clear night)
     if (look.name !== 'night') U.uLayer.value *= 0.35;
   },
 };
 
-// The manner: hand-painted (0) or detached (1): still, flat, white and empty
-// (only the site's three trees, no ivy, no grass blades or drifting leaves,
-// knife-edged shadows, a pale, quiet sky, thin cold lines, less colour).
-let mood = params.get('mood') === 'aloof' ? 1 : 0;
-U.uAloof.value = mood;
-function setMood(m) {
-  mood = m;
-  document.querySelectorAll('[data-mood]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.mood === m));
-}
-
 let frameNo = 0;
 function frame(dt) {
   U.uTime.value += dt;
+  const t = U.uTime.value;
   const a = U.uAloof;
-  if (a.value !== mood) a.value = mood > a.value ? Math.min(mood, a.value + dt / 1.2) : Math.max(mood, a.value - dt / 1.2);
+  const aim = Math.min(mood, 1);
+  if (a.value !== aim) a.value = aim > a.value ? Math.min(aim, a.value + dt / 1.2) : Math.max(aim, a.value - dt / 1.2);
+  const m = post.mat.uniforms.uMono;
+  const mAim = mood === 2 ? 1 : 0;
+  if (m.value !== mAim) m.value = mAim > m.value ? Math.min(1, m.value + dt / 1.2) : Math.max(0, m.value - dt / 1.2);
   const busy = a.value < 0.5;
   extraTrees.group.visible = ivyMesh.visible = grass.mesh.visible = drift.visible = busy;
   U.uWind.value = 1 - 0.7 * a.value;
@@ -466,26 +641,32 @@ function frame(dt) {
   look.e = look.t * look.t * (3 - 2 * look.t);
   applyLook(look.from, look.to, look.e);
   const dark = (look.from.dark ?? 0) + ((look.to.dark ?? 0) - (look.from.dark ?? 0)) * look.e;
-  sunPos.copy(U.uSunDir.value).multiplyScalar(160).add(SUN_AT);
+  sunPos.copy(U.uSunDir.value).multiplyScalar(170).add(SUN_AT);
   sun.position.copy(sunPos);
   updateCamera(dt);
   camera.updateMatrixWorld();
   sky.position.copy(camera.position);
   clouds.mesh.visible = U.uPuffs.value > 0.01;
   if (clouds.mesh.visible) clouds.sort(camera);
-  plane.update(U.uTime.value);
-  for (const t of texts) t.update(dark, 1);
-  // the lens glows: lit inside its own beam by day, brightest at night
+  plane?.update(t);
+  building.userData.animate?.(t, dt, U.uNight.value, false);
+  for (const b of texts) b.update(dark, 1);
+  revealUpdate(t);
+  // the reveal's own light glows: the lamp's lens (lit inside its own beam by
+  // day, brightest at night), the clash point between the towers
   const g = post.mat.uniforms;
-  tmpV.copy(lens).applyMatrix4(camera.matrixWorldInverse);
-  if (tmpV.z < -1) {
-    const dist = -tmpV.z;
-    tmpV.copy(lens).project(camera);
-    g.uGlowPos.value.set(((tmpV.x + 1) / 2) * post.size.x, ((tmpV.y + 1) / 2) * post.size.y);
-    g.uGlowR.value = (1.6 / dist) * (post.size.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
-    g.uGlowK.value = beamOn ? 0.5 + 0.5 * Math.max(dark, U.uNight.value * 0.6) : U.uNight.value * 0.9;
-  } else g.uGlowK.value = 0;
-  beam.box = beamOn ? coneBox() : null;
+  g.uGlowK.value = 0;
+  if (glowAt) {
+    tmpV.copy(glowAt).applyMatrix4(camera.matrixWorldInverse);
+    if (tmpV.z < -1) {
+      const dist = -tmpV.z;
+      tmpV.copy(glowAt).project(camera);
+      g.uGlowPos.value.set(((tmpV.x + 1) / 2) * post.size.x, ((tmpV.y + 1) / 2) * post.size.y);
+      g.uGlowR.value = (glowR / dist) * (post.size.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
+      g.uGlowK.value = SC.lamp ? (beamOn ? 0.5 + 0.5 * Math.max(dark, U.uNight.value * 0.6) : U.uNight.value * 0.9) : beamOn ? 0.25 + 0.7 * dark : 0;
+    }
+  }
+  beam.box = beamOn ? revealBox() : null;
   post.render(scene, camera, beam);
 }
 
@@ -507,6 +688,17 @@ requestAnimationFrame(loop);
 
 /* ------------------------- the site's overlay --------------------------- */
 
+// Links within the sample keep its own settings (tone, manner, walls, quality).
+function labLink(id) {
+  const q = new URLSearchParams();
+  if (id !== 'home') q.set('page', id);
+  if (params.has('q')) q.set('q', params.get('q'));
+  q.set('tone', tone);
+  q.set('mood', Object.keys(MOODS).find((k) => MOODS[k] === mood));
+  q.set('wall', Object.keys(WALLS).find((k) => WALLS[k] === U.uWall.value) || 'plain');
+  return `/lab/b/?${q}`;
+}
+const LAB_PAGES = ['home', 'debate'];
 {
   const style = document.createElement('style');
   style.textContent = paletteCss(scheme);
@@ -515,20 +707,25 @@ requestAnimationFrame(loop);
   const stage = document.getElementById('stage');
   renderNav(PAGES, nav);
   renderPages(PAGES, stage);
-  const home = PAGES.findIndex((p) => p.id === 'home');
-  const page = stage.querySelectorAll('.page')[home];
-  page.classList.add('is-active');
-  requestAnimationFrame(() => page.classList.add('is-in'));
-  setTimeout(() => page.classList.add('is-settled'), 1600);
+  const idx = PAGES.findIndex((p) => p.id === PAGE_ID);
+  const pageEl = stage.querySelectorAll('.page')[idx];
+  pageEl.classList.add('is-active');
+  requestAnimationFrame(() => pageEl.classList.add('is-in'));
+  setTimeout(() => pageEl.classList.add('is-settled'), 1600);
   nav.querySelectorAll('a').forEach((a) => {
-    a.classList.toggle('is-active', a.dataset.nav === 'home');
-    // (the other buildings are the site's: go there)
-    if (a.dataset.nav !== 'home') a.href = `/#/${a.dataset.nav}`;
-    else a.addEventListener('click', (e) => e.preventDefault());
+    const id = a.dataset.nav;
+    a.classList.toggle('is-active', id === PAGE_ID);
+    // (the pages made in style B stay in the sample; the others are the site's)
+    if (!LAB_PAGES.includes(id)) a.href = `/#/${id}`;
+    else
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (id !== PAGE_ID) location.href = labLink(id);
+      });
   });
-  renderFooter(PAGES[home], document.getElementById('bottom'));
+  renderFooter(PAGES[idx], document.getElementById('bottom'));
   // (the fine print is fitted to its fonts: again once they have all arrived)
-  document.fonts.ready.then(() => renderFooter(PAGES[home], document.getElementById('bottom')));
+  document.fonts.ready.then(() => renderFooter(PAGES[idx], document.getElementById('bottom')));
 }
 // The site's day / night switch: day and night of the current tone (dusk counts as day).
 const dnBtn = document.getElementById('daynight');
@@ -549,6 +746,10 @@ document.querySelectorAll('[data-tone]').forEach((b) => {
 document.querySelectorAll('[data-mood]').forEach((b) => {
   b.setAttribute('aria-pressed', +b.dataset.mood === mood);
   b.addEventListener('click', () => setMood(+b.dataset.mood));
+});
+document.querySelectorAll('[data-wall]').forEach((b) => {
+  b.setAttribute('aria-pressed', +b.dataset.wall === U.uWall.value);
+  b.addEventListener('click', () => setWall(+b.dataset.wall));
 });
 document.querySelectorAll('[data-q]').forEach((b) =>
   b.addEventListener('click', () => {
@@ -583,6 +784,7 @@ window.__b = {
   setLook,
   setTone,
   setMood,
+  setWall,
   step(n = 1, dt = 1 / 60) {
     for (let i = 0; i < n; i++) frame(dt);
   },
@@ -592,5 +794,5 @@ window.__b = {
     controls.target.set(...target);
     controls.update();
   },
-  stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, cards: foliage.count, blades: grass.count, quality }),
+  stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, cards: foliage.count + extraTrees.count, blades: grass.count, quality, raised: raisedTrees.length }),
 };

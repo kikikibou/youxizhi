@@ -39,6 +39,11 @@ uniform vec3 uGlowCol;
 uniform float uGlowK;
 uniform float uWet;
 uniform float uAloof;
+uniform float uMono;      // white, grey and the one accent (the coral) only
+uniform float uSplitOn;   // the debate page's split line, drawn over the picture
+uniform vec2 uSplitO;     // a point on it (aspect NDC)
+uniform vec2 uSplitD;     // its direction
+uniform vec3 uSplitCol;
 varying vec2 vUv;
 
 float viewZ(vec2 uv) {
@@ -111,6 +116,16 @@ void main() {
     col += uGlowCol * uGlowK * (exp(-r2) * 0.55 + exp(-r2 * 0.08) * 0.18);
   }
 
+  // the split line (as the site draws it: a thin stroke in the accent)
+  if (uSplitOn > 0.0) {
+    float aspect = uRes.x / uRes.y;
+    vec2 sp = vec2((vUv.x * 2.0 - 1.0) * aspect, vUv.y * 2.0 - 1.0) - uSplitO;
+    float dl = abs(sp.x * uSplitD.y - sp.y * uSplitD.x);
+    float wpx = 2.0 / uRes.y; // one pixel in these units
+    float line = 1.0 - smoothstep(0.0032 * mix(1.0, 0.6, uAloof), 0.0032 * mix(1.0, 0.6, uAloof) + wpx, dl);
+    col = mix(col, uSplitCol, line * 0.95 * uSplitOn);
+  }
+
   // grade: a touch more colour
   float l = lum(col);
   col = mix(vec3(l), col, mix(1.08, 0.94, uAloof));
@@ -119,6 +134,13 @@ void main() {
   // paper: grain and a faint tooth, the pigment settling more in the darks
   vec3 paper = texture2D(uBrush, vUv * uRes / 380.0 + 0.5).rgb;
   col *= 0.985 + ((paper.b - 0.5) * 0.05 + (paper.g - 0.5) * 0.02) * (0.6 + 0.8 * (1.0 - l)) * (0.6 + 0.4 * uWet);
+  // white, grey and one accent: everything but the coral loses its colour
+  if (uMono > 0.0) {
+    float lm = dot(col, vec3(0.299, 0.587, 0.114));
+    float accent = smoothstep(0.2, 0.36, col.r - max(col.g, col.b));
+    vec3 grey = mix(vec3(lm) * vec3(0.97, 0.99, 1.03), col, 0.12);
+    col = mix(col, mix(grey, col, accent), uMono);
+  }
   // vignette
   vec2 v = vUv - 0.5;
   col *= 1.0 - dot(v, v) * 0.22 * (1.0 - uAloof);
@@ -158,6 +180,11 @@ export class Post {
         uGlowK: { value: 0 },
         uWet: { value: 1 },
         uAloof: U.uAloof,
+        uMono: { value: 0 },
+        uSplitOn: { value: 0 },
+        uSplitO: { value: new THREE.Vector2() },
+        uSplitD: { value: new THREE.Vector2(0, 1) },
+        uSplitCol: { value: new THREE.Color(0xf2545b) },
       },
       depthTest: false,
       depthWrite: false,
