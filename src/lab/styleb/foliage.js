@@ -89,13 +89,14 @@ void main() {
   v += (t.g - 0.5) * 0.12;        // the clump's rim catches the light
   v += (vShade - 0.5) * 0.12;
   v -= (1.0 - vInner) * 0.32;     // deep in the crown it's dark
-  v = min(v, mix(0.3, 1.0, smoothstep(0.35, 0.65, sh)));
+  v = min(v, mix(0.3, 1.0, mix(1.0, smoothstep(0.35, 0.65, sh), uShadowK)));
   // flat tones with narrow steps: painted patches, not a gradient
   vec3 col = uLeaf[0];
   col = mix(col, uLeaf[1], smoothstep(0.26, 0.29, v));
   col = mix(col, uLeaf[2], smoothstep(0.42, 0.45, v));
   col = mix(col, uLeaf[3], smoothstep(0.58, 0.61, v));
   col = mix(col, uLeaf[4], smoothstep(0.8, 0.83, v));
+  col += (col + 0.08) * lampLight(vWorldPos, vN, vec3(t.r, 0.5, 0.5)) * 1.2;
   col = aerial(col, vWorldPos);
   gl_FragColor = vec4(col, smoothstep(0.3, 0.6, t.a));
 }
@@ -292,7 +293,7 @@ void main() {
   if (t.a < 0.25) discard;
   float sh = getShadowMask();
   float v = 0.52 + dot(vN, uSunDir) * 0.25 + (t.r - 0.7) * 0.5;
-  v = min(v, mix(0.3, 1.0, smoothstep(0.35, 0.65, sh)));
+  v = min(v, mix(0.3, 1.0, mix(1.0, smoothstep(0.35, 0.65, sh), uShadowK)));
   vec3 col = mix(uLeaf[1], uLeaf[2], smoothstep(0.3, 0.33, v));
   col = mix(col, uLeaf[3], smoothstep(0.52, 0.55, v));
   col = mix(col, uLeaf[4], smoothstep(0.78, 0.81, v));

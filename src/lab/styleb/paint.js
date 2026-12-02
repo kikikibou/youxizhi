@@ -53,8 +53,33 @@ export const LOOKS = {
     grassTip: c(0xc9b766),
     ground: c(0x7a9150),
     paving: c(0xe8cdb8),
+    shadowK: 1,
+  },
+  // Night: moonlight from where the sun stood by day (so one shadow map fits
+  // both, see the lamp's beam in post.js), deep blue, warm windows, the lamp lit.
+  night: {
+    sunDir: v3(-0.55, 0.66, 0.52),
+    sun: c(0x9fabdc),
+    shade: c(0x4b4f88),
+    skyTop: c(0x0b0f2e),
+    skyMid: c(0x1d2357),
+    skyHor: c(0x4a3f78),
+    fog: c(0x2c2a5a),
+    fogNear: 50,
+    fogFar: 420,
+    cloudHi: c(0x9da3d6),
+    cloudMid: c(0x5a5e9a),
+    cloudSh: c(0x2c3062),
+    night: 1,
+    leaf: [c(0x101d33), c(0x1a3450), c(0x284d62), c(0x3f7076), c(0x76a296)],
+    grassRoot: c(0x0c1a26),
+    grassTip: c(0x3d6466),
+    ground: c(0x274449),
+    paving: c(0x8e8cb0),
+    shadowK: 0.4,
   },
 };
+LOOKS.day.shadowK = 1;
 
 /** Uniforms every material shares by reference (set from a look each frame). */
 export const U = {
@@ -76,6 +101,13 @@ export const U = {
   uGrassTip: { value: new THREE.Color() },
   uGround: { value: new THREE.Color() },
   uPaving: { value: new THREE.Color() },
+  uShadowK: { value: 1 },
+  // The street lamp, lit at night: the top of its cone (x, y, z, radius)
+  // and its radius on the ground; anything inside the cone catches its light.
+  uLampTop: { value: new THREE.Vector4(6.5, 19.86, 13, 1.25) },
+  uLampR: { value: 8.4 },
+  uLampCol: { value: new THREE.Color(0xffc98c) },
+  uMoonDir: { value: new THREE.Vector3(0.45, 0.42, -0.79).normalize() },
   uBrush: { value: null },
   uTime: { value: 0 },
   uWind: { value: 1 },
@@ -102,6 +134,7 @@ export function applyLook(a, b, t) {
   lerpC(U.uGrassTip, a.grassTip, b.grassTip);
   lerpC(U.uGround, a.ground, b.ground);
   lerpC(U.uPaving, a.paving, b.paving);
+  U.uShadowK.value = (a.shadowK ?? 1) + ((b.shadowK ?? 1) - (a.shadowK ?? 1)) * t;
 }
 
 /** GLSL shared by the painted materials (after three's light/shadow includes). */
@@ -115,8 +148,25 @@ uniform vec3 uFog;
 uniform float uFogNear;
 uniform float uFogFar;
 uniform float uNight;
+uniform float uShadowK;
+uniform vec4 uLampTop;
+uniform float uLampR;
+uniform vec3 uLampCol;
 uniform sampler2D uBrush;
 uniform float uTime;
+
+// The lamp's light at night: whatever stands inside its cone is lit warm,
+// the edge of the pool laid with the brush.
+vec3 lampLight(vec3 p, vec3 n, vec3 br) {
+  if (uNight < 0.01) return vec3(0.0);
+  float t = clamp((uLampTop.y - p.y) / uLampTop.y, 0.0, 1.0);
+  float r = mix(uLampTop.w, uLampR, t);
+  float h = length(p.xz - uLampTop.xz) + (br.g - 0.5) * 0.9;
+  float inside = 1.0 - smoothstep(r * 0.82, r * 1.02, h);
+  inside *= step(p.y, uLampTop.y);
+  float face = 0.45 + 0.55 * max(n.y, 0.0) + 0.3 * max(dot(n, normalize(vec3(uLampTop.x, uLampTop.y, uLampTop.z) - p)), 0.0);
+  return uLampCol * uNight * inside * face * mix(0.75, 0.42, t);
+}
 
 // The brush texture laid on a surface along its dominant axis (no blending
 // across axes, so the strokes stay crisp): r = level strokes, g = dabs, b = grain.
@@ -132,6 +182,7 @@ float lightAmount(vec3 n, float shadow, vec3 br) {
   float ndl = dot(n, uSunDir);
   float lit = smoothstep(-0.03, 0.05, ndl + (br.r - 0.5) * 0.16);
   float castSh = smoothstep(0.38, 0.62, shadow + (br.g - 0.5) * 0.55);
+  castSh = mix(1.0, castSh, uShadowK);
   return min(lit, castSh);
 }
 
@@ -260,6 +311,9 @@ void main() {
   col = paintLit(albedo, n, max(lit, 0.6), br, p.y);
   col = mix(col, uGlow, clamp(uGlowDay + uNight * 0.8, 0.0, 1.0));
 #endif
+#if KIND != 1
+  col += uColor * lampLight(p, n, br);
+#endif
   col = aerial(col, p);
   gl_FragColor = vec4(col, 1.0);
 }
@@ -298,5 +352,6 @@ export function buildingMaterials() {
     trunk: solidMaterial(0x5a4334),
     lamp: solidMaterial(0x4d5763),
     bulb: solidMaterial(0xfff1d6, 2, { glow: 0xfff3d8, glowDay: 0.5 }),
+    paper: solidMaterial(0xfbf8f2),
   };
 }

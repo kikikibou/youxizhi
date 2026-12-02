@@ -1,7 +1,15 @@
 import './cm.js';
+import '@fontsource/anton';
+import '@fontsource/oswald/600.css';
+import '@fontsource/great-vibes';
+import '@fontsource-variable/noto-sans-sc';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BUILDERS } from '../../three/buildings.js';
+import { PaperPlane } from '../../three/props.js';
+import { TextBlock, buildCluster, loadFonts, setTextColors, MASK } from '../../three/typography.js';
+import { PAGES } from '../../pages.js';
+import { paletteById } from '../../palettes.js';
 import { LOOKS, U, applyLook, buildingMaterials } from './paint.js';
 import { brushTexture, leafTexture, ivyTexture } from './textures.js';
 import { createSky, createClouds, createHorizon } from './sky.js';
@@ -21,19 +29,27 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false;
 
 const QUALITY = {
   high: { pr: 2, samples: 4, shadow: 2048, grass: 1, leaves: 1 },
-  mid: { pr: 1.5, samples: 2, shadow: 1024, grass: 0.55, leaves: 0.8 },
+  mid: { pr: 1.25, samples: 2, shadow: 1024, grass: 0.55, leaves: 0.8 },
   low: { pr: 1, samples: 0, shadow: 1024, grass: 0.3, leaves: 0.6 },
 };
 const phone = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
-let quality = params.get('q') in QUALITY ? params.get('q') : phone ? 'mid' : 'high';
+// (a phone, or a screen of many pixels, starts at mid)
+let quality = params.get('q') in QUALITY ? params.get('q') : phone || innerWidth * innerHeight * devicePixelRatio ** 2 > 2.2e6 ? 'mid' : 'high';
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.3, 2000);
 const HOME = { pos: new THREE.Vector3(-6, 1.5, 28), target: new THREE.Vector3(6, 15.5, 0) };
 camera.position.copy(HOME.pos);
+
+const HOME_SCENE = PAGES.find((p) => p.id === 'home').scene;
+// how dark it is, for the lettering's colours (0 day and dusk, 1 night)
+LOOKS.day.dark = 0;
+LOOKS.dusk.dark = 0;
+LOOKS.night.dark = 1;
 
 U.uBrush.value = brushTexture();
 const leafTex = leafTexture();
@@ -162,6 +178,122 @@ const SUN_AT = new THREE.Vector3(4, 6, -2);
 sun.target.position.copy(SUN_AT);
 scene.add(sun, sun.target);
 
+/* ---------------------- the lamp's beam (as on the site) --------------------- */
+
+// Inside the cone the picture shows the other time of day (post.js).
+const LAMP = { x: HOME_SCENE.lamp.p[0], z: HOME_SCENE.lamp.p[1], top: HOME_SCENE.lamp.h - 0.14, r0: 1.25, r1: HOME_SCENE.lamp.h * 0.42 };
+const coneGeo = new THREE.CylinderGeometry(LAMP.r0, LAMP.r1, LAMP.top, 72, 1, true);
+coneGeo.translate(LAMP.x, LAMP.top / 2, LAMP.z);
+const maskScene = new THREE.Scene();
+maskScene.add(new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false, depthWrite: false })));
+const punchScene = new THREE.Scene();
+const punchGeo = coneGeo.clone().translate(-LAMP.x, 0, -LAMP.z).scale(1.06, 1, 1.06).translate(LAMP.x, 0, LAMP.z);
+punchScene.add(
+  new THREE.Mesh(
+    punchGeo,
+    new THREE.ShaderMaterial({
+      vertexShader: 'void main() { vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); p.z = p.w; gl_Position = p; }',
+      fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
+      colorWrite: false,
+      depthTest: true,
+      depthFunc: THREE.AlwaysDepth,
+      depthWrite: true,
+      side: THREE.DoubleSide,
+    }),
+  ),
+);
+let beamOn = params.get('beam') !== '0';
+
+// The cone's box on screen (in the render's pixels), or the whole frame when
+// the camera stands inside or behind it; null when it is off screen.
+const beamBox = new THREE.Vector4();
+const tmpV = new THREE.Vector3();
+const tmpW = new THREE.Vector3();
+function coneBox() {
+  const w = post.size.x;
+  const h = post.size.y;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    for (const [y, r] of [
+      [LAMP.top, LAMP.r0],
+      [0, LAMP.r1],
+    ]) {
+      tmpV.set(LAMP.x + Math.cos(a) * r, y, LAMP.z + Math.sin(a) * r);
+      if (tmpW.copy(tmpV).applyMatrix4(camera.matrixWorldInverse).z > -camera.near * 2) return beamBox.set(0, 0, w, h);
+      tmpV.project(camera);
+      x0 = Math.min(x0, tmpV.x);
+      x1 = Math.max(x1, tmpV.x);
+      y0 = Math.min(y0, tmpV.y);
+      y1 = Math.max(y1, tmpV.y);
+    }
+  }
+  const px0 = Math.max(0, Math.floor(((x0 + 1) / 2) * w) - 4);
+  const py0 = Math.max(0, Math.floor(((y0 + 1) / 2) * h) - 4);
+  const px1 = Math.min(w, Math.ceil(((x1 + 1) / 2) * w) + 4);
+  const py1 = Math.min(h, Math.ceil(((y1 + 1) / 2) * h) + 4);
+  if (px1 <= px0 || py1 <= py0) return null;
+  return beamBox.set(px0, py0, px1 - px0, py1 - py0);
+}
+
+/* ------------------------- the paper plane, the lettering ------------------- */
+
+const plane = new PaperPlane(HOME_SCENE.plane);
+plane.mesh.material = mats.paper;
+scene.add(plane.mesh);
+
+const texts = [];
+const scheme = paletteById('grapefruit');
+setTextColors({ accent: scheme.accent, ink: scheme.ink, light: scheme.light, cream: scheme.cream });
+const LETTER_MASK = new THREE.ShaderMaterial({
+  uniforms: { map: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { if (texture2D(map, vUv).a < 0.5) discard; gl_FragColor = vec4(0.5, 0.5, 1.0, 0.5); }',
+  side: THREE.DoubleSide,
+});
+let cluster = null;
+(async () => {
+  const c = HOME_SCENE.cluster;
+  await loadFonts([
+    ...HOME_SCENE.texts,
+    { t: c.title, f: 'display' },
+    { t: c.cn, f: 'cn' },
+    { t: c.caps, f: 'caps' },
+    { t: (c.script || '') + (c.decor || ''), f: 'script' },
+  ]);
+  const aniso = renderer.capabilities.getMaxAnisotropy();
+  cluster = buildCluster(c, aniso);
+  scene.add(cluster.group);
+  texts.push(...cluster.blocks);
+  for (const spec of HOME_SCENE.texts) {
+    const b = new TextBlock(spec, aniso);
+    scene.add(b.mesh);
+    texts.push(b);
+  }
+  // In the ink's normal pass the letters say "no ink here", so building
+  // edges behind them don't draw over them.
+  for (const b of texts) {
+    const m = LETTER_MASK.clone();
+    m.uniforms.map.value = b.material.uniforms.map.value;
+    m.depthTest = b.material.depthTest;
+    b.mesh.userData.maskMaterial = m;
+  }
+  placeCluster();
+  post.collect(scene);
+  window.__lettered = true;
+})();
+
+function placeCluster() {
+  if (!cluster) return;
+  const c = HOME_SCENE.cluster;
+  const portrait = camera.aspect < 0.8 && c.portrait;
+  cluster.group.position.fromArray(portrait ? c.portrait.p : c.p);
+  cluster.group.scale.setScalar(portrait ? c.portrait.scale : 1);
+}
+
 /* ------------------------------- camera --------------------------------- */
 
 const controls = new OrbitControls(camera, canvas);
@@ -178,6 +310,7 @@ controls.update();
 
 const post = new Post(renderer, { samples: QUALITY[quality].samples });
 post.collect(scene);
+MASK.tMask.value = post.mask.texture;
 
 function applyQuality() {
   const q = QUALITY[quality];
@@ -187,6 +320,7 @@ function applyQuality() {
   const w = Math.round(innerWidth * pr);
   const h = Math.round(innerHeight * pr);
   post.setSize(w, h, q.samples);
+  MASK.tMask.value = post.mask.texture;
   if (sun.shadow.mapSize.x !== q.shadow) {
     sun.shadow.mapSize.set(q.shadow, q.shadow);
     sun.shadow.map?.dispose();
@@ -203,18 +337,20 @@ function resize() {
   camera.fov = camera.aspect < 0.8 ? 72 : 58;
   camera.updateProjectionMatrix();
   applyQuality();
+  MASK.uMaskRes.value.copy(post.size);
+  placeCluster();
 }
 addEventListener('resize', resize);
 resize();
 
 /* ------------------------------- looks ---------------------------------- */
 
-let look = { from: LOOKS.day, to: LOOKS.day, t: 1, name: 'day' };
+let look = { from: LOOKS.day, to: LOOKS.day, t: 1, e: 1, name: 'day' };
 function setLook(name) {
   const cur = { ...look };
   // (start from wherever the current blend is, as a snapshot)
   const snap = structuredCloneLook(cur);
-  look = { from: snap, to: LOOKS[name], t: 0, name };
+  look = { from: snap, to: LOOKS[name], t: 0, e: 0, name };
   document.querySelectorAll('[data-look]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.look === name));
 }
 function structuredCloneLook(l) {
@@ -237,18 +373,49 @@ let acc = 0;
 let frames = 0;
 const sunPos = new THREE.Vector3();
 
+const lens = new THREE.Vector3(LAMP.x, LAMP.top, LAMP.z);
+const beam = {
+  maskScene,
+  punchScene,
+  box: null,
+  main: () => applyLook(look.from, look.to, look.e),
+  // by day or at dusk the beam shows the night; by night, the day
+  other: () => {
+    const o = look.name === 'night' ? LOOKS.day : LOOKS.night;
+    applyLook(o, o, 0);
+  },
+};
+
+let frameNo = 0;
 function frame(dt) {
   U.uTime.value += dt;
+  // the shadows (swaying trees) every other frame
+  renderer.shadowMap.needsUpdate = frameNo++ % 2 === 0;
   if (look.t < 1) look.t = Math.min(1, look.t + dt / 1.6);
-  const e = look.t * look.t * (3 - 2 * look.t);
-  applyLook(look.from, look.to, e);
+  look.e = look.t * look.t * (3 - 2 * look.t);
+  applyLook(look.from, look.to, look.e);
+  const dark = (look.from.dark ?? 0) + ((look.to.dark ?? 0) - (look.from.dark ?? 0)) * look.e;
   sunPos.copy(U.uSunDir.value).multiplyScalar(160).add(SUN_AT);
   sun.position.copy(sunPos);
   controls.update();
   if (camera.position.y < 0.6) camera.position.y = 0.6;
+  camera.updateMatrixWorld();
   sky.position.copy(camera.position);
   clouds.sort(camera);
-  post.render(scene, camera);
+  plane.update(U.uTime.value);
+  for (const t of texts) t.update(dark, 1);
+  // the lens glows: lit inside its own beam by day, brightest at night
+  const g = post.mat.uniforms;
+  tmpV.copy(lens).applyMatrix4(camera.matrixWorldInverse);
+  if (tmpV.z < -1) {
+    const dist = -tmpV.z;
+    tmpV.copy(lens).project(camera);
+    g.uGlowPos.value.set(((tmpV.x + 1) / 2) * post.size.x, ((tmpV.y + 1) / 2) * post.size.y);
+    g.uGlowR.value = (1.6 / dist) * (post.size.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
+    g.uGlowK.value = beamOn ? 0.5 + 0.5 * Math.max(dark, U.uNight.value * 0.6) : U.uNight.value * 0.9;
+  } else g.uGlowK.value = 0;
+  beam.box = beamOn ? coneBox() : null;
+  post.render(scene, camera, beam);
 }
 
 function loop() {
@@ -276,6 +443,12 @@ document.querySelectorAll('[data-q]').forEach((b) =>
     applyQuality();
   }),
 );
+const beamBtn = document.getElementById('beam');
+beamBtn.setAttribute('aria-pressed', beamOn);
+beamBtn.addEventListener('click', () => {
+  beamOn = !beamOn;
+  beamBtn.setAttribute('aria-pressed', beamOn);
+});
 const inkBtn = document.getElementById('ink');
 inkBtn.addEventListener('click', () => {
   post.ink = !post.ink;

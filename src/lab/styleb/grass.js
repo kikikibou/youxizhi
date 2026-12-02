@@ -57,6 +57,7 @@ void main() {
   onPave *= smoothstep(-36.0, -34.0, p.x);
   vec3 albedo = mix(lawn, pave, onPave);
   vec3 col = paintLit(albedo, n, lit, br, 0.0);
+  col += albedo * lampLight(p, n, br) * 1.3;
   col = aerial(col, p);
   gl_FragColor = vec4(col, 1.0);
 }
@@ -130,10 +131,11 @@ varying float vTint;
 void main() {
   float sh = getShadowMask();
   vec3 br = texture2D(uBrush, vWorldPos.xz * 0.05).rgb;
-  float lit = smoothstep(0.38, 0.62, sh + (br.g - 0.5) * 0.5);
+  float lit = mix(1.0, smoothstep(0.38, 0.62, sh + (br.g - 0.5) * 0.5), uShadowK);
   vec3 albedo = mix(uGrassRoot, uGrassTip, smoothstep(0.0, 1.0, vY) * (0.7 + 0.5 * vTint));
   albedo = mix(albedo, uGround, 0.25 * (1.0 - vY));
   vec3 col = mix(albedo * uShade * 0.95, albedo * uSun * (0.95 + 0.1 * vY), lit);
+  col += (albedo + 0.15) * lampLight(vWorldPos, vec3(0.0, 1.0, 0.0), br) * (0.6 + 0.6 * vY);
   col = aerial(col, vWorldPos);
   gl_FragColor = vec4(col, 1.0);
 }

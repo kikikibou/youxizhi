@@ -25,7 +25,11 @@ uniform vec3 uSkyHor;
 uniform vec3 uSun;
 uniform vec3 uSunDir;
 uniform sampler2D uBrush;
+uniform float uNight;
+uniform vec3 uMoonDir;
+uniform float uTime;
 varying vec3 vDir;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   vec3 d = normalize(vDir);
   float e = d.y;
@@ -39,9 +43,24 @@ void main() {
   float w = texture2D(uBrush, vec2(atan(d.x, d.z) * 1.6, e * 7.0) * vec2(0.35, 1.0)).r;
   float wisp = smoothstep(0.62, 0.78, w) * smoothstep(0.05, 0.18, e) * (1.0 - smoothstep(0.32, 0.5, e));
   col = mix(col, mix(uSkyHor, vec3(1.0), 0.6), wisp * 0.45);
-  // the glow round the sun
+  // the glow round the sun (by night the moon has its own)
   float s = max(dot(d, uSunDir), 0.0);
-  col += uSun * (pow(s, 18.0) * 0.22 + pow(s, 3.0) * 0.06);
+  col += uSun * (pow(s, 18.0) * 0.22 + pow(s, 3.0) * 0.06) * (1.0 - uNight);
+  if (uNight > 0.01) {
+    // stars: a few hundred specks, twinkling, fewer near the horizon
+    vec2 g = vec2(atan(d.x, d.z) * 90.0, d.y * 160.0);
+    vec2 cell = floor(g);
+    float h = hash(cell);
+    vec2 f = fract(g) - 0.5 - (vec2(hash(cell + 7.1), hash(cell + 3.3)) - 0.5) * 0.6;
+    float star = step(0.985, h) * (1.0 - smoothstep(0.05, 0.2, length(f)));
+    star *= 0.6 + 0.4 * sin(uTime * (1.5 + h * 4.0) + h * 50.0);
+    col += vec3(1.0, 0.95, 0.85) * star * smoothstep(0.08, 0.35, e) * uNight;
+    // the moon: a pale disc with a soft halo
+    float m = dot(d, uMoonDir);
+    float disc = smoothstep(0.99945, 0.99965, m);
+    col = mix(col, vec3(1.0, 0.97, 0.86), disc * uNight);
+    col += vec3(0.75, 0.78, 1.0) * (pow(max(m, 0.0), 300.0) * 0.35 + pow(max(m, 0.0), 30.0) * 0.08) * uNight;
+  }
   // under the horizon: the haze colour
   col = mix(uSkyHor, col, smoothstep(-0.05, 0.02, e));
   gl_FragColor = vec4(col, 1.0);

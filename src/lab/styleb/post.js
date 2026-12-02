@@ -3,10 +3,16 @@ import * as THREE from 'three';
 import { U } from './paint.js';
 
 /*
- * The finishing pass: ink lines found from a normal + depth pass (outlined
- * surfaces write alpha 1, leaves and grass 0.5 = "no ink here", the sky 0),
- * drawn slightly wobbly and broken like a pen line; then a light grade, a
- * paper grain and a soft vignette.
+ * The finishing pass:
+ *  - the street lamp's beam: inside its cone (a mask drawn from the cone's
+ *    shape) the picture shows the other time of day, rendered in a second
+ *    pass limited to the cone's box on screen (as the live site does it);
+ *  - ink lines found from a normal + depth pass (outlined surfaces write
+ *    alpha 1, leaves and grass 0.5 = "no ink here", the sky 0), drawn a
+ *    little wobbly and broken, in a graphite grey, like pencil under a wash;
+ *  - a watercolour finish: washes darken a little at their edges, pigment
+ *    settles into the paper's tooth;
+ *  - the glow round the lamp's lens, a light grade and a soft vignette.
  */
 
 const VERT = /* glsl */ `
@@ -16,6 +22,8 @@ void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 
 const FRAG = /* glsl */ `
 uniform sampler2D tColor;
+uniform sampler2D tOther;
+uniform sampler2D tMask;
 uniform sampler2D tNormal;
 uniform sampler2D tDepth;
 uniform sampler2D uBrush;
@@ -24,18 +32,43 @@ uniform float uNear;
 uniform float uFar;
 uniform float uLine;    // line width in pixels
 uniform float uInk;     // 0 = no lines
+uniform float uBeam;    // 0 = no beam
+uniform vec2 uGlowPos;  // the lamp's lens on screen (px)
+uniform float uGlowR;
+uniform vec3 uGlowCol;
+uniform float uGlowK;
+uniform float uWet;
 varying vec2 vUv;
 
 float viewZ(vec2 uv) {
   float d = texture2D(tDepth, uv).r * 2.0 - 1.0;
   return (2.0 * uNear * uFar) / (uFar + uNear - d * (uFar - uNear));
 }
+float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+
+vec3 picture(vec2 uv) {
+  vec3 c = texture2D(tColor, uv).rgb;
+  if (uBeam > 0.0) c = mix(c, texture2D(tOther, uv).rgb, clamp(texture2D(tMask, uv).r, 0.0, 1.0) * uBeam);
+  return c;
+}
 
 void main() {
-  vec3 col = texture2D(tColor, vUv).rgb;
   vec2 px = 1.0 / uRes;
+  vec3 col = picture(vUv);
+
+  // watercolour: a wash pools a little darker along its edge
+  if (uWet > 0.0) {
+    vec2 o = px * 2.5;
+    // (from the main picture only: four reads, not twelve)
+    float around = (lum(texture2D(tColor, vUv + vec2(o.x, 0.0)).rgb) + lum(texture2D(tColor, vUv - vec2(o.x, 0.0)).rgb) +
+                    lum(texture2D(tColor, vUv + vec2(0.0, o.y)).rgb) + lum(texture2D(tColor, vUv - vec2(0.0, o.y)).rgb)) * 0.25;
+    float here = lum(texture2D(tColor, vUv).rgb);
+    float pool = max(around - here, 0.0);
+    col *= 1.0 - smoothstep(0.0, 0.25, pool) * 0.22 * uWet;
+  }
+
   if (uInk > 0.0) {
-    // the pen wobbles a little along its line
+    // the pencil wobbles a little along its line
     vec3 wob = texture2D(uBrush, vUv * uRes / 900.0).rgb;
     vec2 uv = vUv + (wob.rg - 0.5) * px * 2.2;
     vec4 nC = texture2D(tNormal, uv);
@@ -59,19 +92,28 @@ void main() {
           e = max(e, smoothstep(0.012, 0.03, (zN - zC) / zC));
         }
       }
-      // thinner and fainter far off; broken here and there like a pen line
+      // thinner and fainter far off; broken here and there like a pencil line
       e *= 1.0 - smoothstep(90.0, 320.0, zC);
-      e *= 0.7 + 0.3 * smoothstep(0.35, 0.6, wob.b);
+      e *= 0.65 + 0.35 * smoothstep(0.35, 0.6, wob.b);
     }
-    vec3 ink = col * vec3(0.34, 0.29, 0.33);
-    col = mix(col, ink, e * 0.86 * uInk);
+    // graphite: the local colour, darkened and greyed
+    vec3 ink = mix(col * vec3(0.34, 0.29, 0.33), vec3(0.27, 0.25, 0.27), 0.4);
+    col = mix(col, ink, e * 0.84 * uInk);
   }
-  // grade: a touch more colour, warm lights, cool darks
-  float l = dot(col, vec3(0.299, 0.587, 0.114));
+
+  // the lamp's lens: a soft glow (over the lines, as light is)
+  if (uGlowK > 0.0) {
+    vec2 d = (vUv * uRes - uGlowPos) / uGlowR;
+    float r2 = dot(d, d);
+    col += uGlowCol * uGlowK * (exp(-r2) * 0.55 + exp(-r2 * 0.08) * 0.18);
+  }
+
+  // grade: a touch more colour
+  float l = lum(col);
   col = mix(vec3(l), col, 1.08);
-  // paper: grain and a faint tooth
+  // paper: grain and a faint tooth, the pigment settling more in the darks
   vec3 paper = texture2D(uBrush, vUv * uRes / 380.0 + 0.5).rgb;
-  col *= 0.985 + (paper.b - 0.5) * 0.05 + (paper.g - 0.5) * 0.02;
+  col *= 0.985 + ((paper.b - 0.5) * 0.05 + (paper.g - 0.5) * 0.02) * (0.6 + 0.8 * (1.0 - l)) * (0.6 + 0.4 * uWet);
   // vignette
   vec2 v = vUv - 0.5;
   col *= 1.0 - dot(v, v) * 0.22;
@@ -82,7 +124,10 @@ void main() {
 export class Post {
   constructor(renderer, { samples = 4 } = {}) {
     this.renderer = renderer;
+    this.samples = samples;
     this.color = new THREE.WebGLRenderTarget(2, 2, { samples, type: THREE.UnsignedByteType });
+    this.other = new THREE.WebGLRenderTarget(2, 2, { samples, type: THREE.UnsignedByteType });
+    this.mask = new THREE.WebGLRenderTarget(2, 2, { samples, depthBuffer: false });
     this.normal = new THREE.WebGLRenderTarget(2, 2, { depthTexture: new THREE.DepthTexture(2, 2) });
     this.normal.depthTexture.type = THREE.UnsignedIntType;
     this.normalMat = new THREE.MeshNormalMaterial();
@@ -91,6 +136,8 @@ export class Post {
       fragmentShader: FRAG,
       uniforms: {
         tColor: { value: this.color.texture },
+        tOther: { value: this.other.texture },
+        tMask: { value: this.mask.texture },
         tNormal: { value: this.normal.texture },
         tDepth: { value: this.normal.depthTexture },
         uBrush: U.uBrush,
@@ -99,6 +146,12 @@ export class Post {
         uFar: { value: 1000 },
         uLine: { value: 1 },
         uInk: { value: 1 },
+        uBeam: { value: 0 },
+        uGlowPos: { value: new THREE.Vector2() },
+        uGlowR: { value: 10 },
+        uGlowCol: { value: new THREE.Color(0xffd9a8) },
+        uGlowK: { value: 0 },
+        uWet: { value: 1 },
       },
       depthTest: false,
       depthWrite: false,
@@ -110,16 +163,22 @@ export class Post {
     this.qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.ink = true;
     this.swap = [];
+    this.size = new THREE.Vector2(2, 2);
   }
 
   setSize(w, h, samples) {
-    if (samples !== undefined && samples !== this.color.samples) {
-      this.color.dispose();
-      this.color = new THREE.WebGLRenderTarget(w, h, { samples, type: THREE.UnsignedByteType });
+    if (samples !== undefined && samples !== this.samples) {
+      this.samples = samples;
+      for (const k of ['color', 'other', 'mask']) {
+        this[k].dispose();
+        this[k] = new THREE.WebGLRenderTarget(w, h, k === 'mask' ? { samples, depthBuffer: false } : { samples, type: THREE.UnsignedByteType });
+      }
       this.mat.uniforms.tColor.value = this.color.texture;
+      this.mat.uniforms.tOther.value = this.other.texture;
+      this.mat.uniforms.tMask.value = this.mask.texture;
     }
-    this.color.setSize(w, h);
-    this.normal.setSize(w, h);
+    for (const rt of [this.color, this.other, this.mask, this.normal]) rt.setSize(w, h);
+    this.size.set(w, h);
     this.mat.uniforms.uRes.value.set(w, h);
     // about a pixel and a half at 1080 lines, never thinner than one pixel
     this.mat.uniforms.uLine.value = Math.max(1, Math.min(w, h) / 760);
@@ -136,10 +195,55 @@ export class Post {
     });
   }
 
-  render(scene, camera) {
+  /**
+   * beam: null, or { maskScene, punchScene, box: Vector4 (px, or null for
+   * the whole frame), main(), other() } where main/other set the shared
+   * uniforms to each time of day.
+   */
+  render(scene, camera, beam = null) {
     const r = this.renderer;
+    const u = this.mat.uniforms;
+    u.uBeam.value = 0;
+    const on = beam && beam.box;
+    if (on) {
+      // the mask first (the lettering reads it to change colour in the beam):
+      // white where the other time of day shows
+      const clear = r.getClearColor(new THREE.Color());
+      const alpha = r.getClearAlpha();
+      r.setClearColor(0x000000, 0);
+      r.setRenderTarget(this.mask);
+      r.clear();
+      r.render(beam.maskScene, camera);
+      r.setClearColor(clear, alpha);
+    }
+    beam?.main();
     r.setRenderTarget(this.color);
     r.render(scene, camera);
+
+    if (on) {
+      // the other time of day, only inside the cone's box: depth cleared to
+      // "near" so everything fails, the cone punched back to "far", then the scene
+      beam.other();
+      const auto = r.shadowMap.autoUpdate;
+      r.shadowMap.autoUpdate = false;
+      this.other.scissor.copy(beam.box);
+      this.other.scissorTest = true;
+      r.setRenderTarget(this.other);
+      const depth = r.state.buffers.depth;
+      depth.setClear(0);
+      r.clear();
+      depth.setClear(1);
+      const autoClear = r.autoClear;
+      r.autoClear = false;
+      r.render(beam.punchScene, camera);
+      r.render(scene, camera);
+      r.autoClear = autoClear;
+      this.other.scissorTest = false;
+      r.shadowMap.autoUpdate = auto;
+      beam.main();
+      u.uBeam.value = 1;
+    }
+
     if (this.ink) {
       const hidden = [];
       for (const [o, , m] of this.swap) {
@@ -151,20 +255,20 @@ export class Post {
       }
       const auto = r.shadowMap.autoUpdate;
       r.shadowMap.autoUpdate = false;
-      const bg = scene.background;
-      scene.background = null;
+      const clear = r.getClearColor(new THREE.Color());
+      const alpha = r.getClearAlpha();
       r.setClearColor(0x000000, 0);
       r.setRenderTarget(this.normal);
       r.clear();
       r.render(scene, camera);
-      scene.background = bg;
+      r.setClearColor(clear, alpha);
       r.shadowMap.autoUpdate = auto;
       for (const [o, m] of this.swap) o.material = m;
       for (const o of hidden) o.visible = true;
     }
-    this.mat.uniforms.uNear.value = camera.near;
-    this.mat.uniforms.uFar.value = camera.far;
-    this.mat.uniforms.uInk.value = this.ink ? 1 : 0;
+    u.uNear.value = camera.near;
+    u.uFar.value = camera.far;
+    u.uInk.value = this.ink ? 1 : 0;
     r.setRenderTarget(null);
     r.render(this.qScene, this.qCam);
   }
