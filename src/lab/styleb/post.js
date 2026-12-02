@@ -1,0 +1,171 @@
+import './cm.js';
+import * as THREE from 'three';
+import { U } from './paint.js';
+
+/*
+ * The finishing pass: ink lines found from a normal + depth pass (outlined
+ * surfaces write alpha 1, leaves and grass 0.5 = "no ink here", the sky 0),
+ * drawn slightly wobbly and broken like a pen line; then a light grade, a
+ * paper grain and a soft vignette.
+ */
+
+const VERT = /* glsl */ `
+varying vec2 vUv;
+void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+`;
+
+const FRAG = /* glsl */ `
+uniform sampler2D tColor;
+uniform sampler2D tNormal;
+uniform sampler2D tDepth;
+uniform sampler2D uBrush;
+uniform vec2 uRes;
+uniform float uNear;
+uniform float uFar;
+uniform float uLine;    // line width in pixels
+uniform float uInk;     // 0 = no lines
+varying vec2 vUv;
+
+float viewZ(vec2 uv) {
+  float d = texture2D(tDepth, uv).r * 2.0 - 1.0;
+  return (2.0 * uNear * uFar) / (uFar + uNear - d * (uFar - uNear));
+}
+
+void main() {
+  vec3 col = texture2D(tColor, vUv).rgb;
+  vec2 px = 1.0 / uRes;
+  if (uInk > 0.0) {
+    // the pen wobbles a little along its line
+    vec3 wob = texture2D(uBrush, vUv * uRes / 900.0).rgb;
+    vec2 uv = vUv + (wob.rg - 0.5) * px * 2.2;
+    vec4 nC = texture2D(tNormal, uv);
+    float e = 0.0;
+    if (nC.a > 0.75) {
+      float zC = viewZ(uv);
+      vec3 n0 = nC.xyz * 2.0 - 1.0;
+      float w = uLine;
+      vec2 offs[8];
+      offs[0] = vec2(w, 0.0); offs[1] = vec2(-w, 0.0); offs[2] = vec2(0.0, w); offs[3] = vec2(0.0, -w);
+      offs[4] = vec2(w, w) * 0.7; offs[5] = vec2(-w, w) * 0.7; offs[6] = vec2(w, -w) * 0.7; offs[7] = vec2(-w, -w) * 0.7;
+      for (int i = 0; i < 8; i++) {
+        vec2 q = uv + offs[i] * px;
+        vec4 nN = texture2D(tNormal, q);
+        if (nN.a < 0.25) {
+          e = max(e, 1.0); // against the sky
+        } else if (nN.a > 0.75) {
+          vec3 n1 = nN.xyz * 2.0 - 1.0;
+          float zN = viewZ(q);
+          e = max(e, smoothstep(0.2, 0.45, 1.0 - dot(n0, n1)));
+          e = max(e, smoothstep(0.012, 0.03, (zN - zC) / zC));
+        }
+      }
+      // thinner and fainter far off; broken here and there like a pen line
+      e *= 1.0 - smoothstep(90.0, 320.0, zC);
+      e *= 0.7 + 0.3 * smoothstep(0.35, 0.6, wob.b);
+    }
+    vec3 ink = col * vec3(0.34, 0.29, 0.33);
+    col = mix(col, ink, e * 0.86 * uInk);
+  }
+  // grade: a touch more colour, warm lights, cool darks
+  float l = dot(col, vec3(0.299, 0.587, 0.114));
+  col = mix(vec3(l), col, 1.08);
+  // paper: grain and a faint tooth
+  vec3 paper = texture2D(uBrush, vUv * uRes / 380.0 + 0.5).rgb;
+  col *= 0.985 + (paper.b - 0.5) * 0.05 + (paper.g - 0.5) * 0.02;
+  // vignette
+  vec2 v = vUv - 0.5;
+  col *= 1.0 - dot(v, v) * 0.22;
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+`;
+
+export class Post {
+  constructor(renderer, { samples = 4 } = {}) {
+    this.renderer = renderer;
+    this.color = new THREE.WebGLRenderTarget(2, 2, { samples, type: THREE.UnsignedByteType });
+    this.normal = new THREE.WebGLRenderTarget(2, 2, { depthTexture: new THREE.DepthTexture(2, 2) });
+    this.normal.depthTexture.type = THREE.UnsignedIntType;
+    this.normalMat = new THREE.MeshNormalMaterial();
+    this.mat = new THREE.ShaderMaterial({
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      uniforms: {
+        tColor: { value: this.color.texture },
+        tNormal: { value: this.normal.texture },
+        tDepth: { value: this.normal.depthTexture },
+        uBrush: U.uBrush,
+        uRes: { value: new THREE.Vector2(2, 2) },
+        uNear: { value: 0.1 },
+        uFar: { value: 1000 },
+        uLine: { value: 1 },
+        uInk: { value: 1 },
+      },
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat);
+    this.quad.frustumCulled = false;
+    this.qScene = new THREE.Scene();
+    this.qScene.add(this.quad);
+    this.qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.ink = true;
+    this.swap = [];
+  }
+
+  setSize(w, h, samples) {
+    if (samples !== undefined && samples !== this.color.samples) {
+      this.color.dispose();
+      this.color = new THREE.WebGLRenderTarget(w, h, { samples, type: THREE.UnsignedByteType });
+      this.mat.uniforms.tColor.value = this.color.texture;
+    }
+    this.color.setSize(w, h);
+    this.normal.setSize(w, h);
+    this.mat.uniforms.uRes.value.set(w, h);
+    // about a pixel and a half at 1080 lines, never thinner than one pixel
+    this.mat.uniforms.uLine.value = Math.max(1, Math.min(w, h) / 760);
+  }
+
+  /** Swap every mesh to its normal-pass material (outlined → normals, leaves → mask). */
+  collect(scene) {
+    this.swap = [];
+    scene.traverse((o) => {
+      if (!o.isMesh || !o.visible) return;
+      if (o.userData.maskMaterial) this.swap.push([o, o.material, o.userData.maskMaterial]);
+      else if (o.material.userData?.outline) this.swap.push([o, o.material, this.normalMat]);
+      else this.swap.push([o, o.material, null]); // sky and clouds: not in the normal pass
+    });
+  }
+
+  render(scene, camera) {
+    const r = this.renderer;
+    r.setRenderTarget(this.color);
+    r.render(scene, camera);
+    if (this.ink) {
+      const hidden = [];
+      for (const [o, , m] of this.swap) {
+        if (m) o.material = m;
+        else if (o.visible) {
+          o.visible = false;
+          hidden.push(o);
+        }
+      }
+      const auto = r.shadowMap.autoUpdate;
+      r.shadowMap.autoUpdate = false;
+      const bg = scene.background;
+      scene.background = null;
+      r.setClearColor(0x000000, 0);
+      r.setRenderTarget(this.normal);
+      r.clear();
+      r.render(scene, camera);
+      scene.background = bg;
+      r.shadowMap.autoUpdate = auto;
+      for (const [o, m] of this.swap) o.material = m;
+      for (const o of hidden) o.visible = true;
+    }
+    this.mat.uniforms.uNear.value = camera.near;
+    this.mat.uniforms.uFar.value = camera.far;
+    this.mat.uniforms.uInk.value = this.ink ? 1 : 0;
+    r.setRenderTarget(null);
+    r.render(this.qScene, this.qCam);
+  }
+}
