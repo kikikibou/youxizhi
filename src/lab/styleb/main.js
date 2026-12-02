@@ -37,8 +37,8 @@ const QUALITY = {
   low: { pr: 1, samples: 0, shadow: 1024, grass: 0.3, leaves: 0.6 },
 };
 const phone = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
-// (a phone, or a screen of many pixels, starts at mid)
-let quality = params.get('q') in QUALITY ? params.get('q') : phone || innerWidth * innerHeight * devicePixelRatio ** 2 > 2.2e6 ? 'mid' : 'high';
+// (a computer starts at high, a phone at mid)
+let quality = params.get('q') in QUALITY ? params.get('q') : phone ? 'mid' : 'high';
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.3, 2000);
@@ -309,7 +309,9 @@ function applyQuality() {
   const w = Math.round(innerWidth * pr);
   const h = Math.round(innerHeight * pr);
   post.setSize(w, h, q.samples);
+  // (the lettering finds the beam by its pixel on the mask: same size as the render)
   MASK.tMask.value = post.mask.texture;
+  MASK.uMaskRes.value.copy(post.size);
   if (sun.shadow.mapSize.x !== q.shadow) {
     sun.shadow.mapSize.set(q.shadow, q.shadow);
     sun.shadow.map?.dispose();
@@ -328,7 +330,6 @@ function resize() {
   camera.fov = camera.aspect >= 1.25 ? fov : Math.min(THREE.MathUtils.radToDeg(2 * Math.atan((Math.tan(THREE.MathUtils.degToRad(fov) / 2) * 1.25) / camera.aspect)), 92);
   camera.updateProjectionMatrix();
   applyQuality();
-  MASK.uMaskRes.value.copy(post.size);
   placeCluster();
 }
 addEventListener('resize', resize);
