@@ -444,7 +444,7 @@ scene.add(grass.mesh);
 
 /* ------------------------------ the lettering ------------------------------ */
 
-(async () => {
+const lettered = (async () => {
   const all = sites.flatMap((s) => [
     ...s.sc.texts,
     { t: s.sc.cluster.title, f: 'display' },
@@ -893,7 +893,7 @@ function currentId() {
   const id = location.hash.replace(/^#\/?/, '');
   return LAB_IDS.includes(id) ? id : params.get('page') === 'debate' ? 'debate' : 'home';
 }
-addEventListener('hashchange', () => go(currentId()));
+addEventListener('hashchange', () => ready && go(currentId()));
 // ← → / the wheel / a swipe: the next page round (of the two here)
 function step(dir) {
   if (performance.now() - lastNav < 1400) return;
@@ -970,19 +970,77 @@ inkBtn.addEventListener('click', () => {
 
 /* -------------------------------- start ---------------------------------- */
 
+/*
+ * As World.warmUp: behind the loading screen, everything either page will
+ * need is got ready once, so the first flight to a page doesn't stall on it
+ * midway: every shader compiled, every texture uploaded (the lettering's
+ * canvases, at their full size: nothing about how they are drawn changes),
+ * and each page drawn once from its own view, by day and by night, through
+ * the whole chain (shadows, the ink pass, the reveal, the finish), which also
+ * uploads its geometry. Then the camera is put back.
+ */
+function warmUp() {
+  const keep = { look, mood, aloof: U.uAloof.value, active, pos: basePos.clone(), quat: baseQuat.clone(), fov: baseFov };
+  // (the busiest manner: every tree, all the grass and ivy)
+  mood = 0;
+  U.uAloof.value = 0;
+  const hidden = [];
+  scene.traverse((o) => {
+    if (!o.visible) {
+      hidden.push(o);
+      o.visible = true;
+    }
+  });
+  for (const s of sites) for (const b of s.texts) b.material.uniforms.uOpacity.value = 1;
+  renderer.compile(scene, camera);
+  renderer.compile(maskScene, camera);
+  scene.traverse((o) => {
+    for (const m of [].concat(o.material || [])) {
+      for (const tex of [m.map, ...Object.values(m.uniforms || {}).map((u) => u.value)]) if (tex?.isTexture) renderer.initTexture(tex);
+    }
+    if (o.customDepthMaterial) renderer.compile(o, camera);
+  });
+  hidden.forEach((o) => (o.visible = false));
+  sites.forEach((s, k) => {
+    jumpTo(k);
+    for (const name of ['day', 'night']) {
+      const l = TONES[tone][name];
+      look = { from: l, to: l, e: 1, name };
+      sunMoved = true;
+      frame(1 / 60);
+    }
+  });
+  // put everything back
+  look = keep.look;
+  mood = keep.mood;
+  U.uAloof.value = keep.aloof;
+  active = keep.active;
+  basePos.copy(keep.pos);
+  baseQuat.copy(keep.quat);
+  baseFov = keep.fov;
+  sites.forEach((s) => (s.activity = 0));
+}
+
 resize();
 if (params.get('look') in TONES[tone]) {
   setLook(params.get('look'));
   look.e = 1;
 }
-// (?still: land at once, for screenshots; otherwise fly in from above, as the site does)
-go(currentId(), params.has('still') ? 'jump' : 'intro');
-if (controls) {
-  camera.position.copy(basePos);
-  camera.quaternion.copy(baseQuat);
-  controls.target.copy(basePos).add(tmpV.set(0, 0, -30).applyQuaternion(baseQuat));
-  controls.update();
-}
+let ready = false;
+lettered.then(() => {
+  warmUp();
+  ready = true;
+  // (?still: land at once, for screenshots; otherwise fly in from above, as the site does)
+  go(currentId(), params.has('still') ? 'jump' : 'intro');
+  if (controls) {
+    camera.position.copy(basePos);
+    camera.quaternion.copy(baseQuat);
+    controls.target.copy(basePos).add(tmpV.set(0, 0, -30).applyQuaternion(baseQuat));
+    controls.update();
+  }
+  // (one frame drawn at the landing view before the loading screen fades)
+  requestAnimationFrame(() => setTimeout(() => document.getElementById('loader')?.classList.add('is-done'), 250));
+});
 
 let lastT = performance.now();
 const fpsEl = document.getElementById('fps');
@@ -992,6 +1050,7 @@ function loop() {
   const now = performance.now();
   const dt = Math.min((now - lastT) / 1000, 0.1);
   lastT = now;
+  if (!ready) return requestAnimationFrame(loop);
   frame(dt);
   acc += dt;
   frames++;
