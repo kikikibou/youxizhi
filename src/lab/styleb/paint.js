@@ -184,7 +184,7 @@ const LOOKS_A = {
     cloudMid: c(0x977f94),
     cloudSh: c(0x624a64),
     night: 1,
-    leaf: [c(0x170e1d), c(0x221d30), c(0x2f3843), c(0x435a57), c(0x74897d)],
+    leaf: [c(0x2a2136), c(0x363247), c(0x434c58), c(0x566e69), c(0x869a8d)],
     grassRoot: c(0x1a1424),
     grassTip: c(0x52605e),
     ground: c(0x343238),
@@ -413,6 +413,7 @@ uniform float uGlowDay;
 uniform float uPanel;
 uniform float uWhite; // walls whiten (more so when detached)
 uniform float uWall;
+uniform float uLit;
 float hash12(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // A joint line at distance d (m), anti-aliased by the derivative aa.
 float joint(float d, float aa, float w) { return 1.0 - smoothstep(w, w + aa, d); }
@@ -494,7 +495,9 @@ void main() {
   g = mix(g, uSkyHor * 0.75, 0.18);
   g += (glint * 0.42 + glint2 * 0.18) * mix(uSkyHor, uSun, 0.5) * mix(0.75, 1.0, lit);
   // lit rooms at dusk: warm, painted in uneven patches
-  float on = step(0.45, texture2D(uBrush, floor(p.xz * 0.25 + p.y * 0.4) * 0.17).g);
+  // (each pane of glass its own: lit or not; uLit says how many are, so dark
+  // glass stays mostly dark and the windows laid on it to be lit all glow)
+  float on = step(hash12(floor(vec2(p.x + p.z, p.y) / vec2(2.4, 3.6))), uLit);
   vec3 room = mix(uRoom, mix(uRoom, vec3(1.0, 0.95, 0.8), 0.45), br.r);
   col = mix(g, room, uNight * on * 0.9);
 #else
@@ -512,7 +515,7 @@ void main() {
 `;
 
 /** color: tone b's; colorA: tone a's (the site's scheme), same when omitted. */
-export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowDay = 0, panel = 0, colorA = color, side = THREE.FrontSide, white = 0 } = {}) {
+export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowDay = 0, panel = 0, colorA = color, side = THREE.FrontSide, white = 0, lit = 0.5 } = {}) {
   const m = litMaterial({
     vertexShader: SOLID_VERT,
     fragmentShader: SOLID_FRAG,
@@ -525,6 +528,7 @@ export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowDay = 0, p
       uGlowDay: { value: glowDay },
       uPanel: { value: panel },
       uWhite: { value: white },
+      uLit: { value: lit },
     },
   });
   m.userData.outline = true;
@@ -541,9 +545,9 @@ export function buildingMaterials() {
     whiteShade: solidMaterial(0xefe8dc, 0, { colorA: 0xf5e9df, white: 0.6 }),
     concrete: solidMaterial(0xcfc3b0, 0, { colorA: 0xd2bdb0 }),
     metal: solidMaterial(0x5d6673, 0, { colorA: 0x7b6f75 }),
-    glass: solidMaterial(0x24324a, 1),
-    glassDark: solidMaterial(0x1b2638, 1),
-    paneNight: solidMaterial(0x1b2638, 1),
+    glass: solidMaterial(0x24324a, 1, { lit: 0.5 }),
+    glassDark: solidMaterial(0x1b2638, 1, { lit: 0.12 }),
+    paneNight: solidMaterial(0x1b2638, 1, { lit: 0.9 }),
     warm: solidMaterial(0xc98f5c, 2, { glow: 0xffc27a, glowDay: 0.12, colorA: 0xe4917f }),
     strip: solidMaterial(0xffe1b0, 2, { glow: 0xfff0c8, glowDay: 0.35, colorA: 0xfff1c4 }),
     // (the light tube down the corner, under the title's 致: the 西柚 scheme's
