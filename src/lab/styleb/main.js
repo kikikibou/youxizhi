@@ -1,15 +1,25 @@
 import './cm.js';
+// The site's own fonts and stylesheet (as src/main.js loads them), for the
+// home page's overlay drawn by its own ui.js.
 import '@fontsource/anton';
+import '@fontsource/oswald/500.css';
 import '@fontsource/oswald/600.css';
+import '@fontsource/oswald/700.css';
 import '@fontsource/great-vibes';
+import '@fontsource/eb-garamond/400.css';
+import '@fontsource/eb-garamond/400-italic.css';
 import '@fontsource-variable/noto-sans-sc';
+import latinDot from '@fontsource/oswald/files/oswald-latin-500-normal.woff2?url';
+import antonExtra from '../../fonts/anton-extra.woff2?url';
+import '../../style.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BUILDERS } from '../../three/buildings.js';
 import { PaperPlane } from '../../three/props.js';
 import { TextBlock, buildCluster, loadFonts, setTextColors, MASK } from '../../three/typography.js';
 import { PAGES } from '../../pages.js';
-import { paletteById } from '../../palettes.js';
+import { paletteById, paletteCss } from '../../palettes.js';
+import { renderNav, renderPages, renderFooter } from '../../ui.js';
 import { TONES, U, applyLook, buildingMaterials } from './paint.js';
 import { brushTexture, leafTexture, ivyTexture } from './textures.js';
 import { createSky, createClouds, createHorizon } from './sky.js';
@@ -18,9 +28,13 @@ import { createGround, createGrass } from './grass.js';
 import { Post } from './post.js';
 
 /*
- * Style B sample: the home page's building in a hand-painted look, with a
- * camera you can move. Not linked from the site; see lab/b/index.html.
+ * Style B sample: the home page in a hand-painted look, seen as on the site
+ * (its camera, its overlay). Not linked from the site; see lab/b/index.html.
+ * ?free: a camera you can turn (for checking other angles).
  */
+
+document.fonts.add(new FontFace('Latin Dot', `url(${latinDot}) format('woff2')`, { unicodeRange: 'U+00B7', weight: '100 900' }));
+document.fonts.add(new FontFace('Anton Extra', `url(${antonExtra}) format('woff2')`, { unicodeRange: 'U+0391-03A9, U+2190, U+2192', weight: '400' }));
 
 
 const params = new URLSearchParams(location.search);
@@ -229,8 +243,10 @@ function coneBox() {
 
 /* ------------------------- the paper plane, the lettering ------------------- */
 
+// (seen from below, its underside: the paper is drawn on both sides, as on the site)
 const plane = new PaperPlane(HOME_SCENE.plane);
 plane.mesh.material = mats.paper;
+plane.mesh.userData.maskMaterial = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
 scene.add(plane.mesh);
 
 const texts = [];
@@ -289,15 +305,41 @@ function placeCluster() {
 
 /* ------------------------------- camera --------------------------------- */
 
-const controls = new OrbitControls(camera, canvas);
-controls.target.copy(HOME.target);
-controls.enableDamping = true;
-controls.dampingFactor = 0.08;
-controls.minDistance = 8;
-controls.maxDistance = 95;
-controls.minPolarAngle = 0.35;
-controls.maxPolarAngle = 2.05;
-controls.update();
+// As on the site (World.viewFor / updateCamera): the page's view, its slight
+// roll, and a hand-held drift that follows the pointer.
+const VIEW = HOME_SCENE.view;
+const basePos = new THREE.Vector3(...VIEW.pos);
+const baseQuat = new THREE.Quaternion()
+  .setFromRotationMatrix(new THREE.Matrix4().lookAt(basePos, new THREE.Vector3(...VIEW.target), new THREE.Vector3(0, 1, 0)))
+  .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), VIEW.roll || 0));
+const pointer = new THREE.Vector2();
+const parallax = new THREE.Vector2();
+const qDrift = new THREE.Quaternion();
+const eDrift = new THREE.Euler();
+addEventListener('pointermove', (e) => pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1));
+const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
+let controls = null;
+if (params.has('free')) {
+  controls = new OrbitControls(camera, canvas);
+  controls.target.copy(HOME.target);
+  controls.enableDamping = true;
+  controls.update();
+}
+function updateCamera(dt) {
+  if (controls) {
+    controls.update();
+    if (camera.position.y < 0.6) camera.position.y = 0.6;
+    return;
+  }
+  parallax.x = damp(parallax.x, pointer.x, 2.5, dt);
+  parallax.y = damp(parallax.y, pointer.y, 2.5, dt);
+  const t = U.uTime.value;
+  const sway = Math.sin(t * 0.25) * 0.004;
+  qDrift.setFromEuler(eDrift.set(parallax.y * 0.022 + sway, -parallax.x * 0.035, 0, 'YXZ'));
+  camera.position.copy(basePos);
+  camera.position.y += Math.sin(t * 0.4) * 0.05;
+  camera.quaternion.copy(baseQuat).multiply(qDrift);
+}
 
 /* ------------------------------- passes --------------------------------- */
 
@@ -348,6 +390,7 @@ function setLook(name) {
   const snap = structuredCloneLook(cur);
   look = { from: snap, to: TONES[tone][name], t: 0, e: 0, name };
   document.querySelectorAll('[data-look]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.look === name));
+  showTheme(name);
 }
 function setTone(t) {
   tone = t;
@@ -400,8 +443,7 @@ function frame(dt) {
   const dark = (look.from.dark ?? 0) + ((look.to.dark ?? 0) - (look.from.dark ?? 0)) * look.e;
   sunPos.copy(U.uSunDir.value).multiplyScalar(160).add(SUN_AT);
   sun.position.copy(sunPos);
-  controls.update();
-  if (camera.position.y < 0.6) camera.position.y = 0.6;
+  updateCamera(dt);
   camera.updateMatrixWorld();
   sky.position.copy(camera.position);
   clouds.mesh.visible = U.uPuffs.value > 0.01;
@@ -438,6 +480,40 @@ function loop() {
 }
 requestAnimationFrame(loop);
 
+/* ------------------------- the site's overlay --------------------------- */
+
+{
+  const style = document.createElement('style');
+  style.textContent = paletteCss(scheme);
+  document.head.appendChild(style);
+  const nav = document.getElementById('nav');
+  const stage = document.getElementById('stage');
+  renderNav(PAGES, nav);
+  renderPages(PAGES, stage);
+  const home = PAGES.findIndex((p) => p.id === 'home');
+  const page = stage.querySelectorAll('.page')[home];
+  page.classList.add('is-active');
+  requestAnimationFrame(() => page.classList.add('is-in'));
+  setTimeout(() => page.classList.add('is-settled'), 1600);
+  nav.querySelectorAll('a').forEach((a) => {
+    a.classList.toggle('is-active', a.dataset.nav === 'home');
+    // (the other buildings are the site's: go there)
+    if (a.dataset.nav !== 'home') a.href = `/#/${a.dataset.nav}`;
+    else a.addEventListener('click', (e) => e.preventDefault());
+  });
+  renderFooter(PAGES[home], document.getElementById('bottom'));
+  // (the fine print is fitted to its fonts: again once they have all arrived)
+  document.fonts.ready.then(() => renderFooter(PAGES[home], document.getElementById('bottom')));
+}
+// The site's day / night switch: day and night of the current tone (dusk counts as day).
+const dnBtn = document.getElementById('daynight');
+function showTheme(name) {
+  const night = name === 'night';
+  document.documentElement.dataset.theme = night ? 'night' : 'day';
+  dnBtn.querySelector('.dn-label').textContent = night ? 'NIGHT' : 'DAY';
+}
+dnBtn.addEventListener('click', () => setLook(look.name === 'night' ? 'day' : 'night'));
+
 /* --------------------------------- UI ----------------------------------- */
 
 document.querySelectorAll('[data-look]').forEach((b) => b.addEventListener('click', () => setLook(b.dataset.look)));
@@ -462,12 +538,6 @@ inkBtn.addEventListener('click', () => {
   post.ink = !post.ink;
   inkBtn.setAttribute('aria-pressed', post.ink);
 });
-document.getElementById('home').addEventListener('click', () => {
-  camera.position.copy(HOME.pos);
-  controls.target.copy(HOME.target);
-  controls.update();
-});
-if (phone) document.querySelector('.hint').textContent = '单指拖动转镜头 · 双指缩放和平移';
 if (params.get('look') in TONES[tone]) {
   setLook(params.get('look'));
   look.t = 1;
@@ -487,6 +557,7 @@ window.__b = {
     for (let i = 0; i < n; i++) frame(dt);
   },
   view(pos, target) {
+    if (!controls) return;
     camera.position.set(...pos);
     controls.target.set(...target);
     controls.update();

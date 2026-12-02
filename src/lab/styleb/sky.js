@@ -26,7 +26,6 @@ uniform vec3 uSun;
 uniform vec3 uSunDir;
 uniform sampler2D uBrush;
 uniform float uNight;
-uniform vec3 uMoonDir;
 uniform float uTime;
 uniform float uLayer;
 uniform vec3 uCloudHi;
@@ -66,26 +65,10 @@ void main() {
   float w = texture2D(uBrush, vec2(atan(d.x, d.z) * 1.6, e * 7.0) * vec2(0.35, 1.0)).r;
   float wisp = smoothstep(0.62, 0.78, w) * smoothstep(0.05, 0.18, e) * (1.0 - smoothstep(0.32, 0.5, e));
   col = mix(col, mix(uSkyHor, vec3(1.0), 0.6), wisp * 0.45);
-  // the glow round the sun (by night the moon has its own)
+  // the glow round the sun (none by night)
   float s = max(dot(d, uSunDir), 0.0);
   col += uSun * (pow(s, 18.0) * 0.22 + pow(s, 3.0) * 0.06) * (1.0 - smoothstep(0.22, 0.06, dot(uSkyTop, vec3(0.299, 0.587, 0.114))));
-  // (stars and moon follow how dark the sky is, not the lit windows: none at dusk)
-  float dark = smoothstep(0.22, 0.06, dot(uSkyTop, vec3(0.299, 0.587, 0.114)));
-  if (dark > 0.01) {
-    // stars: a few hundred specks, twinkling, fewer near the horizon
-    vec2 g = vec2(atan(d.x, d.z) * 90.0, d.y * 160.0);
-    vec2 cell = floor(g);
-    float h = hash(cell);
-    vec2 f = fract(g) - 0.5 - (vec2(hash(cell + 7.1), hash(cell + 3.3)) - 0.5) * 0.6;
-    float star = step(0.985, h) * (1.0 - smoothstep(0.05, 0.2, length(f)));
-    star *= 0.6 + 0.4 * sin(uTime * (1.5 + h * 4.0) + h * 50.0);
-    col += vec3(1.0, 0.95, 0.85) * star * smoothstep(0.08, 0.35, e) * dark;
-    // the moon: a pale disc with a soft halo
-    float m = dot(d, uMoonDir);
-    float disc = smoothstep(0.99945, 0.99965, m);
-    col = mix(col, vec3(1.0, 0.97, 0.86), disc * dark);
-    col += vec3(0.75, 0.78, 1.0) * (pow(max(m, 0.0), 300.0) * 0.35 + pow(max(m, 0.0), 30.0) * 0.08) * dark;
-  }
+  float cover = 0.0;
   if (uLayer > 0.01 && e > 0.0) {
     vec2 uv = d.xz / (e + 0.18);
     vec2 w = vec2(0.022, 0.009) * uTime;
@@ -102,6 +85,18 @@ void main() {
     cc = mix(cc, uCloudSh, smoothstep(0.62, 0.66, shade));
     float fade = smoothstep(0.02, 0.22, e);
     col = mix(col, cc, dens * fade);
+    cover = dens * fade;
+  }
+  // Stars, as on the site: steady, with only a slow, faint shimmer, hidden
+  // behind the clouds; by night only (they follow how dark the sky is, not
+  // the lit windows: none at dusk). The site's night has no moon.
+  float dark = smoothstep(0.22, 0.06, dot(uSkyTop, vec3(0.299, 0.587, 0.114)));
+  if (dark > 0.01 && e > 0.0) {
+    vec2 sp = d.xz / (e + 0.35) * 70.0;
+    float r = hash(floor(sp));
+    float star = step(0.986, r) * smoothstep(0.12, 0.0, length(fract(sp) - 0.5));
+    star *= 0.85 + 0.15 * sin(uTime * (0.3 + r * 0.4) + r * 60.0);
+    col += star * dark * (1.0 - cover) * smoothstep(0.02, 0.22, e) * 1.3;
   }
   // under the horizon: the haze colour
   col = mix(uSkyHor, col, smoothstep(-0.05, 0.02, e));

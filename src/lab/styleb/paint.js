@@ -406,6 +406,7 @@ varying vec3 vWorldNormal;
 void main() {
   vec3 uColor = mix(uColorB, uColorA, uTone);
   vec3 n = normalize(vWorldNormal);
+  if (!gl_FrontFacing) n = -n;
   vec3 p = vWorldPos;
   vec3 br = brushAt(p, n, 0.05);
   float sh = getShadowMask();
@@ -461,10 +462,11 @@ void main() {
 `;
 
 /** color: tone b's; colorA: tone a's (the site's scheme), same when omitted. */
-export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowDay = 0, panel = 0, colorA = color } = {}) {
+export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowDay = 0, panel = 0, colorA = color, side = THREE.FrontSide } = {}) {
   const m = litMaterial({
     vertexShader: SOLID_VERT,
     fragmentShader: SOLID_FRAG,
+    side,
     defines: { KIND: kind },
     uniforms: {
       uColorB: { value: new THREE.Color(color) },
@@ -497,6 +499,6 @@ export function buildingMaterials() {
     trunk: solidMaterial(0x5a4334, 0, { colorA: 0x4a3530 }),
     lamp: solidMaterial(0x4d5763, 0, { colorA: 0x6f646b }),
     bulb: solidMaterial(0xfff1d6, 2, { glow: 0xfff3d8, glowDay: 0.5 }),
-    paper: solidMaterial(0xfbf8f2),
+    paper: solidMaterial(0xfbf8f2, 0, { side: THREE.DoubleSide }),
   };
 }
