@@ -33,7 +33,7 @@ const GROUND_FRAG = /* glsl */ `
 ${PAINT_GLSL}
 uniform vec3 uPaving;
 uniform vec3 uGrassRoot;
-uniform float uPaveEdge;
+uniform float uPaveR; // the paving starts this far from the plaza's middle (the buildings stand round its rim)
 varying vec3 vWorldPos;
 void main() {
   vec3 p = vWorldPos;
@@ -50,11 +50,8 @@ void main() {
   vec2 f = abs(fract(slab) - 0.5);
   float joint = 1.0 - smoothstep(0.46, 0.49, max(f.x, f.y));
   vec3 pave = uPaving * (0.94 + 0.1 * br.r) * mix(0.82, 1.0, joint);
-  float edge = uPaveEdge + (br2.g - 0.5) * 1.6 + (br.g - 0.5) * 0.5;
-  float onPave = 1.0 - smoothstep(edge - 0.15, edge + 0.15, p.z);
-  // the forecourt only reaches as wide as the buildings
-  onPave *= 1.0 - smoothstep(42.0, 44.0, p.x) ;
-  onPave *= smoothstep(-36.0, -34.0, p.x);
+  float rr = length(p.xz) + (br2.g - 0.5) * 1.6 + (br.g - 0.5) * 0.5;
+  float onPave = smoothstep(uPaveR - 0.15, uPaveR + 0.15, rr) * (1.0 - smoothstep(98.0, 102.0, rr));
   // (detached: a flat, even lawn, greyer)
   lawn = mix(lawn, uGround * mix(1.0, 0.95, onPave), uAloof * 0.7);
   lawn = mix(lawn, vec3(dot(lawn, vec3(0.299, 0.587, 0.114))) * vec3(0.95, 1.0, 0.98), 0.35 * uAloof);
@@ -69,7 +66,7 @@ void main() {
 export function createGround() {
   const geo = new THREE.CircleGeometry(700, 64);
   geo.rotateX(-Math.PI / 2);
-  const mat = litMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: { uPaveEdge: { value: 11.5 } } });
+  const mat = litMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: { uPaveR: { value: 43.5 } } });
   mat.userData.outline = true;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
@@ -153,7 +150,7 @@ void main() { gl_Position = projectionMatrix * viewMatrix * vec4(bladePoint(), 1
  * Blades scattered over `areas`: [{ x0, x1, z0, z1, share }], `count` in all.
  * Kept off the forecourt (z < paveEdge).
  */
-export function createGrass({ count = 24000, areas, paveEdge = 12, seed = 7, clear = null }) {
+export function createGrass({ count = 24000, areas, paveR = 43.5, seed = 7, clear = [] }) {
   const r = rng(seed);
   // one blade: a narrow, tapering strip in three segments
   const pos = [];
@@ -174,6 +171,7 @@ export function createGrass({ count = 24000, areas, paveEdge = 12, seed = 7, cle
   const blade = new Float32Array(count * 4);
   const tint = new Float32Array(count);
   const total = areas.reduce((s, a) => s + a.share, 0);
+  const v = new THREE.Vector3();
   let n = 0;
   // (areas picked at random per blade, so a lower quality can simply draw
   // the first part of the list and still cover every area evenly)
@@ -181,11 +179,13 @@ export function createGrass({ count = 24000, areas, paveEdge = 12, seed = 7, cle
     let pick = r() * total;
     const a = areas.find((q) => (pick -= q.share) <= 0) || areas[areas.length - 1];
     {
-      const x = a.x0 + r() * (a.x1 - a.x0);
-      const z = a.z0 + r() * (a.z1 - a.z0);
-      if (z < paveEdge + (r() - 0.5) * 1.2) continue;
-      // (none right at the camera's feet: a blade a metre off fills the picture)
-      if (clear && Math.hypot(x - clear[0], z - clear[1]) < clear[2]) continue;
+      v.set(a.x0 + r() * (a.x1 - a.x0), 0, a.z0 + r() * (a.z1 - a.z0));
+      if (a.m) v.applyMatrix4(a.m);
+      const x = v.x;
+      const z = v.z;
+      if (Math.hypot(x, z) > paveR + (r() - 0.5) * 1.2) continue;
+      // (none right at a camera's feet: a blade a metre off fills the picture)
+      if (clear.some((c) => Math.hypot(x - c[0], z - c[1]) < c[2])) continue;
       // tufts: some blades taller, clumped
       const tall = (r() < 0.12 ? 1.7 : 1) * (a.tall ?? 1);
       root.set([x, 0, z], n * 3);

@@ -248,7 +248,7 @@ const IVY_VERT = /* glsl */ `
 #include <common>
 #include <shadowmap_pars_vertex>
 attribute vec4 iTop;  // x, y, z of the top edge's middle, width
-attribute vec4 iInfo; // length, facing (0 +z, 1 +x), seed, unused
+attribute vec4 iInfo; // length, facing (the wall's outward heading, rad: 0 = +z), seed, unused
 uniform float uTime;
 uniform float uWind;
 varying vec2 vUv;
@@ -257,8 +257,8 @@ varying vec3 vN;
 varying float vSeed;
 void main() {
   float w = iTop.w, L = iInfo.x;
-  vec3 along = iInfo.y > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-  vec3 n = iInfo.y > 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
+  vec3 n = vec3(sin(iInfo.y), 0.0, cos(iInfo.y));
+  vec3 along = vec3(n.z, 0.0, -n.x);
   float down = 1.0 - uv.y; // 0 at the top
   vec3 p = iTop.xyz + along * position.x * w - vec3(0.0, down * L, 0.0);
   // the loose ends lift off the wall and sway
@@ -304,7 +304,7 @@ void main() {
 }
 `;
 
-/** Strands of ivy hanging down walls: [{ x, y, z, w, len, facing ('z'|'x') }]. */
+/** Strands of ivy hanging down walls: [{ x, y, z, w, len, heading (the wall's outward heading, rad) }]. */
 export function createIvy(strands, ivyTex) {
   const quad = new THREE.PlaneGeometry(1, 1, 1, 8);
   quad.translate(0, 0.5, 0);
@@ -316,7 +316,7 @@ export function createIvy(strands, ivyTex) {
   const info = new Float32Array(strands.length * 4);
   strands.forEach((s, i) => {
     top.set([s.x, s.y, s.z, s.w], i * 4);
-    info.set([s.len, s.facing === 'x' ? 1 : 0, (i * 0.618 + 0.1) % 1, 0], i * 4);
+    info.set([s.len, s.heading ?? 0, (i * 0.618 + 0.1) % 1, 0], i * 4);
   });
   geo.setAttribute('iTop', new THREE.InstancedBufferAttribute(top, 4));
   geo.setAttribute('iInfo', new THREE.InstancedBufferAttribute(info, 4));
@@ -329,8 +329,8 @@ export function createIvy(strands, ivyTex) {
     vertexShader: /* glsl */ `
       attribute vec4 iTop; attribute vec4 iInfo; uniform float uTime; uniform float uWind; varying vec2 vUv; varying float vSeed;
       void main() {
-        vec3 along = iInfo.y > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-        vec3 n = iInfo.y > 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
+        vec3 n = vec3(sin(iInfo.y), 0.0, cos(iInfo.y));
+        vec3 along = vec3(n.z, 0.0, -n.x);
         float down = 1.0 - uv.y;
         vec3 p = iTop.xyz + along * position.x * iTop.w - vec3(0.0, down * iInfo.x, 0.0);
         p += n * (0.05 + down * down * 0.35);
@@ -351,7 +351,7 @@ export function createIvy(strands, ivyTex) {
 /* ------------------------------ drifting leaves ----------------------------- */
 
 const DRIFT_VERT = /* glsl */ `
-attribute vec4 iSeed; // x, z, phase, size
+attribute vec4 iSeed; // x, z (as parts of the box), phase, size
 uniform float uTime;
 uniform float uWind;
 uniform vec3 uBox0;
@@ -362,9 +362,8 @@ void main() {
   float t = uTime * (0.55 + iSeed.z * 0.3) + iSeed.z * 40.0;
   vec3 size = uBox1 - uBox0;
   // falling, and carried along by the wind; wrapped round inside the box
-  vec3 c = vec3(iSeed.x + t * 1.3 * uWind + sin(t * 1.7) * 0.8, size.y - mod(t * 1.1, size.y), iSeed.y + cos(t * 1.3) * 0.6);
-  c.x = uBox0.x + mod(c.x - uBox0.x, size.x);
-  c.y += uBox0.y;
+  float x = fract(iSeed.x + (t * 1.3 * uWind + sin(t * 1.7) * 0.8) / size.x) * size.x;
+  vec3 c = uBox0 + vec3(x, size.y - mod(t * 1.1, size.y), iSeed.y * size.z + cos(t * 1.3) * 0.6);
   // tumbling: the leaf turns about two axes as it falls
   float a = t * 3.1, b = t * 2.3;
   vec2 q = position.xy * iSeed.w;
@@ -394,7 +393,7 @@ export function createDrift(count = 70, seed = 31) {
   geo.index = quad.index;
   geo.setAttribute('position', quad.getAttribute('position'));
   const arr = new Float32Array(count * 4);
-  for (let i = 0; i < count; i++) arr.set([-30 + r() * 70, -4 + r() * 34, r(), 0.24 + r() * 0.2], i * 4);
+  for (let i = 0; i < count; i++) arr.set([r(), r(), r(), 0.24 + r() * 0.2], i * 4);
   geo.setAttribute('iSeed', new THREE.InstancedBufferAttribute(arr, 4));
   geo.instanceCount = count;
   const mat = new THREE.ShaderMaterial({
@@ -405,5 +404,6 @@ export function createDrift(count = 70, seed = 31) {
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
+  mesh.userData.count = count;
   return mesh;
 }

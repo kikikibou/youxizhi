@@ -39,7 +39,7 @@ uniform vec3 uGlowCol;
 uniform float uGlowK;
 uniform float uWet;
 uniform float uAloof;
-uniform float uMono;      // white, grey and the one accent (the coral) only
+uniform float uHaze;      // as the light changes (day <-> night) a soft haze swells over the bright parts
 uniform float uSplitOn;   // the debate page's split line, drawn over the picture
 uniform vec2 uSplitO;     // a point on it (aspect NDC)
 uniform vec2 uSplitD;     // its direction
@@ -103,10 +103,11 @@ void main() {
       e *= mix(0.65 + 0.35 * smoothstep(0.35, 0.6, wob.b), 1.0, uAloof);
     }
     // graphite: the local colour, darkened and greyed
-    // a light graphite line (lighter still, and colder, when detached)
-    vec3 ink = mix(col * vec3(0.42, 0.38, 0.41), vec3(0.36, 0.35, 0.37), 0.35);
-    ink = mix(ink, col * vec3(0.55, 0.58, 0.64), uAloof * 0.5);
-    col = mix(col, ink, e * mix(0.6, 0.5, uAloof) * uInk);
+    // a light graphite line, a little of the local colour darkened (lighter
+    // still, and colder, when detached)
+    vec3 ink = mix(col * vec3(0.5, 0.46, 0.49), vec3(0.42, 0.41, 0.43), 0.3);
+    ink = mix(ink, col * vec3(0.6, 0.63, 0.68), uAloof * 0.5);
+    col = mix(col, ink, e * mix(0.4, 0.34, uAloof) * uInk);
   }
 
   // the lamp's lens: a soft glow (over the lines, as light is)
@@ -134,12 +135,10 @@ void main() {
   // paper: grain and a faint tooth, the pigment settling more in the darks
   vec3 paper = texture2D(uBrush, vUv * uRes / 380.0 + 0.5).rgb;
   col *= 0.985 + ((paper.b - 0.5) * 0.05 + (paper.g - 0.5) * 0.02) * (0.6 + 0.8 * (1.0 - l)) * (0.6 + 0.4 * uWet);
-  // white, grey and one accent: everything but the coral loses its colour
-  if (uMono > 0.0) {
-    float lm = dot(col, vec3(0.299, 0.587, 0.114));
-    float accent = smoothstep(0.2, 0.36, col.r - max(col.g, col.b));
-    vec3 grey = mix(vec3(lm) * vec3(0.97, 0.99, 1.03), col, 0.12);
-    col = mix(col, mix(grey, col, accent), uMono);
+  // the light changing: the bright parts swell a little (the site's bloom haze)
+  if (uHaze > 0.0) {
+    float lb = dot(col, vec3(0.299, 0.587, 0.114));
+    col += (col + 0.1) * smoothstep(0.45, 0.95, lb) * 0.22 * uHaze;
   }
   // vignette
   vec2 v = vUv - 0.5;
@@ -176,11 +175,11 @@ export class Post {
         uBeam: { value: 0 },
         uGlowPos: { value: new THREE.Vector2() },
         uGlowR: { value: 10 },
-        uGlowCol: { value: new THREE.Color(0xffd9a8) },
+        uGlowCol: U.uHalo,
         uGlowK: { value: 0 },
         uWet: { value: 1 },
         uAloof: U.uAloof,
-        uMono: { value: 0 },
+        uHaze: { value: 0 },
         uSplitOn: { value: 0 },
         uSplitO: { value: new THREE.Vector2() },
         uSplitD: { value: new THREE.Vector2(0, 1) },

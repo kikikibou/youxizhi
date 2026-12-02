@@ -6,10 +6,9 @@ import { solidMaterial } from './paint.js';
 
 /*
  * The site's ring of quiet distant blocks (World.buildSkyline), block for
- * block: the same random sequences, so they stand where they do on the site,
- * moved into the frame of the page shown here (each page's building stands
- * on the plaza's rim, see World.buildSites). Far off, the haze takes them
- * (paint.js aerial).
+ * block: the same random sequences, so they stand where they do on the site
+ * (round the plaza's middle, the scene's origin). Far off, the haze takes
+ * them (paint.js aerial).
  */
 const PLAZA_RADIUS = 56;
 
@@ -23,9 +22,8 @@ function siteMatrix(i, n) {
   );
 }
 
-export function createSkyline(pages, pageIndex) {
+export function createSkyline(pages) {
   const n = pages.length;
-  const toPage = siteMatrix(pageIndex, n).invert();
   const seaIndex = pages.findIndex((p) => p.scene.sea);
   const toSea = seaIndex >= 0 ? siteMatrix(seaIndex, n).invert() : null;
   const geos = [];
@@ -49,7 +47,6 @@ export function createSkyline(pages, pageIndex) {
     const place = (g) => {
       g.rotateY(a);
       g.translate(Math.sin(a) * d, h / 2, Math.cos(a) * d);
-      g.applyMatrix4(toPage);
       return g;
     };
     geos.push(place(new THREE.BoxGeometry(w, h, dd)));

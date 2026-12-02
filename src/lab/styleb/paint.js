@@ -41,6 +41,9 @@ const LOOKS_B = {
     ground: c(0x6fa648),
     paving: c(0xe6ded0),
     bounce: c(0x6fa648),
+    lamp: c(0xffc98c),
+    halo: c(0xffd9a8),
+    elev: 0.78,
     glassLo: c(0x212e47),
     glassHi: c(0x4d6b94),
     room: c(0xffad52),
@@ -69,6 +72,9 @@ const LOOKS_B = {
     paving: c(0xe8cdb8),
     shadowK: 1,
     bounce: c(0x7a9150),
+    lamp: c(0xffc98c),
+    halo: c(0xffd9a8),
+    elev: 0.22,
     glassLo: c(0x212e47),
     glassHi: c(0x4d6b94),
     room: c(0xffad52),
@@ -99,6 +105,9 @@ const LOOKS_B = {
     paving: c(0x8e8cb0),
     shadowK: 0.4,
     bounce: c(0x274449),
+    lamp: c(0xffc98c),
+    halo: c(0xffd9a8),
+    elev: 0.95,
     glassLo: c(0x212e47),
     glassHi: c(0x4d6b94),
     room: c(0xffad52),
@@ -117,8 +126,8 @@ const LOOKS_A = {
   day: {
     sunDir: v3(-0.55, 0.66, 0.52),
     sun: c(0xfff4ea),
-    shade: c(0xb3a3ad), // pink-grey mauve: the sky's blue and the ground's warm bounce
-    skyTop: c(0x3d8ed6),
+    shade: c(0xd0c2bb), // a light warm grey, as the site's walls in shade (~#ac9e99)
+    skyTop: c(0x4a92cf),
     skyMid: c(0x7db6e6),
     skyHor: c(0xcbe4f5),
     fog: c(0xd8e7f3),
@@ -135,6 +144,9 @@ const LOOKS_A = {
     paving: c(0xf6e6dc),
     shadowK: 1,
     bounce: c(0xf0d2c4),
+    lamp: c(0xffb89a),
+    halo: c(0xffc9b0),
+    elev: 0.78,
     glassLo: c(0x1b1121),
     glassHi: c(0x4a3a58),
     room: c(0xffb39c),
@@ -163,6 +175,9 @@ const LOOKS_A = {
     paving: c(0xf2d0c2),
     shadowK: 1,
     bounce: c(0xf0b8a8),
+    lamp: c(0xffb89a),
+    halo: c(0xffc9b0),
+    elev: 0.22,
     glassLo: c(0x2a1b2c),
     glassHi: c(0x6c4b64),
     room: c(0xffb39c),
@@ -172,8 +187,8 @@ const LOOKS_A = {
   },
   night: {
     sunDir: v3(-0.55, 0.66, 0.52),
-    sun: c(0xab9dbf), // the scheme's violet moon, greyed
-    shade: c(0x4b3448),
+    sun: c(0xa58f76), // (as the site's walls at night: a warm grey-brown, ~#9c856b)
+    shade: c(0x8a7762),
     skyTop: c(0x170b1e),
     skyMid: c(0x2b1630),
     skyHor: c(0x42203f),
@@ -190,7 +205,10 @@ const LOOKS_A = {
     ground: c(0x343238),
     paving: c(0x927e94),
     shadowK: 0.4,
-    bounce: c(0x8a3f4a),
+    bounce: c(0x6e4a44),
+    lamp: c(0xffb89a),
+    halo: c(0xffc9b0),
+    elev: 0.95,
     glassLo: c(0x120a16),
     glassHi: c(0x2e2236),
     room: c(0xffb39c),
@@ -232,6 +250,8 @@ export const U = {
   uGlassHi: { value: new THREE.Color() },
   uRoom: { value: new THREE.Color() },
   uTone: { value: 0 }, // 0 = tone b's material colours, 1 = tone a's
+  uElev: { value: 0.78 }, // the sun's height (rad); its heading follows the camera (main.js)
+  uHalo: { value: new THREE.Color() },
   uLayer: { value: 0 }, // the site's soft cloud layers in the sky
   uPuffs: { value: 1 }, // the sample's cumulus
   // The street lamp, lit at night: the top of its cone (x, y, z, radius)
@@ -272,6 +292,9 @@ export function applyLook(a, b, t) {
   lerpC(U.uGlassHi, a.glassHi, b.glassHi);
   lerpC(U.uRoom, a.room, b.room);
   U.uTone.value = a.tone + (b.tone - a.tone) * t;
+  U.uElev.value = a.elev + (b.elev - a.elev) * t;
+  lerpC(U.uLampCol, a.lamp, b.lamp);
+  lerpC(U.uHalo, a.halo, b.halo);
   U.uLayer.value = a.layer + (b.layer - a.layer) * t;
   U.uPuffs.value = a.puffs + (b.puffs - a.puffs) * t;
 }
@@ -409,6 +432,7 @@ uniform vec3 uGlassLo;
 uniform vec3 uGlassHi;
 uniform vec3 uRoom;
 uniform vec3 uGlow;
+uniform vec3 uGlowA;
 uniform float uGlowDay;
 uniform float uPanel;
 uniform float uWhite; // walls whiten (more so when detached)
@@ -498,13 +522,13 @@ void main() {
   // (each pane of glass its own: lit or not; uLit says how many are, so dark
   // glass stays mostly dark and the windows laid on it to be lit all glow)
   float on = step(hash12(floor(vec2(p.x + p.z, p.y) / vec2(2.4, 3.6))), uLit);
-  vec3 room = mix(uRoom, mix(uRoom, vec3(1.0, 0.95, 0.8), 0.45), br.r);
+  vec3 room = mix(uRoom, mix(uRoom, vec3(1.0), 0.3), br.r);
   col = mix(g, room, uNight * on * 0.9);
 #else
   // glowing pieces: their own colour, brighter as the light goes
   vec3 albedo = uColor;
   col = paintLit(albedo, n, max(lit, 0.6), br, p.y);
-  col = mix(col, uGlow, clamp(uGlowDay + uNight * 0.8, 0.0, 1.0));
+  col = mix(col, mix(uGlow, uGlowA, uTone), clamp(uGlowDay + uNight * 0.8, 0.0, 1.0));
 #endif
 #if KIND != 1
   col += uColor * lampLight(p, n, br);
@@ -515,7 +539,7 @@ void main() {
 `;
 
 /** color: tone b's; colorA: tone a's (the site's scheme), same when omitted. */
-export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowDay = 0, panel = 0, colorA = color, side = THREE.FrontSide, white = 0, lit = 0.5 } = {}) {
+export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowA = glow, glowDay = 0, panel = 0, colorA = color, side = THREE.FrontSide, white = 0, lit = 0.5 } = {}) {
   const m = litMaterial({
     vertexShader: SOLID_VERT,
     fragmentShader: SOLID_FRAG,
@@ -525,6 +549,7 @@ export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowDay = 0, p
       uColorB: { value: new THREE.Color(color) },
       uColorA: { value: new THREE.Color(colorA) },
       uGlow: { value: new THREE.Color(glow) },
+      uGlowA: { value: new THREE.Color(glowA) },
       uGlowDay: { value: glowDay },
       uPanel: { value: panel },
       uWhite: { value: white },
@@ -548,8 +573,9 @@ export function buildingMaterials() {
     glass: solidMaterial(0x24324a, 1, { lit: 0.5 }),
     glassDark: solidMaterial(0x1b2638, 1, { lit: 0.12 }),
     paneNight: solidMaterial(0x1b2638, 1, { lit: 0.9 }),
-    warm: solidMaterial(0xc98f5c, 2, { glow: 0xffc27a, glowDay: 0.12, colorA: 0xe4917f }),
-    strip: solidMaterial(0xffe1b0, 2, { glow: 0xfff0c8, glowDay: 0.35, colorA: 0xfff1c4 }),
+    // (tone a: the site's lit ground floors, ~#d9907e by day, ~#d8876b by night)
+    warm: solidMaterial(0xc98f5c, 2, { glow: 0xffc27a, glowA: 0xe08c70, glowDay: 0.3, colorA: 0xe0907e }),
+    strip: solidMaterial(0xffe1b0, 2, { glow: 0xfff0c8, glowA: 0xfff3d8, glowDay: 0.35, colorA: 0xfff1c4 }),
     // (the light tube down the corner, under the title's 致: the 西柚 scheme's
     // rind yellow, as its strip lights; in the accent coral it read as part of the lettering)
     tube: solidMaterial(0xffe7a6, 2, { glow: 0xfff1c4, glowDay: 0.2 }),
@@ -559,7 +585,7 @@ export function buildingMaterials() {
     paper: solidMaterial(0xfbf8f2, 0, { side: THREE.DoubleSide }),
     // (the debate page's: the clash point's plates, the stage's line, the LED bars, the bin's lid)
     orange: solidMaterial(0xf2545b, 2, { glow: 0xff8a7a, glowDay: 0.05 }),
-    blind: solidMaterial(0xf1e6d4, 2, { glow: 0xffd2a0, glowDay: 0 }),
+    blind: solidMaterial(0xf1e6d4, 2, { glow: 0xffd2a0, glowA: 0xffc9b0, glowDay: 0 }),
     beacon: solidMaterial(0x8a2a20, 2, { glow: 0xff4a30, glowDay: 0 }),
     stone: solidMaterial(0x2a2420),
     gold: solidMaterial(0xe0ad55),

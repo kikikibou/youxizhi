@@ -1,6 +1,6 @@
 import './cm.js';
 // The site's own fonts and stylesheet (as src/main.js loads them), for the
-// page's overlay drawn by its own ui.js.
+// pages' overlay drawn by its own ui.js.
 import '@fontsource/anton';
 import '@fontsource/oswald/500.css';
 import '@fontsource/oswald/600.css';
@@ -29,27 +29,32 @@ import { Post } from './post.js';
 import { createSkyline } from './skyline.js';
 
 /*
- * Style B sample: the site's pages in a hand-painted look, each seen as on
- * the site (its camera, its overlay, its reveal). Not linked from the site;
- * see lab/b/index.html.
- *   ?page=debate   the debate page (default: home)
- *   ?free          a camera you can turn (for checking other angles)
+ * Style B sample: the site's home and debate pages in a hand-painted look,
+ * standing on the plaza where they stand on the site, seen and switched as on
+ * the site (src/three/World.js, src/app.js): the same views, the same camera
+ * flight between them, the same day / night change, the same overlay. Not
+ * linked from the site; see lab/b/index.html.
+ *   #/debate   start on the debate page
+ *   ?still     land at once (no flight in from above)
+ *   ?free      a camera you can turn (for checking other angles)
  */
 
 document.fonts.add(new FontFace('Latin Dot', `url(${latinDot}) format('woff2')`, { unicodeRange: 'U+00B7', weight: '100 900' }));
 document.fonts.add(new FontFace('Anton Extra', `url(${antonExtra}) format('woff2')`, { unicodeRange: 'U+0391-03A9, U+2190, U+2192', weight: '400' }));
 
 const params = new URLSearchParams(location.search);
-const PAGE_ID = params.get('page') === 'debate' ? 'debate' : 'home';
-const PAGE = PAGES.find((p) => p.id === PAGE_ID);
-const SC = PAGE.scene;
+const PLAZA_RADIUS = 56;
+const UP = new THREE.Vector3(0, 1, 0);
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
 /* --------------------------- each page's dressing --------------------------- */
 
-// Painted trees (r: crown radius, trunk: below the crown; no trunk: a shrub),
-// ivy (bunches hanging from an edge: x0, x1, top y, face z, groups, strands
-// each, lengths), grass, and how far the paving reaches toward the camera.
-// The first `own` trees are the site's own (the detached manner keeps only those).
+// In the page's building's own frame: painted trees (r: crown radius, trunk:
+// below the crown; no trunk: a shrub), ivy (bunches hanging from an edge
+// facing the plaza: x0, x1, top y, face z, groups, strands each, lengths),
+// grass areas. The first `own` trees are the site's own (the detached manner
+// keeps only those).
 const SPECS = {
   home: {
     own: 3,
@@ -61,12 +66,10 @@ const SPECS = {
       { x: 25, z: 14, trunk: 3.2, r: 4.4, seed: 5 },
       { x: 44, z: 6, trunk: 4, r: 5.5, seed: 6 },
       { x: -38, z: 2, trunk: 4, r: 6, seed: 7 },
-      // behind the building, over the low wing's roof
       { x: 20, z: -30, trunk: 7, r: 6.5, seed: 8 },
       { x: 2, z: -34, trunk: 8, r: 7, seed: 9 },
       { x: -40, z: -22, trunk: 6, r: 6.5, seed: 10 },
       { x: 44, z: -24, trunk: 6, r: 6, seed: 11 },
-      // shrubs along the building's foot and the lawn's edge
       { x: -25, z: 5.2, trunk: 0, r: 2.3, squash: 0.62, cards: 26, seed: 12 },
       { x: -10, z: 5.5, trunk: 0, r: 1.9, squash: 0.6, cards: 24, seed: 13 },
       { x: 14, z: 0.6, trunk: 0, r: 2.1, squash: 0.62, cards: 24, seed: 14 },
@@ -86,12 +89,9 @@ const SPECS = {
     ],
     grass: [
       { x0: -26, x1: 32, z0: 12, z1: 34, share: 0.55 },
-      // tall grass just in front of the camera, filling the foot of the picture
       { x0: -14, x1: 20, z0: 18, z1: 27, share: 0.22, tall: 1.6 },
-      { x0: -60, x1: 75, z0: 12, z1: 70, share: 0.23 },
+      { x0: -40, x1: 45, z0: 12, z1: 40, share: 0.23 },
     ],
-    pave: 11.8,
-    sunAt: [4, 6, -2],
   },
   debate: {
     own: 2,
@@ -102,11 +102,9 @@ const SPECS = {
       { x: 33, z: 15, trunk: 3.2, r: 5, seed: 34 },
       { x: -34, z: -4, trunk: 5, r: 6, seed: 35 },
       { x: 34, z: -6, trunk: 4.5, r: 5.6, seed: 36 },
-      // behind, in the gap between the towers and beyond them
       { x: 1, z: -30, trunk: 8, r: 7, seed: 37 },
       { x: -28, z: -30, trunk: 7, r: 6.5, seed: 38 },
       { x: 30, z: -28, trunk: 7, r: 6.5, seed: 39 },
-      // shrubs along the towers' feet and the plaza's edge (clear of the bin)
       { x: -22.5, z: 1.5, trunk: 0, r: 2.2, squash: 0.62, cards: 26, seed: 40 },
       { x: -4.5, z: 1.2, trunk: 0, r: 1.7, squash: 0.6, cards: 22, seed: 41 },
       { x: 24.5, z: 2, trunk: 0, r: 2.3, squash: 0.62, cards: 26, seed: 42 },
@@ -114,7 +112,6 @@ const SPECS = {
       { x: 17, z: 15.5, trunk: 0, r: 2.4, squash: 0.62, cards: 24, seed: 44 },
     ],
     ivy: [
-      // tower A's lobby canopy and the top of its sky garden; tower B's parapet
       [-19.5, -6.5, 5.2, -1.38, 6, 3, [1.2, 3.2]],
       [-19.6, -15.6, 19.25, -2.98, 3, 3, [1.5, 4.5]],
       [13, 21.5, 28.4, -0.64, 4, 3, [3, 9]],
@@ -122,13 +119,11 @@ const SPECS = {
     grass: [
       { x0: -30, x1: 32, z0: 14, z1: 36, share: 0.6 },
       { x0: -20, x1: 8, z0: 20, z1: 29, share: 0.2, tall: 1.5 },
-      { x0: -60, x1: 75, z0: 14, z1: 70, share: 0.2 },
+      { x0: -40, x1: 45, z0: 14, z1: 40, share: 0.2 },
     ],
-    pave: 13.8,
-    sunAt: [0, 10, -6],
   },
 };
-const SPEC = SPECS[PAGE_ID];
+const LAB_IDS = Object.keys(SPECS);
 
 /* ------------------------------- renderer ---------------------------------- */
 
@@ -149,7 +144,7 @@ const phone = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, in
 let quality = params.get('q') in QUALITY ? params.get('q') : phone ? 'mid' : 'high';
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(SC.view.fov, innerWidth / innerHeight, 0.3, 2000);
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.3, 2000);
 
 // how dark it is, for the lettering's colours (0 day and dusk, 1 night)
 for (const t of Object.values(TONES)) {
@@ -165,99 +160,444 @@ const leafTex = leafTexture();
 const ivyTex = ivyTexture();
 applyLook(TONES[tone].day, TONES[tone].day, 0);
 
-/* ------------------------------ the scene ------------------------------- */
-
 const mats = buildingMaterials();
-const building = BUILDERS[PAGE.building](mats);
-// The builder's own low-poly trees (the debate towers' sky gardens) give
-// way to painted ones in the same places.
-const lowPoly = new Set();
-building.traverse((o) => {
-  if (o.isMesh && o.material === mats.leaf) lowPoly.add(o.parent);
-});
-const raisedTrees = [...lowPoly].map((g) => ({ x: g.position.x, y: g.position.y, z: g.position.z, s: g.scale.x }));
-for (const g of lowPoly) g.parent.remove(g);
-building.traverse((o) => {
-  if (o.isMesh) o.castShadow = o.receiveShadow = true;
-});
-scene.add(building);
-// (a few of the debate building's parts keep the site's own materials, e.g.
-// the bin's labels: they are lit by these, the rest is shaded by paint.js)
-scene.add(new THREE.HemisphereLight(0xffffff, 0xd8c8c0, 1.6));
+const scheme = paletteById('grapefruit');
+setTextColors({ accent: scheme.accent, ink: scheme.ink, light: scheme.light, cream: scheme.cream });
 
-// The home page's street lamp (its pole and head; its beam: see below).
-let lens = null;
-if (SC.lamp) {
-  const h = SC.lamp.h;
-  const lamp = new THREE.Group();
-  const parts = [
-    [new THREE.CylinderGeometry(0.1, 0.16, h + 0.3, 14), mats.lamp, (h + 0.3) / 2],
-    [new THREE.CylinderGeometry(1.55, 1.35, 0.36, 48), mats.lamp, h + 0.12],
-    [new THREE.CylinderGeometry(0.45, 0.65, 0.2, 24), mats.lamp, h + 0.4],
-    [new THREE.CylinderGeometry(1.32, 1.32, 0.08, 48), mats.bulb, h - 0.1],
-    [new THREE.CylinderGeometry(0.5, 0.62, 0.4, 16), mats.lamp, 0.2],
-  ];
-  for (const [g, m, y] of parts) {
-    const mesh = new THREE.Mesh(g, m);
-    mesh.position.y = y;
-    mesh.castShadow = mesh.receiveShadow = true;
-    lamp.add(mesh);
-  }
-  lamp.position.set(SC.lamp.p[0], 0, SC.lamp.p[1]);
-  scene.add(lamp);
-  lens = new THREE.Vector3(SC.lamp.p[0], h - 0.14, SC.lamp.p[1]);
-  U.uLampTop.value.set(SC.lamp.p[0], h - 0.14, SC.lamp.p[1], 1.25);
-  U.uLampR.value = h * 0.42;
-} else {
-  // (no lamp: nothing lit by one at night)
-  U.uLampTop.value.set(0, -100, 0, 0);
-  U.uLampR.value = 0;
-}
+/* ------------------------------ the plaza ---------------------------------- */
 
-const ground = createGround();
-ground.material.uniforms.uPaveEdge.value = SPEC.pave - 0.3;
-scene.add(ground);
-
+scene.add(createGround());
 const sky = createSky();
 scene.add(sky);
 const clouds = createClouds();
 scene.add(clouds.mesh);
 scene.add(createHorizon());
 // (the site's distant city blocks, where they stand on the site)
-scene.add(createSkyline(PAGES, PAGES.indexOf(PAGE)));
+scene.add(createSkyline(PAGES));
+// (a few parts keep the site's own materials, e.g. the bin's labels: they are
+// lit by these; everything else is shaded by paint.js)
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd8c8c0, 1.6));
 
-const ownTrees = SPEC.trees.slice(0, SPEC.own);
-const foliage = createFoliage(ownTrees, leafTex, mats.trunk);
-scene.add(foliage.group);
-// (the sky gardens' trees count as the building's own)
-const extraTrees = createFoliage(
-  [...SPEC.trees.slice(SPEC.own), ...raisedTrees.map((t, i) => ({ x: t.x, y: t.y, z: t.z, trunk: 3 * t.s, r: 3.6 * t.s, seed: 60 + i, cards: 30 }))],
-  leafTex,
-  mats.trunk,
-);
-scene.add(extraTrees.group);
+/* ------------------------------ the sites ---------------------------------- */
 
+// As World.buildSites: page i's building on the plaza's rim, facing its middle.
+const sites = [];
+const ownTrees = [];
+const extraTrees = [];
 const ivy = [];
-{
-  let s = 3;
-  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  // (in bunches: a few strands close together, as ivy grows)
-  for (const [x0, x1, y, z, groups, per, len] of SPEC.ivy) {
-    for (let g = 0; g < groups; g++) {
-      const cx = x0 + r() * (x1 - x0);
-      for (let i = 0; i < per; i++) ivy.push({ x: cx - 0.9 + r() * 1.8, y, z, w: 1.0 + r() * 0.6, len: len[0] + r() * (len[1] - len[0]), facing: 'z' });
+const grassAreas = [];
+const clear = [];
+const maskScene = new THREE.Scene();
+const LETTER_MASK = new THREE.ShaderMaterial({
+  uniforms: { map: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { if (texture2D(map, vUv).a < 0.5) discard; gl_FragColor = vec4(0.5, 0.5, 1.0, 0.5); }',
+  side: THREE.DoubleSide,
+});
+const tmpV = new THREE.Vector3();
+const tmpW = new THREE.Vector3();
+let lampSite = null;
+let post = null; // (set below; the sites' screen boxes read its size)
+let beamOn = params.get('beam') !== '0';
+
+function viewFor(group, v) {
+  const pos = new THREE.Vector3(...v.pos).applyMatrix4(group.matrixWorld);
+  const target = new THREE.Vector3(...v.target).applyMatrix4(group.matrixWorld);
+  const quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, target, UP));
+  quat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), v.roll || 0));
+  return { pos, quat, fov: v.fov };
+}
+
+for (const id of LAB_IDS) {
+  const i = PAGES.findIndex((p) => p.id === id);
+  const page = PAGES[i];
+  const sc = page.scene;
+  const spec = SPECS[id];
+  const a = -(i / PAGES.length) * Math.PI * 2;
+  const group = new THREE.Group();
+  group.position.set(Math.sin(a) * PLAZA_RADIUS, 0, Math.cos(a) * PLAZA_RADIUS);
+  group.rotation.y = a + Math.PI;
+  group.updateMatrixWorld();
+  scene.add(group);
+  const m = group.matrixWorld;
+  const toWorld = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(m);
+
+  const building = BUILDERS[page.building](mats);
+  // The builder's own low-poly trees (the debate towers' sky gardens) give
+  // way to painted ones in the same places.
+  const lowPoly = new Set();
+  building.traverse((o) => {
+    if (o.isMesh && o.material === mats.leaf) lowPoly.add(o.parent);
+  });
+  for (const g of lowPoly) {
+    const p = toWorld(g.position.x, g.position.y, g.position.z);
+    extraTrees.push({ x: p.x, y: p.y, z: p.z, trunk: 3 * g.scale.x, r: 3.6 * g.scale.x, seed: 60 + extraTrees.length, cards: 30 });
+    g.parent.remove(g);
+  }
+  building.traverse((o) => {
+    if (o.isMesh) o.castShadow = o.receiveShadow = true;
+  });
+  group.add(building);
+
+  // painted trees, ivy, grass: in the plaza's frame
+  spec.trees.forEach((t, k) => {
+    const p = toWorld(t.x, 0, t.z);
+    (k < spec.own ? ownTrees : extraTrees).push({ ...t, x: p.x, z: p.z });
+  });
+  {
+    let s = 3 + i * 101;
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (const [x0, x1, y, z, groups, per, len] of spec.ivy) {
+      for (let g = 0; g < groups; g++) {
+        const cx = x0 + r() * (x1 - x0);
+        for (let n = 0; n < per; n++) {
+          const p = toWorld(cx - 0.9 + r() * 1.8, y, z);
+          ivy.push({ x: p.x, y, z: p.z, w: 1.0 + r() * 0.6, len: len[0] + r() * (len[1] - len[0]), heading: group.rotation.y });
+        }
+      }
     }
+  }
+  for (const area of spec.grass) grassAreas.push({ ...area, m });
+  const view = viewFor(group, sc.view);
+  clear.push([view.pos.x, view.pos.z, 3.2]);
+
+  const site = { id, i, page, sc, group, view, building, activity: 0, texts: [], cluster: null, plane: null, glowAt: null, glowR: 1.6, box: () => null, update: () => {}, setReveal: () => {} };
+
+  if (sc.lamp) {
+    // the home page's street lamp (its pole and head) and its beam: inside
+    // its cone the other time of day
+    const h = sc.lamp.h;
+    const lamp = new THREE.Group();
+    for (const [g, mat, y] of [
+      [new THREE.CylinderGeometry(0.1, 0.16, h + 0.3, 14), mats.lamp, (h + 0.3) / 2],
+      [new THREE.CylinderGeometry(1.55, 1.35, 0.36, 48), mats.lamp, h + 0.12],
+      [new THREE.CylinderGeometry(0.45, 0.65, 0.2, 24), mats.lamp, h + 0.4],
+      [new THREE.CylinderGeometry(1.32, 1.32, 0.08, 48), mats.bulb, h - 0.1],
+      [new THREE.CylinderGeometry(0.5, 0.62, 0.4, 16), mats.lamp, 0.2],
+    ]) {
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.position.y = y;
+      mesh.castShadow = mesh.receiveShadow = true;
+      lamp.add(mesh);
+    }
+    lamp.position.set(sc.lamp.p[0], 0, sc.lamp.p[1]);
+    group.add(lamp);
+    lampSite = site;
+    const top = h - 0.14;
+    const r0 = 1.25;
+    const r1 = h * 0.42;
+    const at = toWorld(sc.lamp.p[0], 0, sc.lamp.p[1]);
+    U.uLampTop.value.set(at.x, top, at.z, r0);
+    U.uLampR.value = r1;
+    site.glowAt = new THREE.Vector3(at.x, top, at.z);
+    const cone = new THREE.CylinderGeometry(r0, r1, top, 72, 1, true);
+    cone.translate(at.x, top / 2, at.z);
+    const mask = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
+    maskScene.add(mask);
+    site.setReveal = (v) => {
+      mask.material.color.setScalar(v);
+      mask.visible = v > 0.002;
+    };
+    // The cone's box on screen (render pixels), the whole frame when the
+    // camera stands inside or behind it; null when it is off screen.
+    site.box = (out) => {
+      const w = post.size.x;
+      const hh = post.size.y;
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (let k = 0; k < 24; k++) {
+        const ang = (k / 24) * Math.PI * 2;
+        for (const [y, r] of [
+          [top, r0],
+          [0, r1],
+        ]) {
+          tmpV.set(at.x + Math.cos(ang) * r, y, at.z + Math.sin(ang) * r);
+          if (tmpW.copy(tmpV).applyMatrix4(camera.matrixWorldInverse).z > -camera.near * 2) return out.set(0, 0, w, hh);
+          tmpV.project(camera);
+          x0 = Math.min(x0, tmpV.x);
+          x1 = Math.max(x1, tmpV.x);
+          y0 = Math.min(y0, tmpV.y);
+          y1 = Math.max(y1, tmpV.y);
+        }
+      }
+      const px0 = Math.max(0, Math.floor(((x0 + 1) / 2) * w) - 4);
+      const py0 = Math.max(0, Math.floor(((y0 + 1) / 2) * hh) - 4);
+      const px1 = Math.min(w, Math.ceil(((x1 + 1) / 2) * w) + 4);
+      const py1 = Math.min(hh, Math.ceil(((y1 + 1) / 2) * hh) + 4);
+      if (px1 <= px0 || py1 <= py0) return null;
+      return out.set(px0, py0, px1 - px0, py1 - py0);
+    };
+  } else if (sc.device?.type === 'split') {
+    // As the site's SplitDevice: a line through the gap, rocking slowly like a
+    // balance and pushed to and fro between the towers; the `side` of it
+    // shows the other time.
+    const cfg = { sway: 0.06, period: 13, push: 3.6, pushPeriod: 19, side: sc.device.side ?? 1 };
+    const S = {
+      uOrigin: { value: new THREE.Vector2() },
+      uDir: { value: new THREE.Vector2(0, 1) },
+      uSide: { value: cfg.side },
+      uRes: { value: new THREE.Vector2(1, 1) },
+      uReveal: { value: 0 },
+    };
+    const mask = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({
+        uniforms: S,
+        vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: /* glsl */ `
+          uniform vec2 uOrigin;
+          uniform vec2 uDir;
+          uniform float uSide;
+          uniform vec2 uRes;
+          uniform float uReveal;
+          void main() {
+            vec2 uv = gl_FragCoord.xy / uRes;
+            vec2 p = vec2((uv.x * 2.0 - 1.0) * uRes.x / uRes.y, uv.y * 2.0 - 1.0) - uOrigin;
+            float d = (p.x * uDir.y - p.y * uDir.x) * uSide; // > 0: the revealed side
+            gl_FragColor = vec4(vec3(clamp(d * uRes.y * 0.5 + 0.5, 0.0, 1.0) * uReveal), 1.0);
+          }`,
+        depthTest: false,
+        depthWrite: false,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    mask.frustumCulled = false;
+    maskScene.add(mask);
+    const P = new THREE.Vector3(...sc.device.p);
+    const origin = new THREE.Vector3();
+    site.glowAt = origin;
+    site.glowR = 1.4;
+    let on = false;
+    site.setReveal = (v) => {
+      S.uReveal.value = on ? v : 0;
+      mask.visible = on && v > 0.002;
+    };
+    site.update = (t) => {
+      const pw = (Math.PI * 2) / cfg.pushPeriod;
+      const shift = cfg.push * (Math.sin(t * pw) * 0.8 + Math.sin(t * pw * 2.7 + 0.5) * 0.2);
+      origin.copy(P);
+      origin.x += shift;
+      origin.applyMatrix4(group.matrixWorld);
+      on = tmpW.copy(origin).applyMatrix4(camera.matrixWorldInverse).z < -camera.near;
+      const o = tmpV.copy(origin).project(camera);
+      const w = (Math.PI * 2) / cfg.period;
+      const tilt = cfg.sway * (Math.sin(t * w) * 0.85 + Math.sin(t * w * 2.3 + 1.1) * 0.15);
+      S.uOrigin.value.set(o.x * camera.aspect, o.y);
+      S.uDir.value.set(-Math.sin(tilt), Math.cos(tilt));
+      S.uRes.value.copy(post.size);
+      // the line itself (post.js), as strong as the reveal
+      const g = post.mat.uniforms;
+      if (on && site.activity > 0.002 && beamOn) {
+        g.uSplitOn.value = site.activity;
+        g.uSplitO.value.copy(S.uOrigin.value);
+        g.uSplitD.value.copy(S.uDir.value);
+      }
+    };
+    // The revealed side's box on screen (as SplitDevice.screenBox).
+    site.box = (out) => {
+      if (!on) return null;
+      const size = post.size;
+      const asp = camera.aspect;
+      const o = S.uOrigin.value;
+      const d = S.uDir.value;
+      if (Math.abs(d.y) < 0.2) return out.set(0, 0, size.x, size.y);
+      const xs = [-1, 1].map((y) => ((o.x + (d.x * (y - o.y)) / d.y) / asp) * 0.5 + 0.5);
+      const right = d.y * S.uSide.value > 0;
+      const x0 = right ? Math.max(0, Math.floor(Math.min(...xs) * size.x) - 3) : 0;
+      const x1 = right ? size.x : Math.min(size.x, Math.ceil(Math.max(...xs) * size.x) + 3);
+      return out.set(x0, 0, Math.max(1, x1 - x0), size.y);
+    };
+  }
+
+  // the home page's paper plane (both sides of the paper, as on the site)
+  if (sc.plane) {
+    site.plane = new PaperPlane(sc.plane);
+    site.plane.mesh.material = mats.paper;
+    site.plane.mesh.userData.maskMaterial = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
+    group.add(site.plane.mesh);
+  }
+  sites.push(site);
+}
+
+const ownFoliage = createFoliage(ownTrees, leafTex, mats.trunk);
+scene.add(ownFoliage.group);
+const extraFoliage = createFoliage(extraTrees, leafTex, mats.trunk);
+scene.add(extraFoliage.group);
+// (shuffled, so the middle manner keeps an even half of the strands)
+{
+  let s = 11;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let k = ivy.length - 1; k > 0; k--) {
+    const j = Math.floor(r() * (k + 1));
+    [ivy[k], ivy[j]] = [ivy[j], ivy[k]];
   }
 }
 const ivyMesh = createIvy(ivy, ivyTex);
 scene.add(ivyMesh);
-const drift = createDrift();
+const drift = createDrift(80);
 scene.add(drift);
-
-const grass = createGrass({ count: 30000, areas: SPEC.grass, paveEdge: SPEC.pave, clear: [SC.view.pos[0], SC.view.pos[2], 3.2] });
+const grass = createGrass({ count: 40000, areas: grassAreas, paveR: 43.5, clear });
 scene.add(grass.mesh);
 
-// The sun (only its shadows are used: the shading is our own, see paint.js).
+/* ------------------------------ the lettering ------------------------------ */
+
+(async () => {
+  const all = sites.flatMap((s) => [
+    ...s.sc.texts,
+    { t: s.sc.cluster.title, f: 'display' },
+    { t: s.sc.cluster.cn || '', f: 'cn' },
+    { t: s.sc.cluster.of || '', f: 'display' },
+    { t: s.sc.cluster.caps || '', f: 'caps' },
+    { t: (s.sc.cluster.script || '') + (s.sc.cluster.decor || ''), f: 'script' },
+  ]);
+  await loadFonts(all);
+  const aniso = renderer.capabilities.getMaxAnisotropy();
+  for (const s of sites) {
+    s.cluster = buildCluster(s.sc.cluster, aniso);
+    s.group.add(s.cluster.group);
+    s.texts.push(...s.cluster.blocks);
+    for (const spec of s.sc.texts) {
+      const b = new TextBlock(spec, aniso);
+      s.group.add(b.mesh);
+      s.texts.push(b);
+    }
+    // In the ink's normal pass the letters say "no ink here", so building
+    // edges behind them don't draw over them.
+    for (const b of s.texts) {
+      const mm = LETTER_MASK.clone();
+      mm.uniforms.map.value = b.material.uniforms.map.value;
+      mm.depthTest = b.material.depthTest;
+      b.mesh.userData.maskMaterial = mm;
+    }
+  }
+  fitClusters();
+  post.collect(scene);
+  window.__lettered = true;
+})();
+
+// As World.fitClusters: a title moves toward its portrait place, and
+// shrinks, as the screen gets narrower.
+function fitClusters() {
+  const t = 1 - THREE.MathUtils.smoothstep(camera.aspect, 0.62, 1.1);
+  for (const s of sites) {
+    if (!s.cluster) continue;
+    const c = s.sc.cluster;
+    s.cluster.group.position.fromArray(c.p);
+    s.cluster.group.scale.setScalar(1);
+    if (!c.portrait || t <= 0) continue;
+    s.cluster.group.position.lerp(new THREE.Vector3(...c.portrait.p), t);
+    s.cluster.group.scale.setScalar(THREE.MathUtils.lerp(1, c.portrait.scale ?? 1, t));
+  }
+}
+
+/* ------------------------------- camera ----------------------------------- */
+
+// As World: the flight between views, the hand-held drift that follows the pointer.
+const basePos = new THREE.Vector3();
+const baseQuat = new THREE.Quaternion();
+let baseFov = 58;
+let flight = null;
+let active = 0;
+const pointer = new THREE.Vector2();
+const parallax = new THREE.Vector2();
+const qDrift = new THREE.Quaternion();
+const eDrift = new THREE.Euler();
+addEventListener('pointermove', (e) => pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1));
+let controls = null;
+if (params.has('free')) {
+  controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+}
+
+function jumpTo(k) {
+  const v = sites[k].view;
+  active = k;
+  basePos.copy(v.pos);
+  baseQuat.copy(v.quat);
+  baseFov = v.fov;
+  flight = null;
+  sites.forEach((s, i) => (s.activity = i === k ? 1 : 0));
+}
+function fly(from, to, mid, duration) {
+  if (flight) flight.resolve();
+  return new Promise((resolve) => {
+    flight = { from, to, mid, t: 0, duration, resolve };
+  });
+}
+function flyTo(k, duration = 2.8) {
+  const to = sites[k].view;
+  const from = { pos: basePos.clone(), quat: baseQuat.clone(), fov: baseFov };
+  const mid = from.pos.clone().add(to.pos).multiplyScalar(0.5);
+  const dist = from.pos.distanceTo(to.pos);
+  mid.lerp(new THREE.Vector3(0, mid.y, 0), 0.25);
+  mid.y += 5 + dist * 0.12;
+  active = k;
+  return fly(from, to, mid, duration * (0.75 + Math.min(dist, 110) / 440));
+}
+// (the first arrival: from high over the plaza, down to the page)
+function intro(k) {
+  const v = sites[k].view;
+  basePos.copy(v.pos).lerp(new THREE.Vector3(0, v.pos.y, 0), 0.55);
+  basePos.y += 34;
+  baseQuat.setFromRotationMatrix(new THREE.Matrix4().lookAt(basePos, sites[k].group.position.clone().setY(10), UP));
+  baseFov = v.fov + 8;
+  sites.forEach((s) => (s.activity = 0));
+  return flyTo(k, 3.6);
+}
+const progress = () => (flight ? flight.t : 1);
+function adaptFov(fov) {
+  const ref = 1.25;
+  if (camera.aspect >= ref) return fov;
+  const half = Math.atan((Math.tan(THREE.MathUtils.degToRad(fov) / 2) * ref) / camera.aspect);
+  return Math.min(THREE.MathUtils.radToDeg(half * 2), 92);
+}
+function updateCamera(dt, t) {
+  if (controls) {
+    controls.update();
+    if (camera.position.y < 0.6) camera.position.y = 0.6;
+    return;
+  }
+  const f = flight;
+  if (f) {
+    f.t = Math.min(1, f.t + dt / f.duration);
+    const e = easeInOut(f.t);
+    const p0 = f.from.pos;
+    const p1 = f.to.pos;
+    const k = 1 - e;
+    basePos.set(
+      k * k * p0.x + 2 * k * e * f.mid.x + e * e * p1.x,
+      k * k * p0.y + 2 * k * e * f.mid.y + e * e * p1.y,
+      k * k * p0.z + 2 * k * e * f.mid.z + e * e * p1.z,
+    );
+    baseQuat.slerpQuaternions(f.from.quat, f.to.quat, e);
+    baseFov = THREE.MathUtils.lerp(f.from.fov, f.to.fov, e) + Math.sin(e * Math.PI) * 6;
+    if (f.t >= 1) {
+      flight = null;
+      f.resolve();
+    }
+  }
+  parallax.x = damp(parallax.x, pointer.x, 2.5, dt);
+  parallax.y = damp(parallax.y, pointer.y, 2.5, dt);
+  const sway = Math.sin(t * 0.25) * 0.004;
+  qDrift.setFromEuler(eDrift.set(parallax.y * 0.022 + sway, -parallax.x * 0.035, 0, 'YXZ'));
+  camera.position.copy(basePos);
+  camera.position.y += Math.sin(t * 0.4) * 0.05;
+  camera.quaternion.copy(baseQuat).multiply(qDrift);
+  const fov = adaptFov(baseFov);
+  if (fov !== camera.fov) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+}
+
+/* --------------------------------- the sun --------------------------------- */
+
+// As World.updateSun: the sun swings with the camera's heading (behind it and
+// to one side), so every facade is lit; while the camera travels, shadows
+// sweep across the plaza like passing hours. Its height: the look's (paint.js).
 const sun = new THREE.DirectionalLight(0xffffff, 1.4);
 sun.castShadow = true;
 sun.shadow.camera.left = -66;
@@ -265,248 +605,33 @@ sun.shadow.camera.right = 66;
 sun.shadow.camera.top = 60;
 sun.shadow.camera.bottom = -44;
 sun.shadow.camera.near = 1;
-sun.shadow.camera.far = 340;
+sun.shadow.camera.far = 360;
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.05;
 sun.shadow.radius = 2.5;
-const SUN_AT = new THREE.Vector3(...SPEC.sunAt);
-sun.target.position.copy(SUN_AT);
 scene.add(sun, sun.target);
-
-/* --------------------------- the paper plane ------------------------------ */
-
-// (seen from below, its underside: the paper is drawn on both sides, as on the site)
-const plane = SC.plane ? new PaperPlane(SC.plane) : null;
-if (plane) {
-  plane.mesh.material = mats.paper;
-  plane.mesh.userData.maskMaterial = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
-  scene.add(plane.mesh);
-}
-
-/* -------------------- the reveal: the other time of day -------------------- */
-
-// Inside it the picture shows the other time of day (post.js): the home
-// page's lamp beam, a cone; the debate page's split line, the half of the
-// picture to one side of a line through the gap between the towers.
-const maskScene = new THREE.Scene();
-let beamOn = params.get('beam') !== '0';
-const beamBox = new THREE.Vector4();
-const tmpV = new THREE.Vector3();
-const tmpW = new THREE.Vector3();
-let revealBox = () => null;
-let revealUpdate = () => {};
-let glowAt = null; // where the reveal's own light glows (the lamp's lens, the clash point)
-let glowR = 1.6;
-
-if (SC.lamp) {
-  const L = { x: SC.lamp.p[0], z: SC.lamp.p[1], top: SC.lamp.h - 0.14, r0: 1.25, r1: SC.lamp.h * 0.42 };
-  const coneGeo = new THREE.CylinderGeometry(L.r0, L.r1, L.top, 72, 1, true);
-  coneGeo.translate(L.x, L.top / 2, L.z);
-  maskScene.add(new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false, depthWrite: false })));
-  glowAt = lens;
-  // The cone's box on screen (render pixels), the whole frame when the camera
-  // stands inside or behind it; null when it is off screen.
-  revealBox = () => {
-    const w = post.size.x;
-    const h = post.size.y;
-    let x0 = Infinity;
-    let y0 = Infinity;
-    let x1 = -Infinity;
-    let y1 = -Infinity;
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      for (const [y, r] of [
-        [L.top, L.r0],
-        [0, L.r1],
-      ]) {
-        tmpV.set(L.x + Math.cos(a) * r, y, L.z + Math.sin(a) * r);
-        if (tmpW.copy(tmpV).applyMatrix4(camera.matrixWorldInverse).z > -camera.near * 2) return beamBox.set(0, 0, w, h);
-        tmpV.project(camera);
-        x0 = Math.min(x0, tmpV.x);
-        x1 = Math.max(x1, tmpV.x);
-        y0 = Math.min(y0, tmpV.y);
-        y1 = Math.max(y1, tmpV.y);
-      }
-    }
-    const px0 = Math.max(0, Math.floor(((x0 + 1) / 2) * w) - 4);
-    const py0 = Math.max(0, Math.floor(((y0 + 1) / 2) * h) - 4);
-    const px1 = Math.min(w, Math.ceil(((x1 + 1) / 2) * w) + 4);
-    const py1 = Math.min(h, Math.ceil(((y1 + 1) / 2) * h) + 4);
-    if (px1 <= px0 || py1 <= py0) return null;
-    return beamBox.set(px0, py0, px1 - px0, py1 - py0);
-  };
-} else if (SC.device?.type === 'split') {
-  // As the site's SplitDevice: a line through the gap, rocking slowly like a
-  // balance and pushed to and fro between the towers, the `side` of it showing
-  // the other time.
-  const cfg = { sway: 0.06, period: 13, push: 3.6, pushPeriod: 19, side: SC.device.side ?? 1 };
-  const P = new THREE.Vector3(...SC.device.p);
-  const S = {
-    uOrigin: { value: new THREE.Vector2() },
-    uDir: { value: new THREE.Vector2(0, 1) },
-    uSide: { value: cfg.side },
-    uRes: { value: new THREE.Vector2(1, 1) },
-  };
-  const half = new THREE.Mesh(
-    new THREE.PlaneGeometry(2, 2),
-    new THREE.ShaderMaterial({
-      uniforms: S,
-      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: /* glsl */ `
-        uniform vec2 uOrigin;
-        uniform vec2 uDir;
-        uniform float uSide;
-        uniform vec2 uRes;
-        void main() {
-          vec2 uv = gl_FragCoord.xy / uRes;
-          vec2 p = vec2((uv.x * 2.0 - 1.0) * uRes.x / uRes.y, uv.y * 2.0 - 1.0) - uOrigin;
-          float d = (p.x * uDir.y - p.y * uDir.x) * uSide; // > 0: the revealed side
-          float a = clamp(d * uRes.y * 0.5 + 0.5, 0.0, 1.0);
-          gl_FragColor = vec4(vec3(a), 1.0);
-        }`,
-      depthTest: false,
-      depthWrite: false,
-    }),
-  );
-  half.frustumCulled = false;
-  maskScene.add(half);
-  const origin = new THREE.Vector3();
-  let on = false;
-  revealUpdate = (t) => {
-    const pw = (Math.PI * 2) / cfg.pushPeriod;
-    const shift = cfg.push * (Math.sin(t * pw) * 0.8 + Math.sin(t * pw * 2.7 + 0.5) * 0.2);
-    origin.copy(P);
-    origin.x += shift;
-    on = tmpW.copy(origin).applyMatrix4(camera.matrixWorldInverse).z < -camera.near;
-    const o = tmpV.copy(origin).project(camera);
-    const w = (Math.PI * 2) / cfg.period;
-    const tilt = cfg.sway * (Math.sin(t * w) * 0.85 + Math.sin(t * w * 2.3 + 1.1) * 0.15);
-    S.uOrigin.value.set(o.x * camera.aspect, o.y);
-    S.uDir.value.set(-Math.sin(tilt), Math.cos(tilt));
-    S.uRes.value.copy(post.size);
-    const g = post.mat.uniforms;
-    g.uSplitOn.value = beamOn && on ? 1 : 0;
-    g.uSplitO.value.copy(S.uOrigin.value);
-    g.uSplitD.value.copy(S.uDir.value);
-  };
-  glowAt = origin;
-  glowR = 1.4;
-  // The revealed side's box on screen (as SplitDevice.screenBox).
-  revealBox = () => {
-    if (!on) return null;
-    const size = post.size;
-    const a = camera.aspect;
-    const o = S.uOrigin.value;
-    const d = S.uDir.value;
-    if (Math.abs(d.y) < 0.2) return beamBox.set(0, 0, size.x, size.y);
-    const xs = [-1, 1].map((y) => ((o.x + (d.x * (y - o.y)) / d.y) / a) * 0.5 + 0.5);
-    const right = d.y * S.uSide.value > 0; // (the side of the line the shader reveals)
-    const x0 = right ? Math.max(0, Math.floor(Math.min(...xs) * size.x) - 3) : 0;
-    const x1 = right ? size.x : Math.min(size.x, Math.ceil(Math.max(...xs) * size.x) + 3);
-    return beamBox.set(x0, 0, Math.max(1, x1 - x0), size.y);
-  };
-}
-
-/* ----------------------------- the lettering ------------------------------- */
-
-const texts = [];
-const scheme = paletteById('grapefruit');
-setTextColors({ accent: scheme.accent, ink: scheme.ink, light: scheme.light, cream: scheme.cream });
-const LETTER_MASK = new THREE.ShaderMaterial({
-  uniforms: { map: { value: null } },
-  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { if (texture2D(map, vUv).a < 0.5) discard; gl_FragColor = vec4(0.5, 0.5, 1.0, 0.5); }',
-  side: THREE.DoubleSide,
-});
-let cluster = null;
-(async () => {
-  const c = SC.cluster;
-  await loadFonts([
-    ...SC.texts,
-    { t: c.title, f: 'display' },
-    { t: c.cn || '', f: 'cn' },
-    { t: c.of || '', f: 'display' },
-    { t: c.caps || '', f: 'caps' },
-    { t: (c.script || '') + (c.decor || ''), f: 'script' },
-  ]);
-  const aniso = renderer.capabilities.getMaxAnisotropy();
-  cluster = buildCluster(c, aniso);
-  scene.add(cluster.group);
-  texts.push(...cluster.blocks);
-  for (const spec of SC.texts) {
-    const b = new TextBlock(spec, aniso);
-    scene.add(b.mesh);
-    texts.push(b);
-  }
-  // In the ink's normal pass the letters say "no ink here", so building
-  // edges behind them don't draw over them.
-  for (const b of texts) {
-    const m = LETTER_MASK.clone();
-    m.uniforms.map.value = b.material.uniforms.map.value;
-    m.depthTest = b.material.depthTest;
-    b.mesh.userData.maskMaterial = m;
-  }
-  placeCluster();
-  post.collect(scene);
-  window.__lettered = true;
-})();
-
-// As the site does (World.fitClusters): the title moves toward its portrait
-// place, and shrinks, as the screen gets narrower.
-function placeCluster() {
-  if (!cluster) return;
-  const c = SC.cluster;
-  const t = 1 - THREE.MathUtils.smoothstep(camera.aspect, 0.62, 1.1);
-  cluster.group.position.fromArray(c.p);
-  cluster.group.scale.setScalar(1);
-  if (!c.portrait || t <= 0) return;
-  cluster.group.position.lerp(new THREE.Vector3(...c.portrait.p), t);
-  cluster.group.scale.setScalar(THREE.MathUtils.lerp(1, c.portrait.scale ?? 1, t));
-}
-
-/* ------------------------------- camera --------------------------------- */
-
-// As on the site (World.viewFor / updateCamera): the page's view, its slight
-// roll, and a hand-held drift that follows the pointer.
-const VIEW = SC.view;
-const basePos = new THREE.Vector3(...VIEW.pos);
-const baseQuat = new THREE.Quaternion()
-  .setFromRotationMatrix(new THREE.Matrix4().lookAt(basePos, new THREE.Vector3(...VIEW.target), new THREE.Vector3(0, 1, 0)))
-  .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), VIEW.roll || 0));
-camera.position.copy(basePos);
-camera.quaternion.copy(baseQuat);
-const pointer = new THREE.Vector2();
-const parallax = new THREE.Vector2();
-const qDrift = new THREE.Quaternion();
-const eDrift = new THREE.Euler();
-addEventListener('pointermove', (e) => pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1));
-const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
-let controls = null;
-if (params.has('free')) {
-  controls = new OrbitControls(camera, canvas);
-  controls.target.set(...VIEW.target);
-  controls.enableDamping = true;
-  controls.update();
-}
-function updateCamera(dt) {
-  if (controls) {
-    controls.update();
-    if (camera.position.y < 0.6) camera.position.y = 0.6;
-    return;
-  }
-  parallax.x = damp(parallax.x, pointer.x, 2.5, dt);
-  parallax.y = damp(parallax.y, pointer.y, 2.5, dt);
-  const t = U.uTime.value;
-  const sway = Math.sin(t * 0.25) * 0.004;
-  qDrift.setFromEuler(eDrift.set(parallax.y * 0.022 + sway, -parallax.x * 0.035, 0, 'YXZ'));
-  camera.position.copy(basePos);
-  camera.position.y += Math.sin(t * 0.4) * 0.05;
-  camera.quaternion.copy(baseQuat).multiply(qDrift);
+const sunDir = new THREE.Vector3();
+const lastSun = new THREE.Vector3();
+let sunMoved = true;
+function updateSun() {
+  const fwd = tmpV.set(0, 0, -1).applyQuaternion(controls ? camera.quaternion : baseQuat);
+  const yaw = Math.atan2(fwd.x, fwd.z) + Math.PI + 0.85;
+  const elev = U.uElev.value;
+  sunDir.set(Math.sin(yaw) * Math.cos(elev), Math.sin(elev), Math.cos(yaw) * Math.cos(elev));
+  fwd.y = 0;
+  fwd.normalize();
+  const focus = tmpW.copy(controls ? camera.position : basePos).addScaledVector(fwd, 28).setY(0);
+  sun.position.copy(sunDir).multiplyScalar(180).add(focus);
+  sun.target.position.copy(focus);
+  sun.target.updateMatrixWorld();
+  sunMoved = lastSun.distanceToSquared(sun.position) > 1e-8;
+  lastSun.copy(sun.position);
+  U.uSunDir.value.copy(sunDir);
 }
 
 /* ------------------------------- passes --------------------------------- */
 
-const post = new Post(renderer, { samples: QUALITY[quality].samples });
+post = new Post(renderer, { samples: QUALITY[quality].samples });
 post.collect(scene);
 post.mat.uniforms.uSplitCol.value.set(scheme.accent);
 MASK.tMask.value = post.mask.texture;
@@ -516,9 +641,7 @@ function applyQuality() {
   const pr = Math.min(devicePixelRatio || 1, q.pr);
   renderer.setPixelRatio(pr);
   renderer.setSize(innerWidth, innerHeight, false);
-  const w = Math.round(innerWidth * pr);
-  const h = Math.round(innerHeight * pr);
-  post.setSize(w, h, q.samples);
+  post.setSize(Math.round(innerWidth * pr), Math.round(innerHeight * pr), q.samples);
   // (the lettering finds the reveal by its pixel on the mask: same size as the render)
   MASK.tMask.value = post.mask.texture;
   MASK.uMaskRes.value.copy(post.size);
@@ -527,33 +650,26 @@ function applyQuality() {
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
   }
-  grass.mesh.geometry.instanceCount = Math.round(grass.count * q.grass);
-  foliage.mesh.geometry.instanceCount = Math.round(foliage.count * q.leaves);
-  extraTrees.mesh.geometry.instanceCount = Math.round(extraTrees.count * q.leaves);
+  ownFoliage.mesh.geometry.instanceCount = Math.round(ownFoliage.count * q.leaves);
+  extraFoliage.mesh.geometry.instanceCount = Math.round(extraFoliage.count * q.leaves);
   document.querySelectorAll('[data-q]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.q === quality));
 }
-
 function resize() {
   camera.aspect = innerWidth / innerHeight;
-  // a narrow, upright screen keeps the width of view of a 5:4 one (as the
-  // site does, World.adaptFov), up to 92 degrees
-  const fov = VIEW.fov;
-  camera.fov = camera.aspect >= 1.25 ? fov : Math.min(THREE.MathUtils.radToDeg(2 * Math.atan((Math.tan(THREE.MathUtils.degToRad(fov) / 2) * 1.25) / camera.aspect)), 92);
+  camera.fov = adaptFov(baseFov);
   camera.updateProjectionMatrix();
   applyQuality();
-  placeCluster();
+  fitClusters();
 }
 addEventListener('resize', resize);
-resize();
 
-/* ------------------------------- looks ---------------------------------- */
+/* ------------------------- time of day, manner, walls ---------------------- */
 
-let look = { from: TONES[tone].day, to: TONES[tone].day, t: 1, e: 1, name: 'day' };
+// As the site: the time of day eases over (World.night: damp at 2.2/s), and
+// while it changes a soft haze swells over the bright parts (updatePost).
+let look = { from: TONES[tone].day, to: TONES[tone].day, e: 1, name: 'day' };
 function setLook(name) {
-  const cur = { ...look };
-  // (start from wherever the current blend is, as a snapshot)
-  const snap = structuredCloneLook(cur);
-  look = { from: snap, to: TONES[tone][name], t: 0, e: 0, name };
+  look = { from: snapshotLook(look), to: TONES[tone][name], e: 0, name };
   document.querySelectorAll('[data-look]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.look === name));
   showTheme(name);
 }
@@ -562,11 +678,11 @@ function setTone(t) {
   setLook(look.name);
   document.querySelectorAll('[data-tone]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tone === t));
 }
-function structuredCloneLook(l) {
+function snapshotLook(l) {
   const out = {};
   const a = l.from;
   const b = l.to;
-  const t = Math.min(l.t, 1);
+  const t = Math.min(l.e, 1);
   for (const k of Object.keys(b)) {
     const x = a[k];
     const y = b[k];
@@ -577,22 +693,19 @@ function structuredCloneLook(l) {
   return out;
 }
 
-// The manner:
-//   0 hand-painted
-//   1 detached: still, flat, white and empty (only the site's own trees, no
-//     ivy, grass blades or drifting leaves, knife-edged shadows, a pale, quiet
-//     sky, thin cold lines, less colour)
-//   2 bare: detached, and only white, grey and the one accent (the coral) left
-const MOODS = { paint: 0, aloof: 1, bare: 2 };
-let mood = MOODS[params.get('mood')] ?? 0;
-U.uAloof.value = Math.min(mood, 1);
-post.mat.uniforms.uMono.value = mood === 2 ? 1 : 0;
+// The manner: 0 hand-painted, 0.5 in between (the default), 1 detached (still,
+// flat, white and empty: only the site's own trees, no ivy, grass blades or
+// drifting leaves, knife-edged shadows, a pale, quiet sky, thin cold lines).
+// In between keeps every tree, half the ivy, grass and leaves, half-crisp shadows.
+const MOODS = { paint: 0, mid: 0.5, aloof: 1 };
+let mood = MOODS[params.get('mood')] ?? 0.5;
+U.uAloof.value = mood;
 function setMood(m) {
   mood = m;
   document.querySelectorAll('[data-mood]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.mood === m));
 }
 
-// The walls' surface (paint.js uWall): 0 tiles, 1 plain, 2 panels, 3 boards, 4 fair-faced concrete
+// The walls' surface (paint.js uWall): 0 tiles, 1 plain (the default), 2 panels, 3 boards, 4 fair-faced concrete
 const WALLS = { tile: 0, plain: 1, panel: 2, board: 3, tie: 4 };
 U.uWall.value = WALLS[params.get('wall')] ?? 1;
 function setWall(w) {
@@ -600,134 +713,220 @@ function setWall(w) {
   document.querySelectorAll('[data-wall]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.wall === w));
 }
 
-/* -------------------------------- loop ---------------------------------- */
+/* -------------------------------- frame ---------------------------------- */
 
-let lastT = performance.now();
-const fpsEl = document.getElementById('fps');
-let acc = 0;
-let frames = 0;
-const sunPos = new THREE.Vector3();
-
+const revealBox = new THREE.Vector4();
 const beam = {
   maskScene,
   box: null,
-  main: () => applyLook(look.from, look.to, look.e),
-  // by day or at dusk the reveal shows the night; by night, the day
+  main: () => {
+    applyLook(look.from, look.to, look.e);
+    U.uSunDir.value.copy(sunDir);
+  },
+  // by day or at dusk the reveal shows the night; by night, the day (the sun
+  // stays where it is: one shadow map serves both)
   other: () => {
     const o = TONES[tone][look.name === 'night' ? 'day' : 'night'];
     applyLook(o, o, 0);
-    // (as on the site: the night seen through the reveal keeps fewer clouds,
-    // so by day it reads as a deep, clear night)
+    U.uSunDir.value.copy(sunDir);
+    // (as on the site: the night seen through the reveal keeps fewer clouds)
     if (look.name !== 'night') U.uLayer.value *= 0.35;
   },
 };
 
+let time = 0;
 let frameNo = 0;
 function frame(dt) {
-  U.uTime.value += dt;
-  const t = U.uTime.value;
+  time += dt;
+  U.uTime.value = time;
+  const t = time;
+  // the manner eases over
   const a = U.uAloof;
-  const aim = Math.min(mood, 1);
-  if (a.value !== aim) a.value = aim > a.value ? Math.min(aim, a.value + dt / 1.2) : Math.max(aim, a.value - dt / 1.2);
-  const m = post.mat.uniforms.uMono;
-  const mAim = mood === 2 ? 1 : 0;
-  if (m.value !== mAim) m.value = mAim > m.value ? Math.min(1, m.value + dt / 1.2) : Math.max(0, m.value - dt / 1.2);
-  const busy = a.value < 0.5;
-  extraTrees.group.visible = ivyMesh.visible = grass.mesh.visible = drift.visible = busy;
+  if (a.value !== mood) a.value = mood > a.value ? Math.min(mood, a.value + dt / 1.2) : Math.max(mood, a.value - dt / 1.2);
+  const busy = 1 - a.value;
+  const q = QUALITY[quality];
+  extraFoliage.group.visible = a.value < 0.75;
+  grass.mesh.geometry.instanceCount = Math.round(grass.count * q.grass * busy);
+  ivyMesh.geometry.instanceCount = Math.round(ivy.length * busy);
+  drift.geometry.instanceCount = Math.round(drift.userData.count * busy);
+  grass.mesh.visible = ivyMesh.visible = drift.visible = busy > 0.01;
   U.uWind.value = 1 - 0.7 * a.value;
-  // the shadows (swaying trees) every other frame
-  renderer.shadowMap.needsUpdate = frameNo++ % 2 === 0;
-  if (look.t < 1) look.t = Math.min(1, look.t + dt / 1.6);
-  look.e = look.t * look.t * (3 - 2 * look.t);
+
+  // the time of day
+  look.e = damp(look.e, 1, 2.2, dt);
+  if (1 - look.e < 0.001) look.e = 1;
   applyLook(look.from, look.to, look.e);
   const dark = (look.from.dark ?? 0) + ((look.to.dark ?? 0) - (look.from.dark ?? 0)) * look.e;
-  sunPos.copy(U.uSunDir.value).multiplyScalar(170).add(SUN_AT);
-  sun.position.copy(sunPos);
-  updateCamera(dt);
+  const change = Math.abs((look.to.dark ?? 0) - (look.from.dark ?? 0));
+  post.mat.uniforms.uHaze.value = look.e < 1 ? Math.pow(Math.sin(Math.PI * look.e), 1.5) * Math.max(change, 0.35) : 0;
+
+  updateCamera(dt, t);
   camera.updateMatrixWorld();
+  updateSun();
   sky.position.copy(camera.position);
   clouds.mesh.visible = U.uPuffs.value > 0.01;
   if (clouds.mesh.visible) clouds.sort(camera);
-  plane?.update(t);
-  building.userData.animate?.(t, dt, U.uNight.value, false);
-  for (const b of texts) b.update(dark, 1);
-  revealUpdate(t);
-  // the reveal's own light glows: the lamp's lens (lit inside its own beam by
-  // day, brightest at night), the clash point between the towers
+  // the leaves drift round the camera's place
+  const box = drift.material.uniforms;
+  tmpV.set(0, 0, -1).applyQuaternion(baseQuat).setY(0).normalize().multiplyScalar(20).add(basePos);
+  box.uBox0.value.set(tmpV.x - 35, 0, tmpV.z - 20);
+  box.uBox1.value.set(tmpV.x + 35, 24, tmpV.z + 20);
+
+  // each site: its titles and reveal come in once the camera is nearly there (World.update)
+  const p = progress();
+  post.mat.uniforms.uSplitOn.value = 0;
+  let lead = sites[0];
+  sites.forEach((s, i) => {
+    const on = i === active && p > 0.62 ? 1 : 0;
+    s.activity = damp(s.activity, on, on ? 2.6 : 5, dt);
+    if (s.activity > lead.activity) lead = s;
+    s.plane?.update(t);
+    if (s.building.userData.animate?.(t, dt, U.uNight.value, i === active)) sunMoved = true;
+    s.update(t);
+    s.setReveal(beamOn ? s.activity : 0);
+    s.texts.forEach((b, k) => b.update(dark, THREE.MathUtils.clamp(s.activity * 1.6 - k * 0.12, 0, 1)));
+  });
+  // the leading site's own light glows: the lamp's lens (lit inside its own
+  // beam by day, brightest at night), the clash point between the towers
   const g = post.mat.uniforms;
   g.uGlowK.value = 0;
-  if (glowAt) {
-    tmpV.copy(glowAt).applyMatrix4(camera.matrixWorldInverse);
+  if (lead.glowAt && lead.activity > 0.002) {
+    tmpV.copy(lead.glowAt).applyMatrix4(camera.matrixWorldInverse);
     if (tmpV.z < -1) {
       const dist = -tmpV.z;
-      tmpV.copy(glowAt).project(camera);
+      tmpV.copy(lead.glowAt).project(camera);
       g.uGlowPos.value.set(((tmpV.x + 1) / 2) * post.size.x, ((tmpV.y + 1) / 2) * post.size.y);
-      g.uGlowR.value = (glowR / dist) * (post.size.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
-      g.uGlowK.value = SC.lamp ? (beamOn ? 0.5 + 0.5 * Math.max(dark, U.uNight.value * 0.6) : U.uNight.value * 0.9) : beamOn ? 0.25 + 0.7 * dark : 0;
+      g.uGlowR.value = (lead.glowR / dist) * (post.size.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
+      const k = lead === lampSite ? (beamOn ? 0.5 + 0.5 * Math.max(dark, U.uNight.value * 0.6) : U.uNight.value * 0.9) : beamOn ? 0.25 + 0.7 * dark : 0;
+      g.uGlowK.value = k * lead.activity;
     }
   }
-  beam.box = beamOn ? revealBox() : null;
+  // the shadows: redrawn when the sun moves, otherwise every other frame (the trees sway)
+  renderer.shadowMap.needsUpdate = sunMoved || frameNo++ % 2 === 0;
+  beam.box = beamOn && lead.activity > 0.002 ? lead.box(revealBox) : null;
   post.render(scene, camera, beam);
 }
 
-function loop() {
-  const now = performance.now();
-  const dt = Math.min((now - lastT) / 1000, 0.1);
-  lastT = now;
-  frame(dt);
-  acc += dt;
-  frames++;
-  if (acc > 0.5) {
-    fpsEl.textContent = `${Math.round(frames / acc)} fps`;
-    acc = 0;
-    frames = 0;
-  }
-  requestAnimationFrame(loop);
-}
-requestAnimationFrame(loop);
-
 /* ------------------------- the site's overlay --------------------------- */
 
-// Links within the sample keep its own settings (tone, manner, walls, quality).
-function labLink(id) {
-  const q = new URLSearchParams();
-  if (id !== 'home') q.set('page', id);
-  if (params.has('q')) q.set('q', params.get('q'));
-  q.set('tone', tone);
-  q.set('mood', Object.keys(MOODS).find((k) => MOODS[k] === mood));
-  q.set('wall', Object.keys(WALLS).find((k) => WALLS[k] === U.uWall.value) || 'plain');
-  return `/lab/b/?${q}`;
-}
-const LAB_PAGES = ['home', 'debate'];
+const nav = document.getElementById('nav');
+const stage = document.getElementById('stage');
+const bottom = document.getElementById('bottom');
 {
   const style = document.createElement('style');
   style.textContent = paletteCss(scheme);
   document.head.appendChild(style);
-  const nav = document.getElementById('nav');
-  const stage = document.getElementById('stage');
-  renderNav(PAGES, nav);
-  renderPages(PAGES, stage);
-  const idx = PAGES.findIndex((p) => p.id === PAGE_ID);
-  const pageEl = stage.querySelectorAll('.page')[idx];
-  pageEl.classList.add('is-active');
-  requestAnimationFrame(() => pageEl.classList.add('is-in'));
-  setTimeout(() => pageEl.classList.add('is-settled'), 1600);
-  nav.querySelectorAll('a').forEach((a) => {
-    const id = a.dataset.nav;
-    a.classList.toggle('is-active', id === PAGE_ID);
-    // (the pages made in style B stay in the sample; the others are the site's)
-    if (!LAB_PAGES.includes(id)) a.href = `/#/${id}`;
-    else
-      a.addEventListener('click', (e) => {
-        e.preventDefault();
-        if (id !== PAGE_ID) location.href = labLink(id);
-      });
-  });
-  renderFooter(PAGES[idx], document.getElementById('bottom'));
-  // (the fine print is fitted to its fonts: again once they have all arrived)
-  document.fonts.ready.then(() => renderFooter(PAGES[idx], document.getElementById('bottom')));
 }
-// The site's day / night switch: day and night of the current tone (dusk counts as day).
+renderNav(PAGES, nav);
+renderPages(PAGES, stage);
+const pageEls = [...stage.querySelectorAll('.page')];
+// (the pages made in style B stay in the sample; the others are the site's)
+nav.querySelectorAll('a').forEach((el) => {
+  if (!LAB_IDS.includes(el.dataset.nav)) el.href = `/#/${el.dataset.nav}`;
+});
+
+// As app.js: the character in the polaroid at the top left is each page's own.
+const glyphEl = document.querySelector('.brand-box i');
+let glyphTimer = 0;
+function setGlyph(g, animate) {
+  if (!g || !glyphEl) return;
+  clearTimeout(glyphTimer);
+  const show = () => {
+    glyphEl.textContent = g;
+    glyphEl.classList.remove('is-out');
+  };
+  if (!animate) return show();
+  glyphEl.classList.add('is-out');
+  glyphTimer = setTimeout(show, 260);
+}
+
+let current = -1; // (index into PAGES)
+let lastNav = 0;
+function showPage(idx, delay) {
+  setTimeout(() => {
+    if (current !== idx) return;
+    const el = pageEls[idx];
+    el.classList.add('is-active');
+    requestAnimationFrame(() => requestAnimationFrame(() => current === idx && el.classList.add('is-in')));
+    setTimeout(() => current === idx && el.classList.add('is-settled'), 1700);
+  }, delay);
+}
+// As app.js go(): the old page's content leaves, the footer swaps, the camera
+// flies, the new page's content comes in as the camera nearly lands.
+function go(id, mode = 'fly') {
+  const idx = PAGES.findIndex((p) => p.id === id);
+  if (idx === current) return;
+  const prev = current;
+  current = idx;
+  lastNav = performance.now();
+  nav.querySelectorAll('a').forEach((el) => el.classList.toggle('is-active', el.dataset.nav === id));
+  document.title = `${PAGES[idx].nav} · 风格 B 小样`;
+  setGlyph(PAGES[idx].glyph, prev >= 0);
+  if (prev >= 0) {
+    const old = pageEls[prev];
+    if (old.contains(document.activeElement)) document.activeElement.blur();
+    old.classList.remove('is-in', 'is-settled');
+    setTimeout(() => current !== prev && old.classList.remove('is-active'), 550);
+  }
+  bottom.classList.add('is-swapping');
+  setTimeout(
+    () => {
+      if (current !== idx) return;
+      renderFooter(PAGES[idx], bottom);
+      bottom.classList.remove('is-swapping');
+    },
+    mode === 'jump' ? 0 : 900,
+  );
+  const k = sites.findIndex((s) => s.id === id);
+  let delay = 0;
+  if (mode === 'jump') jumpTo(k);
+  else if (mode === 'intro') {
+    intro(k);
+    delay = flight.duration * 1000 * 0.6;
+  } else {
+    flyTo(k);
+    delay = flight.duration * 1000 * 0.62;
+  }
+  showPage(idx, delay);
+}
+function currentId() {
+  const id = location.hash.replace(/^#\/?/, '');
+  return LAB_IDS.includes(id) ? id : params.get('page') === 'debate' ? 'debate' : 'home';
+}
+addEventListener('hashchange', () => go(currentId()));
+// ← → / the wheel / a swipe: the next page round (of the two here)
+function step(dir) {
+  if (performance.now() - lastNav < 1400) return;
+  const i = LAB_IDS.indexOf(PAGES[current].id);
+  location.hash = `#/${LAB_IDS[(i + dir + LAB_IDS.length) % LAB_IDS.length]}`;
+}
+addEventListener(
+  'wheel',
+  (e) => {
+    if (e.target.closest('.sheet, .lab') || Math.abs(e.deltaY) < 24) return;
+    step(e.deltaY > 0 ? 1 : -1);
+  },
+  { passive: true },
+);
+addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input, textarea')) return;
+  if (e.key === 'ArrowRight') step(1);
+  if (e.key === 'ArrowLeft') step(-1);
+});
+let touchX = null;
+addEventListener('touchstart', (e) => (touchX = e.touches[0].clientX), { passive: true });
+addEventListener(
+  'touchend',
+  (e) => {
+    if (touchX === null || e.target.closest('.sheet, .lab')) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1);
+    touchX = null;
+  },
+  { passive: true },
+);
+
+// The site's day / night switch (dusk counts as day).
 const dnBtn = document.getElementById('daynight');
 function showTheme(name) {
   const night = name === 'night';
@@ -768,31 +967,59 @@ inkBtn.addEventListener('click', () => {
   post.ink = !post.ink;
   inkBtn.setAttribute('aria-pressed', post.ink);
 });
+
+/* -------------------------------- start ---------------------------------- */
+
+resize();
 if (params.get('look') in TONES[tone]) {
   setLook(params.get('look'));
-  look.t = 1;
+  look.e = 1;
+}
+// (?still: land at once, for screenshots; otherwise fly in from above, as the site does)
+go(currentId(), params.has('still') ? 'jump' : 'intro');
+if (controls) {
+  camera.position.copy(basePos);
+  camera.quaternion.copy(baseQuat);
+  controls.target.copy(basePos).add(tmpV.set(0, 0, -30).applyQuaternion(baseQuat));
+  controls.update();
 }
 
-// For checking frames by hand (headless captures): step the scene n frames.
+let lastT = performance.now();
+const fpsEl = document.getElementById('fps');
+let acc = 0;
+let frames = 0;
+function loop() {
+  const now = performance.now();
+  const dt = Math.min((now - lastT) / 1000, 0.1);
+  lastT = now;
+  frame(dt);
+  acc += dt;
+  frames++;
+  if (acc > 0.5) {
+    fpsEl.textContent = `${Math.round(frames / acc)} fps`;
+    acc = 0;
+    frames = 0;
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// For checking frames by hand (headless captures).
 window.__b = {
   beam,
   renderer,
   scene,
   camera,
-  controls,
   post,
+  sites,
   setLook,
   setTone,
   setMood,
   setWall,
+  go,
+  jump: (id) => go(id, 'jump'),
   step(n = 1, dt = 1 / 60) {
     for (let i = 0; i < n; i++) frame(dt);
   },
-  view(pos, target) {
-    if (!controls) return;
-    camera.position.set(...pos);
-    controls.target.set(...target);
-    controls.update();
-  },
-  stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, cards: foliage.count + extraTrees.count, blades: grass.count, quality, raised: raisedTrees.length }),
+  stats: () => ({ calls: renderer.info.render.calls, cards: ownFoliage.count + extraFoliage.count, blades: grass.count, quality, active: sites[active].id, flying: !!flight }),
 };
