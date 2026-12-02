@@ -10,7 +10,7 @@ import { PaperPlane } from '../../three/props.js';
 import { TextBlock, buildCluster, loadFonts, setTextColors, MASK } from '../../three/typography.js';
 import { PAGES } from '../../pages.js';
 import { paletteById } from '../../palettes.js';
-import { LOOKS, U, applyLook, buildingMaterials } from './paint.js';
+import { TONES, U, applyLook, buildingMaterials } from './paint.js';
 import { brushTexture, leafTexture, ivyTexture } from './textures.js';
 import { createSky, createClouds, createHorizon } from './sky.js';
 import { createFoliage, createIvy, createDrift } from './foliage.js';
@@ -47,14 +47,18 @@ camera.position.copy(HOME.pos);
 
 const HOME_SCENE = PAGES.find((p) => p.id === 'home').scene;
 // how dark it is, for the lettering's colours (0 day and dusk, 1 night)
-LOOKS.day.dark = 0;
-LOOKS.dusk.dark = 0;
-LOOKS.night.dark = 1;
+for (const t of Object.values(TONES)) {
+  t.day.dark = 0;
+  t.dusk.dark = 0;
+  t.night.dark = 1;
+}
+// The colour tone: a = the site's (default), b = the sample's first one.
+let tone = params.get('tone') === 'b' ? 'b' : 'a';
 
 U.uBrush.value = brushTexture();
 const leafTex = leafTexture();
 const ivyTex = ivyTexture();
-applyLook(LOOKS.day, LOOKS.day, 0);
+applyLook(TONES[tone].day, TONES[tone].day, 0);
 
 /* ------------------------------ the scene ------------------------------- */
 
@@ -337,13 +341,18 @@ resize();
 
 /* ------------------------------- looks ---------------------------------- */
 
-let look = { from: LOOKS.day, to: LOOKS.day, t: 1, e: 1, name: 'day' };
+let look = { from: TONES[tone].day, to: TONES[tone].day, t: 1, e: 1, name: 'day' };
 function setLook(name) {
   const cur = { ...look };
   // (start from wherever the current blend is, as a snapshot)
   const snap = structuredCloneLook(cur);
-  look = { from: snap, to: LOOKS[name], t: 0, e: 0, name };
+  look = { from: snap, to: TONES[tone][name], t: 0, e: 0, name };
   document.querySelectorAll('[data-look]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.look === name));
+}
+function setTone(t) {
+  tone = t;
+  setLook(look.name);
+  document.querySelectorAll('[data-tone]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tone === t));
 }
 function structuredCloneLook(l) {
   const out = {};
@@ -372,8 +381,11 @@ const beam = {
   main: () => applyLook(look.from, look.to, look.e),
   // by day or at dusk the beam shows the night; by night, the day
   other: () => {
-    const o = look.name === 'night' ? LOOKS.day : LOOKS.night;
+    const o = TONES[tone][look.name === 'night' ? 'day' : 'night'];
     applyLook(o, o, 0);
+    // (as on the site: the night seen through the beam keeps fewer clouds,
+    // so by day the beam reads as a deep, clear night)
+    if (look.name !== 'night') U.uLayer.value *= 0.35;
   },
 };
 
@@ -392,7 +404,8 @@ function frame(dt) {
   if (camera.position.y < 0.6) camera.position.y = 0.6;
   camera.updateMatrixWorld();
   sky.position.copy(camera.position);
-  clouds.sort(camera);
+  clouds.mesh.visible = U.uPuffs.value > 0.01;
+  if (clouds.mesh.visible) clouds.sort(camera);
   plane.update(U.uTime.value);
   for (const t of texts) t.update(dark, 1);
   // the lens glows: lit inside its own beam by day, brightest at night
@@ -428,6 +441,10 @@ requestAnimationFrame(loop);
 /* --------------------------------- UI ----------------------------------- */
 
 document.querySelectorAll('[data-look]').forEach((b) => b.addEventListener('click', () => setLook(b.dataset.look)));
+document.querySelectorAll('[data-tone]').forEach((b) => {
+  b.setAttribute('aria-pressed', b.dataset.tone === tone);
+  b.addEventListener('click', () => setTone(b.dataset.tone));
+});
 document.querySelectorAll('[data-q]').forEach((b) =>
   b.addEventListener('click', () => {
     quality = b.dataset.q;
@@ -451,7 +468,7 @@ document.getElementById('home').addEventListener('click', () => {
   controls.update();
 });
 if (phone) document.querySelector('.hint').textContent = '单指拖动转镜头 · 双指缩放和平移';
-if (params.get('look') in LOOKS) {
+if (params.get('look') in TONES[tone]) {
   setLook(params.get('look'));
   look.t = 1;
 }
@@ -465,6 +482,7 @@ window.__b = {
   controls,
   post,
   setLook,
+  setTone,
   step(n = 1, dt = 1 / 60) {
     for (let i = 0; i < n; i++) frame(dt);
   },

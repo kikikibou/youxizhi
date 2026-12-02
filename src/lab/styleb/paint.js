@@ -12,8 +12,15 @@ import * as THREE from 'three';
 const c = (hex) => new THREE.Color(hex);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
 
-/** Times of day: the colours and the sun of each. */
-export const LOOKS = {
+/**
+ * Two colour tones, each with three times of day.
+ *   b: the sample's own: deep cobalt sky, cumulus, lavender shadows, navy night
+ *   a: the site's (西柚 scheme, see src/palettes.js): an airy sky blue with
+ *      soft drifting cloud layers, warm white walls with pink-mauve shadows,
+ *      peach lit rooms, a deep plum night
+ * Keys used by both: see applyLook.
+ */
+const LOOKS_B = {
   day: {
     sunDir: v3(-0.55, 0.66, 0.52),
     sun: c(0xfff6e6),
@@ -33,6 +40,13 @@ export const LOOKS = {
     grassTip: c(0xa9cf5a),
     ground: c(0x6fa648),
     paving: c(0xe6ded0),
+    bounce: c(0x6fa648),
+    glassLo: c(0x212e47),
+    glassHi: c(0x4d6b94),
+    room: c(0xffad52),
+    tone: 0,
+    layer: 0,
+    puffs: 1,
   },
   dusk: {
     sunDir: v3(-0.86, 0.2, 0.46),
@@ -54,6 +68,13 @@ export const LOOKS = {
     ground: c(0x7a9150),
     paving: c(0xe8cdb8),
     shadowK: 1,
+    bounce: c(0x7a9150),
+    glassLo: c(0x212e47),
+    glassHi: c(0x4d6b94),
+    room: c(0xffad52),
+    tone: 0,
+    layer: 0,
+    puffs: 1,
   },
   // Night: moonlight from where the sun stood by day (so one shadow map fits
   // both, see the lamp's beam in post.js), deep blue, warm windows, the lamp lit.
@@ -77,10 +98,109 @@ export const LOOKS = {
     ground: c(0x274449),
     paving: c(0x8e8cb0),
     shadowK: 0.4,
+    bounce: c(0x274449),
+    glassLo: c(0x212e47),
+    glassHi: c(0x4d6b94),
+    room: c(0xffad52),
+    tone: 0,
+    layer: 0,
+    puffs: 1,
   },
 };
-LOOKS.day.shadowK = 1;
+LOOKS_B.day.shadowK = 1;
 
+
+// The site's colours, measured off its home page (by day: lit walls about
+// #f6e6db, the walls in shade #a29491, the lit ground floor #db907e, glass
+// #120417, sky #4a97d4 overhead) and taken from the 西柚 scheme.
+const LOOKS_A = {
+  day: {
+    sunDir: v3(-0.55, 0.66, 0.52),
+    sun: c(0xfff4ea),
+    shade: c(0xb3a3ad), // pink-grey mauve: the sky's blue and the ground's warm bounce
+    skyTop: c(0x3d8ed6),
+    skyMid: c(0x7db6e6),
+    skyHor: c(0xcbe4f5),
+    fog: c(0xd8e7f3),
+    fogNear: 80,
+    fogFar: 560,
+    cloudHi: c(0xffffff),
+    cloudMid: c(0xeaeff7),
+    cloudSh: c(0xbac6dc),
+    night: 0,
+    leaf: [c(0x183530), c(0x274d42), c(0x3c6e57), c(0x6e9c69), c(0xb5d77a)],
+    grassRoot: c(0x2f5a48),
+    grassTip: c(0xaad087),
+    ground: c(0x7aa86c),
+    paving: c(0xf6e6dc),
+    shadowK: 1,
+    bounce: c(0xf0d2c4),
+    glassLo: c(0x1b1121),
+    glassHi: c(0x4a3a58),
+    room: c(0xffb39c),
+    tone: 1,
+    layer: 1,
+    puffs: 0,
+  },
+  dusk: {
+    sunDir: v3(-0.86, 0.2, 0.46),
+    sun: c(0xffd6bc),
+    shade: c(0x957aa6),
+    skyTop: c(0x5a62ad),
+    skyMid: c(0xc193b8),
+    skyHor: c(0xffc9ab),
+    fog: c(0xf0c4b4),
+    fogNear: 70,
+    fogFar: 500,
+    cloudHi: c(0xffe2cf),
+    cloudMid: c(0xf3b6ae),
+    cloudSh: c(0x9b7ca8),
+    night: 0.85,
+    leaf: [c(0x1d2236), c(0x30404a), c(0x4f6a54), c(0x96a16c), c(0xf0c48c)],
+    grassRoot: c(0x2e3e3a),
+    grassTip: c(0xd6c27e),
+    ground: c(0x839662),
+    paving: c(0xf2d0c2),
+    shadowK: 1,
+    bounce: c(0xf0b8a8),
+    glassLo: c(0x2a1b2c),
+    glassHi: c(0x6c4b64),
+    room: c(0xffb39c),
+    tone: 1,
+    layer: 1,
+    puffs: 0,
+  },
+  night: {
+    sunDir: v3(-0.55, 0.66, 0.52),
+    sun: c(0xab9dbf), // the scheme's violet moon, greyed
+    shade: c(0x4b3448),
+    skyTop: c(0x170b1e),
+    skyMid: c(0x2b1630),
+    skyHor: c(0x42203f),
+    fog: c(0x3a1f3a),
+    fogNear: 50,
+    fogFar: 420,
+    cloudHi: c(0xc9b8c4),
+    cloudMid: c(0x977f94),
+    cloudSh: c(0x624a64),
+    night: 1,
+    leaf: [c(0x170e1d), c(0x221d30), c(0x2f3843), c(0x435a57), c(0x74897d)],
+    grassRoot: c(0x1a1424),
+    grassTip: c(0x52605e),
+    ground: c(0x343238),
+    paving: c(0x927e94),
+    shadowK: 0.4,
+    bounce: c(0x8a3f4a),
+    glassLo: c(0x120a16),
+    glassHi: c(0x2e2236),
+    room: c(0xffb39c),
+    tone: 1,
+    layer: 1,
+    puffs: 0,
+  },
+};
+
+export const TONES = { a: LOOKS_A, b: LOOKS_B };
 /** Uniforms every material shares by reference (set from a look each frame). */
 export const U = {
   uSunDir: { value: new THREE.Vector3() },
@@ -102,6 +222,13 @@ export const U = {
   uGround: { value: new THREE.Color() },
   uPaving: { value: new THREE.Color() },
   uShadowK: { value: 1 },
+  uBounce: { value: new THREE.Color() },
+  uGlassLo: { value: new THREE.Color() },
+  uGlassHi: { value: new THREE.Color() },
+  uRoom: { value: new THREE.Color() },
+  uTone: { value: 0 }, // 0 = tone b's material colours, 1 = tone a's
+  uLayer: { value: 0 }, // the site's soft cloud layers in the sky
+  uPuffs: { value: 1 }, // the sample's cumulus
   // The street lamp, lit at night: the top of its cone (x, y, z, radius)
   // and its radius on the ground; anything inside the cone catches its light.
   uLampTop: { value: new THREE.Vector4(6.5, 19.86, 13, 1.25) },
@@ -135,6 +262,13 @@ export function applyLook(a, b, t) {
   lerpC(U.uGround, a.ground, b.ground);
   lerpC(U.uPaving, a.paving, b.paving);
   U.uShadowK.value = (a.shadowK ?? 1) + ((b.shadowK ?? 1) - (a.shadowK ?? 1)) * t;
+  lerpC(U.uBounce, a.bounce, b.bounce);
+  lerpC(U.uGlassLo, a.glassLo, b.glassLo);
+  lerpC(U.uGlassHi, a.glassHi, b.glassHi);
+  lerpC(U.uRoom, a.room, b.room);
+  U.uTone.value = a.tone + (b.tone - a.tone) * t;
+  U.uLayer.value = a.layer + (b.layer - a.layer) * t;
+  U.uPuffs.value = a.puffs + (b.puffs - a.puffs) * t;
 }
 
 /** GLSL shared by the painted materials (after three's light/shadow includes). */
@@ -186,6 +320,7 @@ float lightAmount(vec3 n, float shadow, vec3 br) {
   return min(lit, castSh);
 }
 
+uniform vec3 uBounce;
 uniform vec3 uGround;
 vec3 paintLit(vec3 albedo, vec3 n, float lit, vec3 br, float y) {
   float ndl = clamp(dot(n, uSunDir), 0.0, 1.0);
@@ -193,9 +328,9 @@ vec3 paintLit(vec3 albedo, vec3 n, float lit, vec3 br, float y) {
   // a painter's light: a little brighter and warmer up high
   vec3 litC = a * uSun * (0.93 + 0.07 * ndl) * mix(0.95, 1.03, smoothstep(0.0, 22.0, y));
   vec3 shC = a * uShade * (0.88 + 0.12 * n.y);
-  // shadowed walls near the ground pick up the lawn's warm green bounce
+  // shadowed walls near the ground pick up the ground's warm bounce
   float wall = 1.0 - abs(n.y);
-  shC += a * uGround * 0.22 * wall * (1.0 - smoothstep(0.0, 7.0, y)) * (0.7 + 0.6 * br.g);
+  shC += a * uBounce * 0.22 * wall * (1.0 - smoothstep(0.0, 7.0, y)) * (0.7 + 0.6 * br.g);
   return mix(shC, litC, lit);
 }
 
@@ -257,13 +392,19 @@ export function litMaterial({ vertexShader, fragmentShader, uniforms = {}, defin
 const SOLID_FRAG = /* glsl */ `
 ${LIT_HEAD_FRAG}
 ${PAINT_GLSL}
-uniform vec3 uColor;
+uniform vec3 uColorB;
+uniform vec3 uColorA;
+uniform float uTone;
+uniform vec3 uGlassLo;
+uniform vec3 uGlassHi;
+uniform vec3 uRoom;
 uniform vec3 uGlow;
 uniform float uGlowDay;
 uniform float uPanel;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 void main() {
+  vec3 uColor = mix(uColorB, uColorA, uTone);
   vec3 n = normalize(vWorldNormal);
   vec3 p = vWorldPos;
   vec3 br = brushAt(p, n, 0.05);
@@ -298,12 +439,12 @@ void main() {
   float band = fract((p.x + p.z) * 0.16 + p.y * 0.22);
   float glint = smoothstep(0.0, 0.025, band) * (1.0 - smoothstep(0.07, 0.1, band));
   float glint2 = smoothstep(0.28, 0.3, band) * (1.0 - smoothstep(0.31, 0.33, band));
-  vec3 g = mix(vec3(0.13, 0.18, 0.28), vec3(0.3, 0.42, 0.58), clamp(0.55 + 0.5 * n.y + (br.r - 0.5) * 0.5, 0.0, 1.0));
+  vec3 g = mix(uGlassLo, uGlassHi, clamp(0.55 + 0.5 * n.y + (br.r - 0.5) * 0.5, 0.0, 1.0));
   g = mix(g, uSkyHor * 0.75, 0.18);
   g += (glint * 0.42 + glint2 * 0.18) * mix(uSkyHor, uSun, 0.5) * mix(0.75, 1.0, lit);
   // lit rooms at dusk: warm, painted in uneven patches
   float on = step(0.45, texture2D(uBrush, floor(p.xz * 0.25 + p.y * 0.4) * 0.17).g);
-  vec3 room = mix(vec3(1.0, 0.68, 0.32), vec3(1.0, 0.86, 0.55), br.r);
+  vec3 room = mix(uRoom, mix(uRoom, vec3(1.0, 0.95, 0.8), 0.45), br.r);
   col = mix(g, room, uNight * on * 0.9);
 #else
   // glowing pieces: their own colour, brighter as the light goes
@@ -319,13 +460,15 @@ void main() {
 }
 `;
 
-export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowDay = 0, panel = 0 } = {}) {
+/** color: tone b's; colorA: tone a's (the site's scheme), same when omitted. */
+export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowDay = 0, panel = 0, colorA = color } = {}) {
   const m = litMaterial({
     vertexShader: SOLID_VERT,
     fragmentShader: SOLID_FRAG,
     defines: { KIND: kind },
     uniforms: {
-      uColor: { value: new THREE.Color(color) },
+      uColorB: { value: new THREE.Color(color) },
+      uColorA: { value: new THREE.Color(colorA) },
       uGlow: { value: new THREE.Color(glow) },
       uGlowDay: { value: glowDay },
       uPanel: { value: panel },
@@ -337,20 +480,22 @@ export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowDay = 0, p
 
 /** The site's material keys (src/three/materials.js) in style B. */
 export function buildingMaterials() {
-  const wall = solidMaterial(0xfbf6ec, 0, { panel: 1 });
+  // (colorA: the 西柚 scheme's own: building #fbf2ea, its shade #f1e0d4,
+  // concrete #d2bdb0, metal #7b6f75, warm rooms #f4a28c, strips #fff1c4, trunks #4a3530)
+  const wall = solidMaterial(0xfbf6ec, 0, { panel: 1, colorA: 0xfdf1e8 });
   return {
     white: wall,
-    whiteShade: solidMaterial(0xe9e1d3),
-    concrete: solidMaterial(0xcfc3b0),
-    metal: solidMaterial(0x5d6673),
+    whiteShade: solidMaterial(0xe9e1d3, 0, { colorA: 0xf1e0d4 }),
+    concrete: solidMaterial(0xcfc3b0, 0, { colorA: 0xd2bdb0 }),
+    metal: solidMaterial(0x5d6673, 0, { colorA: 0x7b6f75 }),
     glass: solidMaterial(0x24324a, 1),
     glassDark: solidMaterial(0x1b2638, 1),
     paneNight: solidMaterial(0x1b2638, 1),
-    warm: solidMaterial(0xc98f5c, 2, { glow: 0xffc27a, glowDay: 0.12 }),
-    strip: solidMaterial(0xffe1b0, 2, { glow: 0xfff0c8, glowDay: 0.35 }),
+    warm: solidMaterial(0xc98f5c, 2, { glow: 0xffc27a, glowDay: 0.12, colorA: 0xe4917f }),
+    strip: solidMaterial(0xffe1b0, 2, { glow: 0xfff0c8, glowDay: 0.35, colorA: 0xfff1c4 }),
     tube: solidMaterial(0xf2545b, 2, { glow: 0xffd2a8, glowDay: 0 }),
-    trunk: solidMaterial(0x5a4334),
-    lamp: solidMaterial(0x4d5763),
+    trunk: solidMaterial(0x5a4334, 0, { colorA: 0x4a3530 }),
+    lamp: solidMaterial(0x4d5763, 0, { colorA: 0x6f646b }),
     bulb: solidMaterial(0xfff1d6, 2, { glow: 0xfff3d8, glowDay: 0.5 }),
     paper: solidMaterial(0xfbf8f2),
   };

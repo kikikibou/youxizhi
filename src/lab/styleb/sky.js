@@ -28,8 +28,31 @@ uniform sampler2D uBrush;
 uniform float uNight;
 uniform vec3 uMoonDir;
 uniform float uTime;
+uniform float uLayer;
+uniform vec3 uCloudHi;
+uniform vec3 uCloudMid;
+uniform vec3 uCloudSh;
 varying vec3 vDir;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// The site's clouds (src/three/sky.js): soft layers of value noise that
+// drift and change shape, here laid in two or three flat tones with a
+// brushed edge, so they sit in the painted picture.
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vec2 p, int octaves) {
+  float v = 0.0, a = 0.5;
+  mat2 r = mat2(0.8, -0.6, 0.6, 0.8);
+  for (int i = 0; i < 5; i++) {
+    if (i >= octaves) break;
+    v += a * vnoise(p);
+    p = r * p * 2.03 + 11.7;
+    a *= 0.5;
+  }
+  return v;
+}
 void main() {
   vec3 d = normalize(vDir);
   float e = d.y;
@@ -45,8 +68,10 @@ void main() {
   col = mix(col, mix(uSkyHor, vec3(1.0), 0.6), wisp * 0.45);
   // the glow round the sun (by night the moon has its own)
   float s = max(dot(d, uSunDir), 0.0);
-  col += uSun * (pow(s, 18.0) * 0.22 + pow(s, 3.0) * 0.06) * (1.0 - uNight);
-  if (uNight > 0.01) {
+  col += uSun * (pow(s, 18.0) * 0.22 + pow(s, 3.0) * 0.06) * (1.0 - smoothstep(0.22, 0.06, dot(uSkyTop, vec3(0.299, 0.587, 0.114))));
+  // (stars and moon follow how dark the sky is, not the lit windows: none at dusk)
+  float dark = smoothstep(0.22, 0.06, dot(uSkyTop, vec3(0.299, 0.587, 0.114)));
+  if (dark > 0.01) {
     // stars: a few hundred specks, twinkling, fewer near the horizon
     vec2 g = vec2(atan(d.x, d.z) * 90.0, d.y * 160.0);
     vec2 cell = floor(g);
@@ -54,12 +79,29 @@ void main() {
     vec2 f = fract(g) - 0.5 - (vec2(hash(cell + 7.1), hash(cell + 3.3)) - 0.5) * 0.6;
     float star = step(0.985, h) * (1.0 - smoothstep(0.05, 0.2, length(f)));
     star *= 0.6 + 0.4 * sin(uTime * (1.5 + h * 4.0) + h * 50.0);
-    col += vec3(1.0, 0.95, 0.85) * star * smoothstep(0.08, 0.35, e) * uNight;
+    col += vec3(1.0, 0.95, 0.85) * star * smoothstep(0.08, 0.35, e) * dark;
     // the moon: a pale disc with a soft halo
     float m = dot(d, uMoonDir);
     float disc = smoothstep(0.99945, 0.99965, m);
-    col = mix(col, vec3(1.0, 0.97, 0.86), disc * uNight);
-    col += vec3(0.75, 0.78, 1.0) * (pow(max(m, 0.0), 300.0) * 0.35 + pow(max(m, 0.0), 30.0) * 0.08) * uNight;
+    col = mix(col, vec3(1.0, 0.97, 0.86), disc * dark);
+    col += vec3(0.75, 0.78, 1.0) * (pow(max(m, 0.0), 300.0) * 0.35 + pow(max(m, 0.0), 30.0) * 0.08) * dark;
+  }
+  if (uLayer > 0.01 && e > 0.0) {
+    vec2 uv = d.xz / (e + 0.18);
+    vec2 w = vec2(0.022, 0.009) * uTime;
+    float base = fbm(uv * 0.8 + w, 5);
+    float detail = fbm(uv * 1.6 + w * 1.9 + 7.3, 3);
+    float cl = base * 0.78 + detail * 0.32;
+    vec3 bb = texture2D(uBrush, uv * 0.9 + w).rgb;
+    // a brushed edge: the threshold wanders with the dabs
+    float dens = smoothstep(0.47, 0.53, cl + (bb.g - 0.5) * 0.06) * uLayer;
+    // lit from the sun's side: sample a step toward it; flat tones
+    float s = fbm(uv * 0.8 + w + uSunDir.xz * 0.06, 4) * 0.78 + detail * 0.32;
+    float shade = clamp(smoothstep(0.45, 0.8, s) - smoothstep(0.47, 0.66, cl) * 0.4 + (bb.r - 0.5) * 0.2, 0.0, 1.0);
+    vec3 cc = mix(uCloudHi, uCloudMid, smoothstep(0.32, 0.36, shade));
+    cc = mix(cc, uCloudSh, smoothstep(0.62, 0.66, shade));
+    float fade = smoothstep(0.02, 0.22, e);
+    col = mix(col, cc, dens * fade);
   }
   // under the horizon: the haze colour
   col = mix(uSkyHor, col, smoothstep(-0.05, 0.02, e));
@@ -121,6 +163,7 @@ uniform vec3 uCloudMid;
 uniform vec3 uCloudSh;
 uniform vec3 uSkyHor;
 uniform sampler2D uBrush;
+uniform float uPuffs;
 varying vec2 vUv;
 varying float vH;
 varying float vSeed;
@@ -132,7 +175,7 @@ void main() {
   vec3 br = texture2D(uBrush, vUv * 0.32 + vSeed).rgb;
   // a brushy rim: the disc's edge chewed by the dabs
   float edge = r + (br.g - 0.5) * 0.32 + (br.b - 0.5) * 0.08;
-  float a = 1.0 - smoothstep(0.8, 0.86, edge);
+  float a = (1.0 - smoothstep(0.8, 0.86, edge)) * uPuffs;
   if (a < 0.01) discard;
   // shade as one mass: the point on this puff's ball, seen from the cloud's
   // middle (a squat ellipsoid), with a little of the puff's own roundness
