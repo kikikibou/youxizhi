@@ -55,6 +55,9 @@ void main() {
   // the forecourt only reaches as wide as the buildings
   onPave *= 1.0 - smoothstep(42.0, 44.0, p.x) ;
   onPave *= smoothstep(-36.0, -34.0, p.x);
+  // (detached: a flat, even lawn, greyer)
+  lawn = mix(lawn, uGround * mix(1.0, 0.95, onPave), uAloof * 0.7);
+  lawn = mix(lawn, vec3(dot(lawn, vec3(0.299, 0.587, 0.114))) * vec3(0.95, 1.0, 0.98), 0.35 * uAloof);
   vec3 albedo = mix(lawn, pave, onPave);
   vec3 col = paintLit(albedo, n, lit, br, 0.0);
   col += albedo * lampLight(p, n, br) * 1.3;

@@ -38,6 +38,7 @@ uniform float uGlowR;
 uniform vec3 uGlowCol;
 uniform float uGlowK;
 uniform float uWet;
+uniform float uAloof;
 varying vec2 vUv;
 
 float viewZ(vec2 uv) {
@@ -64,13 +65,13 @@ void main() {
                     lum(texture2D(tColor, vUv + vec2(0.0, o.y)).rgb) + lum(texture2D(tColor, vUv - vec2(0.0, o.y)).rgb)) * 0.25;
     float here = lum(texture2D(tColor, vUv).rgb);
     float pool = max(around - here, 0.0);
-    col *= 1.0 - smoothstep(0.0, 0.25, pool) * 0.22 * uWet;
+    col *= 1.0 - smoothstep(0.0, 0.25, pool) * 0.22 * uWet * (1.0 - uAloof);
   }
 
   if (uInk > 0.0) {
     // the pencil wobbles a little along its line
     vec3 wob = texture2D(uBrush, vUv * uRes / 900.0).rgb;
-    vec2 uv = vUv + (wob.rg - 0.5) * px * 2.2;
+    vec2 uv = vUv + (wob.rg - 0.5) * px * 1.4 * (1.0 - uAloof);
     vec4 nC = texture2D(tNormal, uv);
     float e = 0.0;
     if (nC.a > 0.75) {
@@ -94,11 +95,13 @@ void main() {
       }
       // thinner and fainter far off; broken here and there like a pencil line
       e *= 1.0 - smoothstep(90.0, 320.0, zC);
-      e *= 0.65 + 0.35 * smoothstep(0.35, 0.6, wob.b);
+      e *= mix(0.65 + 0.35 * smoothstep(0.35, 0.6, wob.b), 1.0, uAloof);
     }
     // graphite: the local colour, darkened and greyed
-    vec3 ink = mix(col * vec3(0.34, 0.29, 0.33), vec3(0.27, 0.25, 0.27), 0.4);
-    col = mix(col, ink, e * 0.84 * uInk);
+    // a light graphite line (lighter still, and colder, when detached)
+    vec3 ink = mix(col * vec3(0.42, 0.38, 0.41), vec3(0.36, 0.35, 0.37), 0.35);
+    ink = mix(ink, col * vec3(0.55, 0.58, 0.64), uAloof * 0.5);
+    col = mix(col, ink, e * mix(0.6, 0.5, uAloof) * uInk);
   }
 
   // the lamp's lens: a soft glow (over the lines, as light is)
@@ -110,13 +113,15 @@ void main() {
 
   // grade: a touch more colour
   float l = lum(col);
-  col = mix(vec3(l), col, 1.08);
+  col = mix(vec3(l), col, mix(1.08, 0.94, uAloof));
+  // detached: brighter and colder overall
+  col = mix(col, col * vec3(0.97, 1.0, 1.04) * 1.03, uAloof);
   // paper: grain and a faint tooth, the pigment settling more in the darks
   vec3 paper = texture2D(uBrush, vUv * uRes / 380.0 + 0.5).rgb;
   col *= 0.985 + ((paper.b - 0.5) * 0.05 + (paper.g - 0.5) * 0.02) * (0.6 + 0.8 * (1.0 - l)) * (0.6 + 0.4 * uWet);
   // vignette
   vec2 v = vUv - 0.5;
-  col *= 1.0 - dot(v, v) * 0.22;
+  col *= 1.0 - dot(v, v) * 0.22 * (1.0 - uAloof);
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
@@ -152,6 +157,7 @@ export class Post {
         uGlowCol: { value: new THREE.Color(0xffd9a8) },
         uGlowK: { value: 0 },
         uWet: { value: 1 },
+        uAloof: U.uAloof,
       },
       depthTest: false,
       depthWrite: false,
@@ -181,7 +187,8 @@ export class Post {
     this.size.set(w, h);
     this.mat.uniforms.uRes.value.set(w, h);
     // about a pixel and a half at 1080 lines, never thinner than one pixel
-    this.mat.uniforms.uLine.value = Math.max(1, Math.min(w, h) / 760);
+    // (fine: about a pixel at 1080 lines, never under one)
+    this.mat.uniforms.uLine.value = Math.max(1, Math.min(w, h) / 1100);
   }
 
   /** Swap every mesh to its normal-pass material (outlined → normals, leaves → mask). */

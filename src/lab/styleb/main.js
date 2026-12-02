@@ -137,8 +137,11 @@ const TREES = [
   { x: -3, z: 7.2, trunk: 0, r: 1.6, squash: 0.6, cards: 22, seed: 19 },
   { x: 20, z: 3.2, trunk: 0, r: 1.8, squash: 0.6, cards: 22, seed: 20 },
 ];
-const foliage = createFoliage(TREES, leafTex, mats.trunk);
+// (the site's own three trees apart: the detached manner keeps only those)
+const foliage = createFoliage(TREES.slice(0, 3), leafTex, mats.trunk);
 scene.add(foliage.group);
+const extraTrees = createFoliage(TREES.slice(3), leafTex, mats.trunk);
+scene.add(extraTrees.group);
 
 // Ivy hanging from the cantilever, the balcony slab, the terrace and the stair tower.
 const ivy = [];
@@ -158,14 +161,16 @@ const ivy = [];
       run(cx - 0.9, cx + 0.9, y, z, per, len);
     }
   };
-  bunch(-29, 2.4, 21.6, 4.62, 12, 4, [2.5, 10]);
+  // (none on the cantilever's face: it read as a stain behind the title's "Jeu de")
   bunch(-25.5, 5.5, 5.0, 2.45, 8, 3, [1.2, 3.4]);
   bunch(8.5, 31, 8.8, -4.95, 8, 3, [1.5, 4.4]);
   bunch(32.6, 36.4, 25, -7.95, 2, 3, [6, 14]);
   bunch(-13.4, -6.6, 25.2, -4.9, 2, 3, [1.5, 3.2]);
 }
-scene.add(createIvy(ivy, ivyTex));
-scene.add(createDrift());
+const ivyMesh = createIvy(ivy, ivyTex);
+scene.add(ivyMesh);
+const drift = createDrift();
+scene.add(drift);
 
 const grass = createGrass({
   count: 30000,
@@ -365,7 +370,12 @@ function applyQuality() {
   }
   grass.mesh.geometry.instanceCount = Math.round(grass.count * q.grass);
   foliage.mesh.geometry.instanceCount = Math.round(foliage.count * q.leaves);
-  document.querySelectorAll('[data-q]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.q === quality));
+  extraTrees.mesh.geometry.instanceCount = Math.round(extraTrees.count * q.leaves);
+  document.querySelectorAll('[data-mood]').forEach((b) => {
+  b.setAttribute('aria-pressed', +b.dataset.mood === mood);
+  b.addEventListener('click', () => setMood(+b.dataset.mood));
+});
+document.querySelectorAll('[data-q]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.q === quality));
 }
 
 function resize() {
@@ -432,9 +442,24 @@ const beam = {
   },
 };
 
+// The manner: hand-painted (0) or detached (1): still, flat, white and empty
+// (only the site's three trees, no ivy, no grass blades or drifting leaves,
+// knife-edged shadows, a pale, quiet sky, thin cold lines, less colour).
+let mood = params.get('mood') === 'aloof' ? 1 : 0;
+U.uAloof.value = mood;
+function setMood(m) {
+  mood = m;
+  document.querySelectorAll('[data-mood]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.mood === m));
+}
+
 let frameNo = 0;
 function frame(dt) {
   U.uTime.value += dt;
+  const a = U.uAloof;
+  if (a.value !== mood) a.value = mood > a.value ? Math.min(mood, a.value + dt / 1.2) : Math.max(mood, a.value - dt / 1.2);
+  const busy = a.value < 0.5;
+  extraTrees.group.visible = ivyMesh.visible = grass.mesh.visible = drift.visible = busy;
+  U.uWind.value = 1 - 0.7 * a.value;
   // the shadows (swaying trees) every other frame
   renderer.shadowMap.needsUpdate = frameNo++ % 2 === 0;
   if (look.t < 1) look.t = Math.min(1, look.t + dt / 1.6);
@@ -521,6 +546,10 @@ document.querySelectorAll('[data-tone]').forEach((b) => {
   b.setAttribute('aria-pressed', b.dataset.tone === tone);
   b.addEventListener('click', () => setTone(b.dataset.tone));
 });
+document.querySelectorAll('[data-mood]').forEach((b) => {
+  b.setAttribute('aria-pressed', +b.dataset.mood === mood);
+  b.addEventListener('click', () => setMood(+b.dataset.mood));
+});
 document.querySelectorAll('[data-q]').forEach((b) =>
   b.addEventListener('click', () => {
     quality = b.dataset.q;
@@ -553,6 +582,7 @@ window.__b = {
   post,
   setLook,
   setTone,
+  setMood,
   step(n = 1, dt = 1 / 60) {
     for (let i = 0; i < n; i++) frame(dt);
   },

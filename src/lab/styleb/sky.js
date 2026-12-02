@@ -28,6 +28,7 @@ uniform sampler2D uBrush;
 uniform float uNight;
 uniform float uTime;
 uniform float uLayer;
+uniform float uAloof;
 uniform vec3 uCloudHi;
 uniform vec3 uCloudMid;
 uniform vec3 uCloudSh;
@@ -77,7 +78,8 @@ void main() {
     float cl = base * 0.78 + detail * 0.32;
     vec3 bb = texture2D(uBrush, uv * 0.9 + w).rgb;
     // a brushed edge: the threshold wanders with the dabs
-    float dens = smoothstep(0.47, 0.53, cl + (bb.g - 0.5) * 0.06) * uLayer;
+    // (detached: only a few clouds left, their edges clean)
+    float dens = smoothstep(mix(0.47, 0.6, uAloof), mix(0.53, 0.62, uAloof), cl + (bb.g - 0.5) * 0.06 * (1.0 - uAloof)) * uLayer;
     // lit from the sun's side: sample a step toward it; flat tones
     float s = fbm(uv * 0.8 + w + uSunDir.xz * 0.06, 4) * 0.78 + detail * 0.32;
     float shade = clamp(smoothstep(0.45, 0.8, s) - smoothstep(0.47, 0.66, cl) * 0.4 + (bb.r - 0.5) * 0.2, 0.0, 1.0);
@@ -98,6 +100,10 @@ void main() {
     star *= 0.85 + 0.15 * sin(uTime * (0.3 + r * 0.4) + r * 60.0);
     col += star * dark * (1.0 - cover) * smoothstep(0.02, 0.22, e) * 1.3;
   }
+  // detached: nearly one flat field of clear blue (its colour kept, the
+  // gradient and the brush in it flattened out), a little brighter
+  vec3 field = mix(uSkyMid, uSkyTop, 0.45) * 1.04 + 0.02;
+  col = mix(col, mix(col, field, 0.7), uAloof);
   // under the horizon: the haze colour
   col = mix(uSkyHor, col, smoothstep(-0.05, 0.02, e));
   gl_FragColor = vec4(col, 1.0);

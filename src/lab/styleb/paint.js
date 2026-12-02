@@ -222,6 +222,8 @@ export const U = {
   uGround: { value: new THREE.Color() },
   uPaving: { value: new THREE.Color() },
   uShadowK: { value: 1 },
+  // The manner: 0 hand-painted, 1 detached (still, flat, white, empty; see main.js)
+  uAloof: { value: 0 },
   uBounce: { value: new THREE.Color() },
   uGlassLo: { value: new THREE.Color() },
   uGlassHi: { value: new THREE.Color() },
@@ -283,6 +285,7 @@ uniform float uFogNear;
 uniform float uFogFar;
 uniform float uNight;
 uniform float uShadowK;
+uniform float uAloof;
 uniform vec4 uLampTop;
 uniform float uLampR;
 uniform vec3 uLampCol;
@@ -314,8 +317,9 @@ vec3 brushAt(vec3 p, vec3 n, float scale) {
 // pushed about by the strokes, so they read as painted, not computed.
 float lightAmount(vec3 n, float shadow, vec3 br) {
   float ndl = dot(n, uSunDir);
-  float lit = smoothstep(-0.03, 0.05, ndl + (br.r - 0.5) * 0.16);
-  float castSh = smoothstep(0.38, 0.62, shadow + (br.g - 0.5) * 0.55);
+  float wob = 1.0 - uAloof; // (detached: edges as cut with a knife)
+  float lit = smoothstep(-0.03, mix(0.05, 0.0, uAloof), ndl + (br.r - 0.5) * 0.16 * wob);
+  float castSh = smoothstep(mix(0.38, 0.48, uAloof), mix(0.62, 0.52, uAloof), shadow + (br.g - 0.5) * 0.55 * wob);
   castSh = mix(1.0, castSh, uShadowK);
   return min(lit, castSh);
 }
@@ -324,13 +328,16 @@ uniform vec3 uBounce;
 uniform vec3 uGround;
 vec3 paintLit(vec3 albedo, vec3 n, float lit, vec3 br, float y) {
   float ndl = clamp(dot(n, uSunDir), 0.0, 1.0);
-  vec3 a = albedo * (0.91 + 0.18 * br.r) * (0.97 + 0.06 * br.b);
+  float wob = 1.0 - uAloof;
+  vec3 a = albedo * (1.0 + (br.r - 0.5) * 0.14 * wob) * (1.0 + (br.b - 0.5) * 0.05 * wob);
   // a painter's light: a little brighter and warmer up high
-  vec3 litC = a * uSun * (0.93 + 0.07 * ndl) * mix(0.95, 1.03, smoothstep(0.0, 22.0, y));
-  vec3 shC = a * uShade * (0.88 + 0.12 * n.y);
+  vec3 litC = a * uSun * (0.97 + 0.05 * ndl) * mix(mix(0.96, 1.02, smoothstep(0.0, 22.0, y)), 1.0, uAloof);
+  float sl = dot(uShade, vec3(0.299, 0.587, 0.114));
+  vec3 shade = mix(uShade, vec3(sl) * vec3(0.9, 0.95, 1.07) * 0.94, uAloof);
+  vec3 shC = a * shade * (0.88 + 0.12 * n.y);
   // shadowed walls near the ground pick up the ground's warm bounce
   float wall = 1.0 - abs(n.y);
-  shC += a * uBounce * 0.22 * wall * (1.0 - smoothstep(0.0, 7.0, y)) * (0.7 + 0.6 * br.g);
+  shC += a * uBounce * 0.22 * wob * wall * (1.0 - smoothstep(0.0, 7.0, y)) * (0.7 + 0.6 * br.g);
   return mix(shC, litC, lit);
 }
 
@@ -401,6 +408,7 @@ uniform vec3 uRoom;
 uniform vec3 uGlow;
 uniform float uGlowDay;
 uniform float uPanel;
+uniform float uWhite; // walls whiten (more so when detached)
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 void main() {
@@ -413,14 +421,15 @@ void main() {
   float lit = lightAmount(n, sh, br);
   vec3 col;
 #if KIND == 0
-  vec3 albedo = uColor;
+  vec3 albedo = mix(uColor, vec3(1.0), uWhite * (0.35 + 0.5 * uAloof));
+  float wob = 1.0 - uAloof;
   // a little grime low on the walls, and a warmer foot
-  albedo *= mix(vec3(0.84, 0.82, 0.8), vec3(1.0), smoothstep(0.0, 2.2, p.y));
+  albedo *= mix(mix(vec3(0.88, 0.86, 0.85), vec3(1.0), smoothstep(0.0, 2.2, p.y)), vec3(1.0), uAloof);
   // faint vertical weathering under the edges, like a wash
   float streak = texture2D(uBrush, vec2(p.x * 0.11 + p.z * 0.11, p.y * 0.012)).g;
-  albedo *= 1.0 - smoothstep(0.55, 0.8, streak) * 0.06 * (1.0 - abs(n.y));
+  albedo *= 1.0 - smoothstep(0.55, 0.8, streak) * 0.045 * (1.0 - abs(n.y)) * wob;
   // broad, soft mottling over big faces, like a second wash
-  albedo *= 0.96 + 0.08 * texture2D(uBrush, (abs(n.x) > abs(n.z) ? p.zy : p.xy) * 0.013 + 0.37).g;
+  albedo *= 1.0 + (texture2D(uBrush, (abs(n.x) > abs(n.z) ? p.zy : p.xy) * 0.013 + 0.37).g - 0.5) * 0.06 * wob;
   // panel joints on the render, drawn as a faint, broken pencil line
   if (uPanel > 0.5 && abs(n.y) < 0.5) {
     vec2 q = abs(n.x) > abs(n.z) ? vec2(p.z, p.y) : vec2(p.x, p.y);
@@ -431,7 +440,7 @@ void main() {
     float seam = max(1.0 - smoothstep(0.02, 0.02 + aa.y, dy), 1.0 - smoothstep(0.02, 0.02 + aa.x, dx));
     seam *= 0.45 + 0.55 * smoothstep(0.3, 0.6, br.b);
     seam *= 1.0 - smoothstep(25.0, 70.0, distance(p, cameraPosition));
-    albedo *= 1.0 - seam * 0.055;
+    albedo *= 1.0 - seam * 0.045 * wob;
   }
   col = paintLit(albedo, n, lit, br, p.y);
 #elif KIND == 1
@@ -462,7 +471,7 @@ void main() {
 `;
 
 /** color: tone b's; colorA: tone a's (the site's scheme), same when omitted. */
-export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowDay = 0, panel = 0, colorA = color, side = THREE.FrontSide } = {}) {
+export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowDay = 0, panel = 0, colorA = color, side = THREE.FrontSide, white = 0 } = {}) {
   const m = litMaterial({
     vertexShader: SOLID_VERT,
     fragmentShader: SOLID_FRAG,
@@ -474,6 +483,7 @@ export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowDay = 0, p
       uGlow: { value: new THREE.Color(glow) },
       uGlowDay: { value: glowDay },
       uPanel: { value: panel },
+      uWhite: { value: white },
     },
   });
   m.userData.outline = true;
@@ -484,10 +494,10 @@ export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowDay = 0, p
 export function buildingMaterials() {
   // (colorA: the 西柚 scheme's own: building #fbf2ea, its shade #f1e0d4,
   // concrete #d2bdb0, metal #7b6f75, warm rooms #f4a28c, strips #fff1c4, trunks #4a3530)
-  const wall = solidMaterial(0xfbf6ec, 0, { panel: 1, colorA: 0xfdf1e8 });
+  const wall = solidMaterial(0xfdfaf4, 0, { panel: 1, colorA: 0xfff8f2, white: 1 });
   return {
     white: wall,
-    whiteShade: solidMaterial(0xe9e1d3, 0, { colorA: 0xf1e0d4 }),
+    whiteShade: solidMaterial(0xefe8dc, 0, { colorA: 0xf5e9df, white: 0.6 }),
     concrete: solidMaterial(0xcfc3b0, 0, { colorA: 0xd2bdb0 }),
     metal: solidMaterial(0x5d6673, 0, { colorA: 0x7b6f75 }),
     glass: solidMaterial(0x24324a, 1),
@@ -495,7 +505,9 @@ export function buildingMaterials() {
     paneNight: solidMaterial(0x1b2638, 1),
     warm: solidMaterial(0xc98f5c, 2, { glow: 0xffc27a, glowDay: 0.12, colorA: 0xe4917f }),
     strip: solidMaterial(0xffe1b0, 2, { glow: 0xfff0c8, glowDay: 0.35, colorA: 0xfff1c4 }),
-    tube: solidMaterial(0xf2545b, 2, { glow: 0xffd2a8, glowDay: 0 }),
+    // (the light tube down the corner, under the title's 致: the 西柚 scheme's
+    // rind yellow, as its strip lights; in the accent coral it read as part of the lettering)
+    tube: solidMaterial(0xffe7a6, 2, { glow: 0xfff1c4, glowDay: 0.2 }),
     trunk: solidMaterial(0x5a4334, 0, { colorA: 0x4a3530 }),
     lamp: solidMaterial(0x4d5763, 0, { colorA: 0x6f646b }),
     bulb: solidMaterial(0xfff1d6, 2, { glow: 0xfff3d8, glowDay: 0.5 }),

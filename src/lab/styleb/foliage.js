@@ -96,6 +96,7 @@ void main() {
   col = mix(col, uLeaf[2], smoothstep(0.42, 0.45, v));
   col = mix(col, uLeaf[3], smoothstep(0.58, 0.61, v));
   col = mix(col, uLeaf[4], smoothstep(0.8, 0.83, v));
+  col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))) * vec3(0.96, 1.0, 1.0), 0.35 * uAloof);
   col += (col + 0.08) * lampLight(vWorldPos, vN, vec3(t.r, 0.5, 0.5)) * 1.2;
   col = aerial(col, vWorldPos);
   gl_FragColor = vec4(col, smoothstep(0.3, 0.6, t.a));
