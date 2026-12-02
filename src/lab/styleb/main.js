@@ -270,12 +270,17 @@ let cluster = null;
   window.__lettered = true;
 })();
 
+// As the site does (World.fitClusters): the title moves toward its portrait
+// place, and shrinks, as the screen gets narrower.
 function placeCluster() {
   if (!cluster) return;
   const c = HOME_SCENE.cluster;
-  const portrait = camera.aspect < 0.8 && c.portrait;
-  cluster.group.position.fromArray(portrait ? c.portrait.p : c.p);
-  cluster.group.scale.setScalar(portrait ? c.portrait.scale : 1);
+  const t = 1 - THREE.MathUtils.smoothstep(camera.aspect, 0.62, 1.1);
+  cluster.group.position.fromArray(c.p);
+  cluster.group.scale.setScalar(1);
+  if (!c.portrait || t <= 0) return;
+  cluster.group.position.lerp(new THREE.Vector3(...c.portrait.p), t);
+  cluster.group.scale.setScalar(THREE.MathUtils.lerp(1, c.portrait.scale ?? 1, t));
 }
 
 /* ------------------------------- camera --------------------------------- */
@@ -317,8 +322,10 @@ function applyQuality() {
 
 function resize() {
   camera.aspect = innerWidth / innerHeight;
-  // a narrow, upright screen: widen the view so the building still fits
-  camera.fov = camera.aspect < 0.8 ? 72 : 58;
+  // a narrow, upright screen keeps the width of view of a 5:4 one (as the
+  // site does, World.adaptFov), up to 92 degrees
+  const fov = HOME_SCENE.view.fov;
+  camera.fov = camera.aspect >= 1.25 ? fov : Math.min(THREE.MathUtils.radToDeg(2 * Math.atan((Math.tan(THREE.MathUtils.degToRad(fov) / 2) * 1.25) / camera.aspect)), 92);
   camera.updateProjectionMatrix();
   applyQuality();
   MASK.uMaskRes.value.copy(post.size);
