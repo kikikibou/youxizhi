@@ -1228,8 +1228,8 @@ export class World {
 
   /**
    * The quality switches (perf.js QUALITY_DEFAULTS), as World.setQuality:
-   * resolution, shadows, MSAA, the reveal, the streamer; 夜间光晕 is the haze
-   * while the light changes, 颗粒/暗角 the paper grain and vignette.
+   * resolution, shadows, MSAA, the reveal, the streamer, 夜间光晕 (the
+   * site's glow, Post.setBloom); 颗粒/暗角 the paper grain and vignette.
    */
   setQuality(patch = {}) {
     const q = Object.assign(this.quality, patch);
@@ -1446,10 +1446,11 @@ export class World {
     this.ivyMesh.visible = this.drift.visible = busy > 0.01;
     U.uWind.value = 1 - 0.7 * a.value;
 
-    // the time of day; while it changes a soft haze swells over the bright parts
+    // the time of day; the site's glow round the lights by night, and while
+    // the light changes a soft haze over the bright parts (Post.setBloom)
     this.applyTime(n);
     U.uToneExp.value = THREE.MathUtils.lerp(1.08, 1.05, n); // (the site's exposure)
-    this.post.mat.uniforms.uHaze.value = q.bloom ? Math.pow(Math.sin(Math.PI * n), 1.5) : 0;
+    this.post.setBloom(n, q.bloom);
 
     this.updateCamera(dt);
     this.updateSun();
@@ -1511,6 +1512,8 @@ export class World {
         });
       }
     });
+    // the mast's beacon blinks, as on the site (its building sets `on`)
+    this.mats.beacon.uniforms.uOn.value = this.mats.beacon.userData.on === 0 ? 0.05 : 1;
     // the leading site's own light glows: the lamp's lens (lit inside its own
     // beam by day, brightest at night), the clash point between the towers
     const g = post.mat.uniforms;

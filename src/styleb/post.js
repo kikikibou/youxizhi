@@ -1,6 +1,9 @@
 import './cm.js';
 import * as THREE from 'three';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { U } from './paint.js';
+import { TONE_A_GLSL } from '../three/typography.js';
 
 /*
  * The finishing pass:
@@ -16,8 +19,86 @@ import { U } from './paint.js';
  *    its own (tText; as the site draws it, World.renderText; already in
  *    the site's tone-mapped colours: crispA in WorldB.js), laid in over
  *    the lines;
+ *  - the site's glow (World.js's bloom, with its numbers): round the lights
+ *    by night, and a soft haze over the bright parts while the light
+ *    changes; under the lettering, as on the site;
  *  - the glow round the lamp's lens, a light grade and a soft vignette.
  */
+
+// How bright a light is on the site (its emissive luminance, linear; see
+// solidMaterial's `bloom`) rides in the normal pass's alpha: outlined
+// surfaces write 1 there, and a light 1 - 0.35 * bright / 8 (so still over
+// the lines' 0.6 for "outlined"; leaves write 0.5, the sky 0). (Not in the
+// picture's own alpha: the leaves' alpha-to-coverage writes theirs there.)
+const GLOW_SPAN = 8;
+
+// The picture back in the site's linear light, before its tone curve (as
+// typography.js's toneA; near enough: the curve's desaturation of the
+// brightest left out, and a white taken as no more than 1.5); for adding
+// the glow through that curve (FRAG)
+const UNTONE_GLSL = /* glsl */ `
+vec3 untone(vec3 col, float exposure) {
+  vec3 c = mix(pow((col + 0.055) / 1.055, vec3(2.4)), col / 12.92, vec3(lessThanEqual(col, vec3(0.04045))));
+  float pk = max(c.r, max(c.g, c.b));
+  if (pk > 0.76) c *= min(0.0576 / (1.0 - min(pk, 0.995)) - 0.24 + 0.76, 1.5) / pk;
+  float y = min(c.r, min(c.g, c.b));
+  c += y < 0.04 ? sqrt(max(y, 0.0) / 6.25) - y : 0.04;
+  return c / exposure;
+}
+`;
+const GLOW_K = 0.35;
+
+/*
+ * The bloom's bright pass, read straight from the picture (at half its
+ * size): the lettering laid in, as the site's bloom source has it; each
+ * pixel as bright as it is on the site: the picture's own (back to linear
+ * light) or, for a light, its emissive's; then the site's threshold.
+ */
+const BRIGHT_FRAG = /* glsl */ `
+uniform sampler2D tColor;
+uniform sampler2D tNormal;
+uniform sampler2D tText;
+uniform vec2 uNormalRes;
+uniform float uThreshold;
+uniform float uKnee;
+varying vec2 vUv;
+const vec3 W = vec3(0.2126, 0.7152, 0.0722);
+vec3 lin(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, vec3(lessThanEqual(c, vec3(0.04045)))); }
+// one normal-pass pixel: its light's brightness (0: not a light)
+float bright(ivec2 q) {
+  float a = texelFetch(tNormal, clamp(q, ivec2(0), ivec2(uNormalRes) - 1), 0).a;
+  return a > 0.6 ? (1.0 - a) / ${GLOW_K.toFixed(2)} * ${GLOW_SPAN.toFixed(1)} : 0.0;
+}
+void main() {
+  vec3 c = texture2D(tColor, vUv).rgb;
+  vec4 t = texture2D(tText, vUv);
+  c = c * (1.0 - t.a) + t.rgb;
+  // (the four normal-pass pixels under this one, each read on its own:
+  // blending their alphas would make up lights between leaves and walls)
+  ivec2 q = ivec2(floor(vUv * uNormalRes - 0.5));
+  float e = 0.25 * (bright(q) + bright(q + ivec2(1, 0)) + bright(q + ivec2(0, 1)) + bright(q + ivec2(1, 1)));
+  // (the rest as bright as it shows, in linear light: not back through the
+  // site's tone curve, the painted walls are whiter than the site's and that
+  // made them far brighter than its)
+  c = lin(c);
+  float L = dot(c, W);
+  vec3 src = c;
+  float v = L;
+  if (e > L) {
+    // a light: its own colour, deeper than its look on screen (the site's
+    // glow carries the emissive's colour, the tone curve whitens the light
+    // itself); a white-hot one glows warm, as the site's lamps do (their
+    // emissive is a warm white, #fff0c8)
+    vec3 h = pow(c, vec3(1.6));
+    float hi = max(h.r, max(h.g, h.b));
+    float sat = 1.0 - min(h.r, min(h.g, h.b)) / max(hi, 1e-3);
+    h = mix(vec3(1.0, 0.87, 0.58) * hi, h, smoothstep(0.15, 0.5, sat));
+    src = h * (e / max(dot(h, W), 1e-3));
+    v = e;
+  }
+  gl_FragColor = vec4(src * smoothstep(uThreshold, uThreshold + uKnee, v), 1.0);
+}
+`;
 
 const VERT = /* glsl */ `
 varying vec2 vUv;
@@ -44,7 +125,9 @@ uniform vec3 uGlowCol;
 uniform float uGlowK;
 uniform float uWet;
 uniform float uAloof;
-uniform float uHaze;      // as the light changes (day <-> night) a soft haze swells over the bright parts
+uniform sampler2D tBloom; // the site's glow (linear light), see Post.renderBloom
+uniform float uBloom;
+uniform float uToneExp;
 uniform float uSplitOn;   // the debate page's split line, drawn over the picture
 uniform vec2 uSplitO;     // a point on it (aspect NDC)
 uniform vec2 uSplitD;     // its direction
@@ -57,7 +140,9 @@ float viewZ(vec2 uv) {
   return (2.0 * uNear * uFar) / (uFar + uNear - d * (uFar - uNear));
 }
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-
+vec3 toLin(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, vec3(lessThanEqual(c, vec3(0.04045)))); }
+${TONE_A_GLSL}
+${UNTONE_GLSL}
 vec3 picture(vec2 uv) {
   vec3 c = texture2D(tColor, uv).rgb;
   if (uBeam > 0.0) c = mix(c, texture2D(tOther, uv).rgb, clamp(texture2D(tMask, uv).r, 0.0, 1.0) * uBeam);
@@ -119,6 +204,16 @@ void main() {
     col = mix(col, ink, e * mix(0.4, 0.34, uAloof) * uInk);
   }
 
+  // the site's glow, added as the site adds it: in linear light, before its
+  // tone curve (so a light's own bright face doesn't burn out to white: what
+  // the curve makes of the glow is added to the picture); not inside the
+  // beam, which shows the other time of day; under the lettering
+  if (uBloom > 0.5) {
+    float keep = uBeam > 0.0 ? 1.0 - clamp(texture2D(tMask, vUv).r, 0.0, 1.0) * uBeam : 1.0;
+    vec3 x = untone(col, uToneExp);
+    col += toneA(x + texture2D(tBloom, vUv).rgb * keep, uToneExp) - toneA(x, uToneExp);
+  }
+
   // the lettering, over the lines
   vec4 t = texture2D(tText, vUv);
   col = col * (1.0 - t.a) + t.rgb;
@@ -148,11 +243,6 @@ void main() {
   // paper: grain and a faint tooth, the pigment settling more in the darks
   vec3 paper = texture2D(uBrush, vUv * uRes / 380.0 + 0.5).rgb;
   col *= 1.0 + (-0.015 + ((paper.b - 0.5) * 0.05 + (paper.g - 0.5) * 0.02) * (0.6 + 0.8 * (1.0 - l)) * (0.6 + 0.4 * uWet)) * uPaper;
-  // the light changing: the bright parts swell a little (the site's bloom haze)
-  if (uHaze > 0.0) {
-    float lb = dot(col, vec3(0.299, 0.587, 0.114));
-    col += (col + 0.1) * smoothstep(0.45, 0.95, lb) * 0.22 * uHaze;
-  }
   // vignette
   vec2 v = vUv - 0.5;
   col *= 1.0 - dot(v, v) * 0.22 * (1.0 - uAloof) * uPaper;
@@ -192,7 +282,9 @@ export class Post {
         uGlowK: { value: 0 },
         uWet: { value: 1 },
         uAloof: U.uAloof,
-        uHaze: { value: 0 },
+        tBloom: { value: null },
+        uBloom: { value: 0 },
+        uToneExp: U.uToneExp,
         uSplitOn: { value: 0 },
         uSplitO: { value: new THREE.Vector2() },
         uSplitD: { value: new THREE.Vector2(0, 1) },
@@ -212,6 +304,89 @@ export class Post {
     this.size = new THREE.Vector2(2, 2);
     this.masked = false; // (whether the mask holds anything: cleared once the reveal is gone)
     this.other.resolveDepthBuffer = this.mask.resolveDepthBuffer = false;
+
+    // the site's glow (World.js: an UnrealBloomPass, its last step left out;
+    // here its bright pass reads the picture directly, see BRIGHT_FRAG)
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0, 0.4, 0.9);
+    this.bloom.highPassUniforms.smoothWidth.value = 0.9;
+    this.bloomOn = false;
+    this.brightMat = new THREE.ShaderMaterial({
+      vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: BRIGHT_FRAG,
+      uniforms: {
+        tColor: { value: this.color.texture },
+        tNormal: { value: this.normal.texture },
+        tText: this.mat.uniforms.tText,
+        uNormalRes: { value: new THREE.Vector2(2, 2) },
+        uThreshold: { value: 0.9 },
+        uKnee: { value: 0.9 },
+      },
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.bloomQuad = new FullScreenQuad(null);
+    this.mat.uniforms.tBloom.value = this.bloom.renderTargetsHorizontal[0].texture;
+    this.glowMats = []; // the lights' normal-pass materials (collect)
+  }
+
+  /**
+   * The glow's settings for this frame (World.updatePost's numbers):
+   * n the time of day (0 day, 1 night), on the 夜间光晕 switch.
+   */
+  setBloom(n, on) {
+    const b = this.bloom;
+    const haze = Math.pow(Math.sin(Math.PI * n), 1.5);
+    b.strength = 0.45 * n + 0.42 * haze;
+    b.threshold = THREE.MathUtils.lerp(0.9, 0.78, haze);
+    b.highPassUniforms.smoothWidth.value = THREE.MathUtils.lerp(0.9, 0.01, haze);
+    b.radius = THREE.MathUtils.lerp(0.4, 0.6, Math.max(n, haze));
+    this.bloomOn = on && b.strength > 0.004;
+  }
+
+  /** World.renderBloom, the bright pass swapped for BRIGHT_FRAG. */
+  renderBloom() {
+    const b = this.bloom;
+    const r = this.renderer;
+    const quad = this.bloomQuad;
+    const autoClear = r.autoClear;
+    const clear = r.getClearColor(new THREE.Color());
+    const alpha = r.getClearAlpha();
+    r.autoClear = false;
+    r.setClearColor(0x000000, 0);
+    const hp = this.brightMat.uniforms;
+    hp.tColor.value = this.color.texture;
+    hp.uThreshold.value = b.threshold;
+    hp.uKnee.value = b.highPassUniforms.smoothWidth.value;
+    quad.material = this.brightMat;
+    r.setRenderTarget(b.renderTargetBright);
+    r.clear();
+    quad.render(r);
+    let input = b.renderTargetBright;
+    for (let i = 0; i < b.nMips; i++) {
+      const m = b.separableBlurMaterials[i];
+      quad.material = m;
+      m.uniforms.colorTexture.value = input.texture;
+      m.uniforms.direction.value = UnrealBloomPass.BlurDirectionX;
+      r.setRenderTarget(b.renderTargetsHorizontal[i]);
+      r.clear();
+      quad.render(r);
+      m.uniforms.colorTexture.value = b.renderTargetsHorizontal[i].texture;
+      m.uniforms.direction.value = UnrealBloomPass.BlurDirectionY;
+      r.setRenderTarget(b.renderTargetsVertical[i]);
+      r.clear();
+      quad.render(r);
+      input = b.renderTargetsVertical[i];
+    }
+    const cm = b.compositeMaterial;
+    quad.material = cm;
+    cm.uniforms.bloomStrength.value = b.strength;
+    cm.uniforms.bloomRadius.value = b.radius;
+    cm.uniforms.bloomTintColors.value = b.bloomTintColors;
+    r.setRenderTarget(b.renderTargetsHorizontal[0]);
+    r.clear();
+    quad.render(r);
+    r.setClearColor(clear, alpha);
+    r.autoClear = autoClear;
   }
 
   /**
@@ -252,6 +427,8 @@ export class Post {
       this.mat.uniforms.tMask.value = this.mask.texture;
     }
     for (const rt of [this.color, this.other, this.mask, this.normal]) rt.setSize(w, h);
+    this.bloom.setSize(w, h);
+    this.brightMat.uniforms.uNormalRes.value.set(w, h);
     this.size.set(w, h);
     this.mat.uniforms.uRes.value.set(w, h);
     // about a pixel and a half at 1080 lines, never thinner than one pixel
@@ -259,15 +436,28 @@ export class Post {
     this.mat.uniforms.uLine.value = Math.max(1, Math.min(w, h) / 1100);
   }
 
-  /** Swap every mesh to its normal-pass material (outlined → normals, leaves → mask). */
+  /**
+   * Swap every mesh to its normal-pass material (outlined → normals, leaves
+   * → mask; a light → normals, its brightness in the alpha: GLOW_SPAN).
+   */
   collect(scene) {
     this.swap = [];
+    const glow = new Map(this.glowMats.map((g) => [g.userData.src, g]));
     scene.traverse((o) => {
       if (!o.isMesh || !o.visible) return;
       if (o.userData.maskMaterial) this.swap.push([o, o.material, o.userData.maskMaterial]);
-      else if (o.material.userData?.outline) this.swap.push([o, o.material, this.normalMat]);
+      else if (o.material.userData?.bloom) {
+        if (!glow.has(o.material)) {
+          // (no blending: the alpha goes in as it is)
+          const g = new THREE.MeshNormalMaterial({ blending: THREE.NoBlending });
+          g.userData.src = o.material;
+          glow.set(o.material, g);
+        }
+        this.swap.push([o, o.material, glow.get(o.material)]);
+      } else if (o.material.userData?.outline) this.swap.push([o, o.material, this.normalMat]);
       else this.swap.push([o, o.material, null]); // sky and clouds: not in the normal pass
     });
+    this.glowMats = [...glow.values()];
   }
 
   /**
@@ -325,7 +515,16 @@ export class Post {
       u.uBeam.value = 1;
     }
 
-    if (this.ink) {
+    // (the lights' brightness for the glow rides in the normal pass: drawn
+    // for the glow too when the lines are off)
+    if (this.ink || this.bloomOn) {
+      const night = U.uNight.value;
+      for (const g of this.glowMats) {
+        const src = g.userData.src;
+        const [day, full] = src.userData.bloom;
+        const e = (day + (full - day) * night) * (src.userData.on === 0 ? 0.05 : 1);
+        g.opacity = 1 - GLOW_K * Math.min(1, e / GLOW_SPAN);
+      }
       const hidden = [];
       for (const [o, , m] of this.swap) {
         if (m) o.material = m;
@@ -351,6 +550,9 @@ export class Post {
     u.uFar.value = camera.far;
     u.uInk.value = this.ink ? 1 : 0;
     before?.();
+    // (after the lettering's own pass: the glow's source has it laid in)
+    if (this.bloomOn) this.renderBloom();
+    u.uBloom.value = this.bloomOn ? 1 : 0;
     r.setRenderTarget(null);
     r.render(this.qScene, this.qCam);
   }

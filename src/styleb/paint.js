@@ -477,6 +477,10 @@ uniform vec3 uLeaf[5];
 varying vec3 vCol;
 uniform float uWall;
 uniform float uLit;
+uniform float uOn;      // a blinking light: 1 on, less while off (the mast's beacon)
+uniform float uDayA;    // 1: tone a's own day colours below (the accent pieces)
+uniform vec3 uDayLitA;
+uniform vec3 uDayShadeA;
 float hash12(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // A joint line at distance d (m), anti-aliased by the derivative aa.
 float joint(float d, float aa, float w) { return 1.0 - smoothstep(w, w + aa, d); }
@@ -597,7 +601,16 @@ void main() {
   // glowing pieces: their own colour, brighter as the light goes
   vec3 albedo = uColor;
   col = paintLit(albedo, n, max(lit, 0.6), br, p.y);
-  col = mix(col, mix(uGlow, uGlowA, uTone), clamp(uGlowDay + uNight * 0.8, 0.0, 1.0));
+  col = mix(col, mix(uGlow, uGlowA, uTone), clamp(uGlowDay + uNight * 0.8 * uOn, 0.0, 1.0));
+  // tone a's accent pieces by day: the site's coral, lighter where the sun
+  // falls on it and deeper in the shade, as the site's own lit material is
+  // (by night their glow, above, as before)
+  if (uDayA > 0.5) {
+    // (shaded as the site's: by how squarely the sun falls on it, not the painted terminator)
+    float sun = clamp(dot(n, uSunDir), 0.0, 1.0) * lit;
+    vec3 day = mix(uDayShadeA, uDayLitA, sun) * (1.0 + (br.r - 0.5) * 0.08 * (1.0 - uAloof));
+    col = mix(col, day, uTone * (1.0 - uNight));
+  }
 #endif
 #if KIND != 1
   col += uColor * lampLight(p, n, br);
@@ -608,7 +621,13 @@ void main() {
 `;
 
 /** color: tone b's; colorA: tone a's (the site's scheme), same when omitted. */
-export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowA = glow, glowDay = 0, panel = 0, colorA = color, side = THREE.FrontSide, white = 0, lit = 0.5, vertexColors = false } = {}) {
+/**
+ * dayA: [shade, lit], tone a's own colours by day (the accent pieces).
+ * bloom: [by day, by night], how bright this light is on the site (the
+ * luminance of its emissive, linear): what of it is over the site's
+ * threshold glows round it (Post's bloom).
+ */
+export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowA = glow, glowDay = 0, panel = 0, colorA = color, side = THREE.FrontSide, white = 0, lit = 0.5, vertexColors = false, dayA = null, bloom = null } = {}) {
   const m = litMaterial({
     vertexShader: SOLID_VERT,
     fragmentShader: SOLID_FRAG,
@@ -624,9 +643,14 @@ export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowA = glow, 
       uPanel: { value: panel },
       uWhite: { value: white },
       uLit: { value: lit },
+      uOn: { value: 1 },
+      uDayA: { value: dayA ? 1 : 0 },
+      uDayShadeA: { value: new THREE.Color(dayA ? dayA[0] : 0) },
+      uDayLitA: { value: new THREE.Color(dayA ? dayA[1] : 0) },
     },
   });
   m.userData.outline = true;
+  if (bloom) m.userData.bloom = bloom;
   return m;
 }
 
@@ -635,6 +659,10 @@ export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowA = glow, 
 // the ribbon) by night: the site's lit accent (#ff4e5a glowing, tone-mapped:
 // a deep red, about #f35961), not a pale salmon.
 const ACCENT_NIGHT_A = 0xff5a64;
+// ... and by day: the site's coral in the shade and where the sun falls on it
+// (measured off the site: about #ee585f and #f77b7e on screen)
+const ACCENT_DAY_A = [0xef5058, 0xf98283];
+const STRIP_LIT_A = 0xf6e1b2;
 
 export function buildingMaterials() {
   // (colorA: the 西柚 scheme's own: building #fbf2ea, its shade #f1e0d4,
@@ -652,24 +680,28 @@ export function buildingMaterials() {
     paneNight: solidMaterial(0x1b2638, 1, { lit: 1 }),
     // (tone a: the site's lit ground floors, ~#d9907e by day, ~#d8876b by night)
     warm: solidMaterial(0xc98f5c, 2, { glow: 0xffc27a, glowA: 0xe08c70, glowDay: 0.3, colorA: 0xe0907e }),
-    strip: solidMaterial(0xffe1b0, 2, { glow: 0xfff0c8, glowA: 0xfff3d8, glowDay: 0.35, colorA: 0xfff1c4 }),
+    // (bloom: the site's emissive luminance, see solidMaterial: its strips
+    // 0.76 x (0.5 + 1.2 night), the tube 0.76 x 1.8 night, bulbs 0.88 x
+    // (1 + 5 night), the pad's rim 0.62 x (0.15 + 3.5 night), the beacon 0.23 x 5)
+    // (tone a's strips and tube lit: the site's golden #f6e1b2, measured)
+    strip: solidMaterial(0xffe1b0, 2, { glow: 0xfff0c8, glowA: STRIP_LIT_A, glowDay: 0.35, colorA: 0xfff1c4, bloom: [0.38, 1.3] }),
     // (the light tube down the corner, under the title's 致: the 西柚 scheme's
     // rind yellow, as its strip lights; in the accent coral it read as part of the lettering)
-    tube: solidMaterial(0xffe7a6, 2, { glow: 0xfff1c4, glowDay: 0.2 }),
+    tube: solidMaterial(0xffe7a6, 2, { glow: 0xfff1c4, glowA: STRIP_LIT_A, glowDay: 0.2, bloom: [0, 1.375] }),
     trunk: solidMaterial(0x5a4334, 0, { colorA: 0x4a3530 }),
     lamp: solidMaterial(0x4d5763, 0, { colorA: 0x6f646b }),
-    bulb: solidMaterial(0xfff1d6, 2, { glow: 0xfff3d8, glowDay: 0.5 }),
+    bulb: solidMaterial(0xfff1d6, 2, { glow: 0xfff3d8, glowDay: 0.5, bloom: [0.88, 5.26] }),
     paper: solidMaterial(0xfbf8f2, 0, { side: THREE.DoubleSide }),
     // (the 其他 page's streamer: the accent, both sides)
-    ribbon: solidMaterial(0xf2545b, 2, { glow: 0xff8a7a, glowA: ACCENT_NIGHT_A, glowDay: 0.05, side: THREE.DoubleSide }),
+    ribbon: solidMaterial(0xf2545b, 2, { glow: 0xff8a7a, glowA: ACCENT_NIGHT_A, glowDay: 0.05, dayA: ACCENT_DAY_A, side: THREE.DoubleSide }),
     // (the debate page's: the clash point's plates, the stage's line, the LED bars, the bin's lid)
-    orange: solidMaterial(0xf2545b, 2, { glow: 0xff8a7a, glowA: ACCENT_NIGHT_A, glowDay: 0.05 }),
+    orange: solidMaterial(0xf2545b, 2, { glow: 0xff8a7a, glowA: ACCENT_NIGHT_A, glowDay: 0.05, dayA: ACCENT_DAY_A }),
     blind: solidMaterial(0xf1e6d4, 2, { glow: 0xffd2a0, glowA: 0xffc9b0, glowDay: 0 }),
-    beacon: solidMaterial(0x8a2a20, 2, { glow: 0xff4a30, glowDay: 0 }),
+    beacon: solidMaterial(0x8a2a20, 2, { glow: 0xff4a30, glowDay: 0, bloom: [0, 1.15] }),
     stone: solidMaterial(0x2a2420),
     gold: solidMaterial(0xe0ad55),
     bone: solidMaterial(0xece4d2),
-    padLight: solidMaterial(0xf3d79a, 2, { glow: 0xffd27a, glowDay: 0.2 }),
+    padLight: solidMaterial(0xf3d79a, 2, { glow: 0xffd27a, glowDay: 0.2, bloom: [0.09, 2.25] }),
     // (placeholders: the builder's own low-poly trees are swapped for painted ones, see WorldB.js)
     leaf: solidMaterial(0x3c6e57),
     // the 问答 page's frosted and lit panes (its low wing's maze relief)
