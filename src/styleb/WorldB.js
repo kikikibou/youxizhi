@@ -62,9 +62,23 @@ const OPTIONS = [
   ['wall', '墙面', [['tile', '方砖'], ['plain', '抹灰'], ['panel', '大板'], ['board', '木纹'], ['tie', '清水']]],
   ['detail', '草木', [['high', '多'], ['mid', '中'], ['low', '少']]],
   ['ink', '描线', [[true, '开'], [false, '关']]],
+  ['cloud', '云', [['site', '网站'], ['paint', '色块']]],
 ];
 const STORE = 'youxizhi-styleb';
-const defaultsB = (lowPower) => ({ tone: 'a', mood: 'mid', wall: 'plain', ink: true, detail: lowPower ? 'mid' : 'high' });
+
+/**
+ * Lettering drawn sharp (CRISP, as the site's) and in the site's colours:
+ * its colours are linear (setPalette) and the shader tone-maps them as the
+ * site's last pass does (TONE_A, typography.js), at its exposure (uToneExp).
+ */
+const crispA = (block) => {
+  block.crisp();
+  block.material.defines.TONE_A = '';
+  block.material.uniforms.uToneExp = U.uToneExp;
+  return block;
+};
+const linear = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+const defaultsB = (lowPower) => ({ tone: 'a', mood: 'mid', wall: 'plain', ink: true, cloud: 'site', detail: lowPower ? 'mid' : 'high' });
 function loadStyleB(lowPower) {
   const b = defaultsB(lowPower);
   try {
@@ -73,13 +87,14 @@ function loadStyleB(lowPower) {
   } catch {
     /* storage unavailable */
   }
-  // (for checking: ?tone= ?mood= ?wall= ?detail= ?ink=0, this visit only)
+  // (for checking: ?tone= ?mood= ?wall= ?detail= ?ink=0 ?cloud=paint, this visit only)
   const q = new URLSearchParams(location.search);
   if (q.get('tone') in TONES) b.tone = q.get('tone');
   if (q.get('mood') in MOODS) b.mood = q.get('mood');
   if (q.get('wall') in WALLS) b.wall = q.get('wall');
   if (q.get('detail') in DETAIL) b.detail = q.get('detail');
   if (q.get('ink') === '0') b.ink = false;
+  if (q.get('cloud') === 'paint' || q.get('cloud') === 'site') b.cloud = q.get('cloud');
   return b;
 }
 
@@ -340,6 +355,7 @@ export class World {
   setStyleB(patch = {}, persist = true) {
     Object.assign(this.b, patch);
     U.uWall.value = WALLS[this.b.wall] ?? 1;
+    U.uCloudPaint.value = this.b.cloud === 'paint' ? 1 : 0;
     this.post.ink = !!this.b.ink;
     const d = DETAIL[this.b.detail] || DETAIL.high;
     if (this.sun.shadow.mapSize.x !== d.shadow) {
@@ -366,11 +382,17 @@ export class World {
   }
 
   /**
-   * A colour scheme (palettes.js): the lettering's colours and the split's
-   * line. (The buildings, sky and ground keep the tone's own: paint.js.)
+   * A colour scheme (palettes.js): the lettering's colours, the clouds' and
+   * the split's line. (The buildings, sky and ground keep the tone's own:
+   * paint.js.) The lettering's and clouds' are linear, as on the site, and
+   * tone-mapped as there (crispA, sky.js).
    */
   setPalette(p) {
-    setTextColors(p);
+    setTextColors({ accent: linear(p.accent), ink: linear(p.ink), light: linear(p.light), cream: linear(p.cream) });
+    U.uCloudDayHi.value.fromArray(p.clouds.dayHi);
+    U.uCloudDayLo.value.fromArray(p.clouds.dayLo);
+    U.uCloudNightHi.value.fromArray(p.clouds.nightHi);
+    U.uCloudNightLo.value.fromArray(p.clouds.nightLo);
     this.post.mat.uniforms.uSplitCol.value.set(p.accent);
     this.palette = p;
   }
@@ -880,12 +902,12 @@ export class World {
     const aniso = this.renderer.capabilities.getMaxAnisotropy();
     for (const site of this.sites) {
       const cluster = buildCluster(site.sc.cluster, aniso);
-      cluster.blocks.forEach((b) => b.crisp());
+      cluster.blocks.forEach(crispA);
       site.group.add(cluster.group);
       site.cluster = cluster.group;
       site.texts.push(...cluster.blocks);
       for (const spec of site.sc.texts) {
-        const block = new TextBlock(spec, aniso).crisp();
+        const block = crispA(new TextBlock(spec, aniso));
         block.mesh.renderOrder = 3; // (facade lettering first, under the rest)
         site.group.add(block.mesh);
         site.texts.push(block);
@@ -897,7 +919,7 @@ export class World {
         if (!g) continue;
         const holder = new THREE.Group();
         const blocks = g.items.map((it) => {
-          const block = new TextBlock({ ...it, p: [it.at[0], 0, -it.at[1]], r: [-Math.PI / 2, 0, it.turn || 0] }, aniso).crisp();
+          const block = crispA(new TextBlock({ ...it, p: [it.at[0], 0, -it.at[1]], r: [-Math.PI / 2, 0, it.turn || 0] }, aniso));
           if (it.under) block.mesh.renderOrder = 5;
           holder.add(block.mesh);
           return block;
@@ -1426,6 +1448,7 @@ export class World {
 
     // the time of day; while it changes a soft haze swells over the bright parts
     this.applyTime(n);
+    U.uToneExp.value = THREE.MathUtils.lerp(1.08, 1.05, n); // (the site's exposure)
     this.post.mat.uniforms.uHaze.value = q.bloom ? Math.pow(Math.sin(Math.PI * n), 1.5) : 0;
 
     this.updateCamera(dt);

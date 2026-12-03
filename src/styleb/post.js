@@ -13,7 +13,8 @@ import { U } from './paint.js';
  *  - a watercolour finish: washes darken a little at their edges, pigment
  *    settles into the paper's tooth;
  *  - the lettering, drawn sharp at the screen's own resolution in a pass of
- *    its own (tText; as the site draws it, World.renderText), laid in over
+ *    its own (tText; as the site draws it, World.renderText; already in
+ *    the site's tone-mapped colours: crispA in WorldB.js), laid in over
  *    the lines;
  *  - the glow round the lamp's lens, a light grade and a soft vignette.
  */

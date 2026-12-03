@@ -2,6 +2,7 @@ import './cm.js';
 import * as THREE from 'three';
 import { U } from './paint.js';
 import { rng } from './textures.js';
+import { TONE_A_GLSL } from '../three/typography.js';
 
 /*
  * A painted sky: a deep blue that pales toward the horizon, laid in broad
@@ -32,11 +33,19 @@ uniform float uAloof;
 uniform vec3 uCloudHi;
 uniform vec3 uCloudMid;
 uniform vec3 uCloudSh;
+uniform vec3 uCloudDayHi;
+uniform vec3 uCloudDayLo;
+uniform vec3 uCloudNightHi;
+uniform vec3 uCloudNightLo;
+uniform float uToneExp;
+uniform float uCloudPaint;
 varying vec3 vDir;
+${TONE_A_GLSL}
+vec3 fromSRGB(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, vec3(lessThanEqual(c, vec3(0.04045)))); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // The site's clouds (src/three/sky.js): soft layers of value noise that
-// drift and change shape, here laid in two or three flat tones with a
-// brushed edge, so they sit in the painted picture.
+// drift and change shape. Drawn as the site draws them, in its colours; or
+// (uCloudPaint) laid in two or three flat tones with a brushed edge.
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
@@ -69,25 +78,47 @@ void main() {
   // the glow round the sun (none by night)
   float s = max(dot(d, uSunDir), 0.0);
   col += uSun * (pow(s, 18.0) * 0.22 + pow(s, 3.0) * 0.06) * (1.0 - smoothstep(0.22, 0.06, dot(uSkyTop, vec3(0.299, 0.587, 0.114))));
+  // detached: nearly one flat field of clear blue (its colour kept, the
+  // gradient and the brush in it flattened out), a little brighter
+  vec3 field = mix(uSkyMid, uSkyTop, 0.45) * 1.04 + 0.02;
+  float flatten = 0.7 * uAloof;
+  // (the site's clouds lie over it as they are)
+  if (uCloudPaint < 0.5) col = mix(col, field, flatten);
   float cover = 0.0;
   if (uLayer > 0.01 && e > 0.0) {
     vec2 uv = d.xz / (e + 0.18);
     vec2 w = vec2(0.022, 0.009) * uTime;
     float base = fbm(uv * 0.8 + w, 5);
-    float detail = fbm(uv * 1.6 + w * 1.9 + 7.3, 3);
-    float cl = base * 0.78 + detail * 0.32;
-    vec3 bb = texture2D(uBrush, uv * 0.9 + w).rgb;
-    // a brushed edge: the threshold wanders with the dabs
-    // (detached: only a few clouds left, their edges clean)
-    float dens = smoothstep(mix(0.47, 0.6, uAloof), mix(0.53, 0.62, uAloof), cl + (bb.g - 0.5) * 0.06 * (1.0 - uAloof)) * uLayer;
-    // lit from the sun's side: sample a step toward it; flat tones
-    float s = fbm(uv * 0.8 + w + uSunDir.xz * 0.06, 4) * 0.78 + detail * 0.32;
-    float shade = clamp(smoothstep(0.45, 0.8, s) - smoothstep(0.47, 0.66, cl) * 0.4 + (bb.r - 0.5) * 0.2, 0.0, 1.0);
-    vec3 cc = mix(uCloudHi, uCloudMid, smoothstep(0.32, 0.36, shade));
-    cc = mix(cc, uCloudSh, smoothstep(0.62, 0.66, shade));
     float fade = smoothstep(0.02, 0.22, e);
-    col = mix(col, cc, dens * fade);
-    cover = dens * fade;
+    if (uCloudPaint < 0.5) {
+      // as the site's (src/three/sky.js): soft edges, shaded smoothly toward
+      // the light, in the colour scheme's cloud colours (linear) brought out
+      // as its tone mapping does; laid over the sky in linear light, as there
+      float detail = fbm(uv * 1.6 + w * 1.9 + 7.3, 4);
+      float cl = base * 0.78 + detail * 0.32;
+      float dens = smoothstep(0.43, 0.68, cl) * uLayer;
+      float s = fbm(uv * 0.8 + w + vec2(0.05, 0.035), 4) * 0.78 + detail * 0.32;
+      float shade = clamp(smoothstep(0.42, 0.85, s) - smoothstep(0.43, 0.68, cl) * 0.35, 0.0, 1.0);
+      vec3 cd = mix(uCloudDayHi, uCloudDayLo, shade * 0.75);
+      vec3 cn = mix(uCloudNightHi, uCloudNightLo, shade * 0.85);
+      vec3 cc = toneA(mix(cd, cn, uNight), uToneExp);
+      col = toSRGB(mix(fromSRGB(col), fromSRGB(cc), dens * fade));
+      cover = dens * fade;
+    } else {
+      float detail = fbm(uv * 1.6 + w * 1.9 + 7.3, 3);
+      float cl = base * 0.78 + detail * 0.32;
+      vec3 bb = texture2D(uBrush, uv * 0.9 + w).rgb;
+      // a brushed edge: the threshold wanders with the dabs
+      // (detached: only a few clouds left, their edges clean)
+      float dens = smoothstep(mix(0.47, 0.6, uAloof), mix(0.53, 0.62, uAloof), cl + (bb.g - 0.5) * 0.06 * (1.0 - uAloof)) * uLayer;
+      // lit from the sun's side: sample a step toward it; flat tones
+      float s = fbm(uv * 0.8 + w + uSunDir.xz * 0.06, 4) * 0.78 + detail * 0.32;
+      float shade = clamp(smoothstep(0.45, 0.8, s) - smoothstep(0.47, 0.66, cl) * 0.4 + (bb.r - 0.5) * 0.2, 0.0, 1.0);
+      vec3 cc = mix(uCloudHi, uCloudMid, smoothstep(0.32, 0.36, shade));
+      cc = mix(cc, uCloudSh, smoothstep(0.62, 0.66, shade));
+      col = mix(col, cc, dens * fade);
+      cover = dens * fade;
+    }
   }
   // Stars, as on the site: steady, with only a slow, faint shimmer, hidden
   // behind the clouds; by night only (they follow how dark the sky is, not
@@ -100,10 +131,7 @@ void main() {
     star *= 0.85 + 0.15 * sin(uTime * (0.3 + r * 0.4) + r * 60.0);
     col += star * dark * (1.0 - cover) * smoothstep(0.02, 0.22, e) * 1.3;
   }
-  // detached: nearly one flat field of clear blue (its colour kept, the
-  // gradient and the brush in it flattened out), a little brighter
-  vec3 field = mix(uSkyMid, uSkyTop, 0.45) * 1.04 + 0.02;
-  col = mix(col, mix(col, field, 0.7), uAloof);
+  if (uCloudPaint > 0.5) col = mix(col, field, flatten);
   // under the horizon: the haze colour
   col = mix(uSkyHor, col, smoothstep(-0.05, 0.02, e));
   gl_FragColor = vec4(col, 1.0);

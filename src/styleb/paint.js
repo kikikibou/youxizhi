@@ -262,6 +262,16 @@ export const U = {
   uHalo: { value: new THREE.Color() },
   uLayer: { value: 0 }, // the site's soft cloud layers in the sky
   uPuffs: { value: 1 }, // the sample's cumulus
+  // Those layers as the site draws them: the colour scheme's cloud colours
+  // (linear: palettes.js clouds, set by WorldB.setPalette), brought out by
+  // its tone mapping at its exposure for the time of day (uToneExp, which
+  // the lettering's TONE_A shares); uCloudPaint 1: in flat painted tones.
+  uCloudDayHi: { value: new THREE.Vector3(1.03, 1.02, 1.01) },
+  uCloudDayLo: { value: new THREE.Vector3(0.78, 0.81, 0.91) },
+  uCloudNightHi: { value: new THREE.Vector3(0.86, 0.74, 0.84) },
+  uCloudNightLo: { value: new THREE.Vector3(0.2, 0.1, 0.2) },
+  uToneExp: { value: 1.08 },
+  uCloudPaint: { value: 0 },
   // The street lamp, lit at night: the top of its cone (x, y, z, radius)
   // and its radius on the ground; anything inside the cone catches its light.
   uLampTop: { value: new THREE.Vector4(6.5, 19.86, 13, 1.25) },
@@ -621,6 +631,11 @@ export function solidMaterial(color, kind = 0, { glow = 0xffffff, glowA = glow, 
 }
 
 /** The site's material keys (src/three/materials.js) in style B. */
+// Tone a's accent pieces (the lighthouse's bands, the home page's red parts,
+// the ribbon) by night: the site's lit accent (#ff4e5a glowing, tone-mapped:
+// a deep red, about #f35961), not a pale salmon.
+const ACCENT_NIGHT_A = 0xff5a64;
+
 export function buildingMaterials() {
   // (colorA: the 西柚 scheme's own: building #fbf2ea, its shade #f1e0d4,
   // concrete #d2bdb0, metal #7b6f75, warm rooms #f4a28c, strips #fff1c4, trunks #4a3530)
@@ -646,9 +661,9 @@ export function buildingMaterials() {
     bulb: solidMaterial(0xfff1d6, 2, { glow: 0xfff3d8, glowDay: 0.5 }),
     paper: solidMaterial(0xfbf8f2, 0, { side: THREE.DoubleSide }),
     // (the 其他 page's streamer: the accent, both sides)
-    ribbon: solidMaterial(0xf2545b, 2, { glow: 0xff8a7a, glowDay: 0.05, side: THREE.DoubleSide }),
+    ribbon: solidMaterial(0xf2545b, 2, { glow: 0xff8a7a, glowA: ACCENT_NIGHT_A, glowDay: 0.05, side: THREE.DoubleSide }),
     // (the debate page's: the clash point's plates, the stage's line, the LED bars, the bin's lid)
-    orange: solidMaterial(0xf2545b, 2, { glow: 0xff8a7a, glowDay: 0.05 }),
+    orange: solidMaterial(0xf2545b, 2, { glow: 0xff8a7a, glowA: ACCENT_NIGHT_A, glowDay: 0.05 }),
     blind: solidMaterial(0xf1e6d4, 2, { glow: 0xffd2a0, glowA: 0xffc9b0, glowDay: 0 }),
     beacon: solidMaterial(0x8a2a20, 2, { glow: 0xff4a30, glowDay: 0 }),
     stone: solidMaterial(0x2a2420),
