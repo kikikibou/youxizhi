@@ -11,9 +11,9 @@ import { TONE_A_GLSL } from '../three/typography.js';
  *    shape) the picture shows the other time of day, rendered in a second
  *    pass limited to the cone's box on screen (as the live site does it);
  *  - ink lines found from a normal + depth pass (outlined surfaces write
- *    alpha 1, leaves and grass 0.5 = "no ink here", the sky 0), drawn a
- *    little wobbly and broken, in a graphite grey, like pencil under a wash
- *    (INK_FRAG, a pass of its own at the picture's size); their steps then
+ *    alpha 1, leaves and grass 0.5 = "no ink here", the sky 0), in a
+ *    graphite grey, like pencil under a wash (INK_FRAG, a pass of its own
+ *    at the picture's size); their steps then
  *    smoothed along the line (FXAA: the normal pass isn't multisampled, so
  *    a line keeps to the pixel grid, and its steps crawl as the camera moves);
  *  - a watercolour finish: washes darken a little at their edges, pigment
@@ -119,17 +119,21 @@ uniform vec2 uRes;
 uniform float uNear;
 uniform float uFar;
 uniform float uLine;    // line width in pixels
+uniform vec2 uTan;      // the camera's tan(half the field of view), across and up
 uniform float uInk;     // 0 = no lines
 uniform float uBeam;    // 0 = no beam
 uniform float uWet;
 uniform float uAloof;
 varying vec2 vUv;
 
-float viewZ(vec2 uv) {
-  float d = texture2D(tDepth, uv).r * 2.0 - 1.0;
+float viewZ(ivec2 q) {
+  float d = texelFetch(tDepth, q, 0).r * 2.0 - 1.0;
   return (2.0 * uNear * uFar) / (uFar + uNear - d * (uFar - uNear));
 }
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+// two normals of the same face
+float same(vec3 a, vec3 b) { return 1.0 - smoothstep(0.1, 0.25, 1.0 - dot(a, b)); }
+vec3 normalAt(ivec2 q) { return normalize(texelFetch(tNormal, clamp(q, ivec2(0), ivec2(uRes) - 1), 0).xyz * 2.0 - 1.0); }
 vec3 picture(vec2 uv) {
   vec3 c = texture2D(tColor, uv).rgb;
   if (uBeam > 0.0) c = mix(c, texture2D(tOther, uv).rgb, clamp(texture2D(tMask, uv).r, 0.0, 1.0) * uBeam);
@@ -152,43 +156,80 @@ void main() {
   }
 
   if (uInk > 0.0) {
-    // the pencil wobbles a little along its line
-    vec3 wob = texture2D(uBrush, vUv * uRes / 900.0).rgb;
-    // (read half a pixel over: each read blends four pixels, so a line's
-    // edge comes out graded, not stepped)
-    vec2 uv = vUv + (wob.rg - 0.5) * px * 1.4 * (1.0 - uAloof) + px * 0.5;
-    vec4 nC = texture2D(tNormal, uv);
+    // Read pixel by pixel (this pass is drawn at the normal pass's size), at
+    // whole-pixel offsets: whether an edge is found must not depend on where
+    // it falls inside a pixel, or a line near the threshold comes out dotted
+    // and the dots crawl as the camera moves. (Lines used to wobble and break
+    // by a brush texture fixed to the screen: the same crawl; gone. The
+    // finishing pass smooths the lines' steps, FXAA.)
+    // Thin things: a face only a pixel wide here and there (a column's side
+    // seen almost edge-on, a rail's underside) came and went as the camera
+    // moved, and the line where it meets the next face with it, in dashes.
+    // So a crease is drawn by how wide its faces are (none for a face a
+    // pixel wide, half for two, whole from three; a strip whose width wavers
+    // gives a line that wavers a little in weight, not one that comes and
+    // goes), and fades as its faces turn edge-on; thin parts keep their
+    // outline from the step in depth, which doesn't break up.
+    ivec2 P = ivec2(gl_FragCoord.xy);
+    vec3 ray = normalize(vec3(((vec2(P) + 0.5) / uRes * 2.0 - 1.0) * uTan, -1.0));
+    ivec2 hiP = ivec2(uRes) - 1;
+    vec4 nC = texelFetch(tNormal, P, 0);
     float e = 0.0;
     if (nC.a > 0.6) {
-      float zC = viewZ(uv);
-      vec3 n0 = nC.xyz * 2.0 - 1.0;
-      float w = uLine;
-      vec2 offs[8];
-      offs[0] = vec2(w, 0.0); offs[1] = vec2(-w, 0.0); offs[2] = vec2(0.0, w); offs[3] = vec2(0.0, -w);
-      offs[4] = vec2(w, w) * 0.7; offs[5] = vec2(-w, w) * 0.7; offs[6] = vec2(w, -w) * 0.7; offs[7] = vec2(-w, -w) * 0.7;
+      float zC = viewZ(P);
+      float wC = 1.0 / zC;
+      vec3 n0 = normalize(nC.xyz * 2.0 - 1.0);
+      int k = max(1, int(uLine + 0.5));
+      ivec2 dirs[8];
+      dirs[0] = ivec2(k, 0); dirs[1] = ivec2(0, k); dirs[2] = ivec2(k, k); dirs[3] = ivec2(k, -k);
+      dirs[4] = -dirs[0]; dirs[5] = -dirs[1]; dirs[6] = -dirs[2]; dirs[7] = -dirs[3];
+      // the eight neighbours (a: 1 outlined, 0.5 leaves, 0 sky) and how far
+      // each is (1/depth)
+      vec4 N1[8];
+      float W1[8];
       for (int i = 0; i < 8; i++) {
-        vec2 q = uv + offs[i] * px;
-        vec4 nN = texture2D(tNormal, q);
+        ivec2 q = clamp(P + dirs[i], ivec2(0), hiP);
+        N1[i] = texelFetch(tNormal, q, 0);
+        N1[i].xyz = normalize(N1[i].xyz * 2.0 - 1.0);
+        W1[i] = N1[i].a > 0.6 ? 1.0 / viewZ(q) : wC; // (not outlined: taken as flat)
+      }
+      for (int i = 0; i < 8; i++) {
+        vec4 nN = N1[i];
         if (nN.a < 0.4) {
-          e = max(e, 1.0 - nN.a * 2.0); // against the sky (an edge pixel half sky: half a line)
+          e = 1.0; // against the sky
         } else if (nN.a > 0.6) {
-          vec3 n1 = nN.xyz * 2.0 - 1.0;
-          float zN = viewZ(q);
-          e = max(e, smoothstep(0.2, 0.45, 1.0 - dot(n0, n1)));
-          e = max(e, smoothstep(0.012, 0.03, (zN - zC) / zC));
+          int j = (i + 4) % 8; // the other side
+          if (i % 4 < 2) {
+            // (creases along the axes only; how wide the faces are is read
+            // only where there is one: few pixels)
+            vec3 n1 = nN.xyz;
+            float seen = min(abs(dot(n0, ray)), abs(dot(n1, ray)));
+            float c = smoothstep(0.2, 0.45, 1.0 - dot(n0, n1)) * smoothstep(0.1, 0.25, seen);
+            if (c > e) {
+              ivec2 d = dirs[i];
+              float wide = same(n1, normalAt(P + 2 * d)) * (0.5 + 0.5 * same(n1, normalAt(P + 3 * d))) *
+                           same(n0, N1[j].xyz) * (0.5 + 0.5 * same(n0, normalAt(P - 2 * d)));
+              e = max(e, c * wide);
+            }
+          }
+          // depth: the neighbour farther than the surface here would put it,
+          // by a fraction of a percent (enough for a column standing proud
+          // of its glass). (1/depth runs straight across a flat face on
+          // screen, so it is foretold from the pixel on the other side: a
+          // face seen edge-on, the ground or the sea far off, isn't taken for
+          // an edge)
+          e = max(e, smoothstep(0.004, 0.01, ((2.0 * wC - W1[j]) - W1[i]) / wC));
         }
       }
-      // thinner and fainter far off; broken here and there like a pencil line
+      // fainter far off
       e *= 1.0 - smoothstep(90.0, 320.0, zC);
-      float brk = texture2D(uBrush, vUv * uRes / 2600.0 + 0.41).g;
-      e *= mix(0.6 + 0.4 * smoothstep(0.3, 0.6, brk), 1.0, uAloof);
     }
     // graphite: the local colour, darkened and greyed
     // a light graphite line, a little of the local colour darkened (lighter
     // still, and colder, when detached)
     vec3 ink = mix(col * vec3(0.5, 0.46, 0.49), vec3(0.42, 0.41, 0.43), 0.3);
     ink = mix(ink, col * vec3(0.6, 0.63, 0.68), uAloof * 0.5);
-    col = mix(col, ink, e * mix(0.4, 0.34, uAloof) * uInk);
+    col = mix(col, ink, e * mix(0.34, 0.3, uAloof) * uInk);
   }
   gl_FragColor = vec4(col, 1.0);
 }
@@ -365,6 +406,7 @@ export class Post {
         uNear: { value: 0.1 },
         uFar: { value: 1000 },
         uLine: { value: 1 },
+        uTan: { value: new THREE.Vector2(1, 1) },
         uInk: { value: 1 },
         uBeam: { value: 0 },
         uWet: { value: 1 },
@@ -510,8 +552,8 @@ export class Post {
 
   /**
    * The normal + depth target for the lines. (Not multisampled: that cost
-   * as much as the rest of the lines; their edges are smoothed in the shader
-   * instead, by reading it between pixels, see FRAG.)
+   * as much as the rest of the lines; their steps are smoothed afterwards
+   * instead, see FRAG's fxaa.)
    */
   makeNormal() {
     const rt = new THREE.WebGLRenderTarget(2, 2, { depthTexture: new THREE.DepthTexture(2, 2) });
@@ -658,6 +700,7 @@ export class Post {
     }
     k.uNear.value = camera.near;
     k.uFar.value = camera.far;
+    k.uTan.value.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]);
     k.uInk.value = u.uFxaa.value = this.ink ? 1 : 0;
     // the washes and lines (no clearing: the quad covers it all)
     const autoClear = r.autoClear;

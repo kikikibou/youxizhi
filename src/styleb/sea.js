@@ -72,6 +72,9 @@ export function createSea() {
   geo.rotateX(-Math.PI / 2);
   geo.translate(0, 0.04, SEA.quay - SEA.depth / 2);
   const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: U });
+  // (in the lines' normal pass as itself: left out, the lines were found on
+  // the ground under it, seen edge-on, and drawn over the water)
+  mat.userData.outline = true;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
   return mesh;
