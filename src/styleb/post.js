@@ -12,7 +12,10 @@ import { TONE_A_GLSL } from '../three/typography.js';
  *    pass limited to the cone's box on screen (as the live site does it);
  *  - ink lines found from a normal + depth pass (outlined surfaces write
  *    alpha 1, leaves and grass 0.5 = "no ink here", the sky 0), drawn a
- *    little wobbly and broken, in a graphite grey, like pencil under a wash;
+ *    little wobbly and broken, in a graphite grey, like pencil under a wash
+ *    (INK_FRAG, a pass of its own at the picture's size); their steps then
+ *    smoothed along the line (FXAA: the normal pass isn't multisampled, so
+ *    a line keeps to the pixel grid, and its steps crawl as the camera moves);
  *  - a watercolour finish: washes darken a little at their edges, pigment
  *    settles into the paper's tooth;
  *  - the lettering, drawn sharp at the screen's own resolution in a pass of
@@ -105,13 +108,12 @@ varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `;
 
-const FRAG = /* glsl */ `
+const INK_FRAG = /* glsl */ `
 uniform sampler2D tColor;
 uniform sampler2D tOther;
 uniform sampler2D tMask;
 uniform sampler2D tNormal;
 uniform sampler2D tDepth;
-uniform sampler2D tText;  // the lettering, premultiplied, at the screen's resolution
 uniform sampler2D uBrush;
 uniform vec2 uRes;
 uniform float uNear;
@@ -119,20 +121,8 @@ uniform float uFar;
 uniform float uLine;    // line width in pixels
 uniform float uInk;     // 0 = no lines
 uniform float uBeam;    // 0 = no beam
-uniform vec2 uGlowPos;  // the lamp's lens on screen (px)
-uniform float uGlowR;
-uniform vec3 uGlowCol;
-uniform float uGlowK;
 uniform float uWet;
 uniform float uAloof;
-uniform sampler2D tBloom; // the site's glow (linear light), see Post.renderBloom
-uniform float uBloom;
-uniform float uToneExp;
-uniform float uSplitOn;   // the debate page's split line, drawn over the picture
-uniform vec2 uSplitO;     // a point on it (aspect NDC)
-uniform vec2 uSplitD;     // its direction
-uniform vec3 uSplitCol;
-uniform float uPaper;     // 0: no paper grain or vignette (the site's 颗粒/暗角 switch)
 varying vec2 vUv;
 
 float viewZ(vec2 uv) {
@@ -140,9 +130,6 @@ float viewZ(vec2 uv) {
   return (2.0 * uNear * uFar) / (uFar + uNear - d * (uFar - uNear));
 }
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-vec3 toLin(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, vec3(lessThanEqual(c, vec3(0.04045)))); }
-${TONE_A_GLSL}
-${UNTONE_GLSL}
 vec3 picture(vec2 uv) {
   vec3 c = texture2D(tColor, uv).rgb;
   if (uBeam > 0.0) c = mix(c, texture2D(tOther, uv).rgb, clamp(texture2D(tMask, uv).r, 0.0, 1.0) * uBeam);
@@ -203,6 +190,109 @@ void main() {
     ink = mix(ink, col * vec3(0.6, 0.63, 0.68), uAloof * 0.5);
     col = mix(col, ink, e * mix(0.4, 0.34, uAloof) * uInk);
   }
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+const FRAG = /* glsl */ `
+uniform sampler2D tInked; // INK_FRAG's picture (at its own size, uRes)
+uniform sampler2D tMask;
+uniform sampler2D tText;  // the lettering, premultiplied, at the screen's resolution
+uniform sampler2D uBrush;
+uniform vec2 uRes;
+uniform float uFxaa;    // 1: smooth the lines' steps
+uniform float uBeam;    // 0 = no beam
+uniform vec2 uGlowPos;  // the lamp's lens on screen (px)
+uniform float uGlowR;
+uniform vec3 uGlowCol;
+uniform float uGlowK;
+uniform float uWet;
+uniform float uAloof;
+uniform sampler2D tBloom; // the site's glow (linear light), see Post.renderBloom
+uniform float uBloom;
+uniform float uToneExp;
+uniform float uSplitOn;   // the debate page's split line, drawn over the picture
+uniform vec2 uSplitO;     // a point on it (aspect NDC)
+uniform vec2 uSplitD;     // its direction
+uniform vec3 uSplitCol;
+uniform float uPaper;     // 0: no paper grain or vignette (the site's 颗粒/暗角 switch)
+varying vec2 vUv;
+
+float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+${TONE_A_GLSL}
+${UNTONE_GLSL}
+
+// The lines' steps smoothed along the line: FXAA (NVIDIA's, as three's
+// FXAAShader has it), its thresholds a little higher so the brushwork is
+// left alone and only lines, outlines and shadow edges are touched.
+const float FX_STEP[5] = float[5](1.5, 2.0, 2.0, 2.0, 4.0);
+float fxL(vec2 uv) { return lum(texture2D(tInked, uv).rgb); }
+vec3 fxaa(vec2 uv, vec2 t) {
+  vec3 mC = texture2D(tInked, uv).rgb;
+  float m = lum(mC);
+  float n = fxL(uv + vec2(0.0, t.y));
+  float s = fxL(uv - vec2(0.0, t.y));
+  float e = fxL(uv + vec2(t.x, 0.0));
+  float w = fxL(uv - vec2(t.x, 0.0));
+  float hi = max(max(max(n, e), max(s, w)), m);
+  float con = hi - min(min(min(n, e), min(s, w)), m);
+  if (con < max(0.0625, 0.125 * hi)) return mC;
+  float ne = fxL(uv + t);
+  float nw = fxL(uv + vec2(-t.x, t.y));
+  float se = fxL(uv + vec2(t.x, -t.y));
+  float sw = fxL(uv - t);
+  // a pixel standing out from all round it (a thin line's own): blended a little
+  float f = smoothstep(0.0, 1.0, clamp(abs((2.0 * (n + e + s + w) + ne + nw + se + sw) / 12.0 - m) / con, 0.0, 1.0));
+  float pixBlend = f * f * 0.5;
+  // the edge's direction, and which side of this pixel it runs
+  bool isH = abs(n + s - 2.0 * m) * 2.0 + abs(ne + se - 2.0 * e) + abs(nw + sw - 2.0 * w) >=
+             abs(e + w - 2.0 * m) * 2.0 + abs(ne + nw - 2.0 * n) + abs(se + sw - 2.0 * s);
+  float pL = isH ? n : e;
+  float nL = isH ? s : w;
+  float st = isH ? t.y : t.x;
+  float opp = pL;
+  float grad = abs(pL - m);
+  if (abs(pL - m) < abs(nL - m)) {
+    st = -st;
+    opp = nL;
+    grad = abs(nL - m);
+  }
+  // walk along it both ways to where it ends
+  vec2 uvE = uv + (isH ? vec2(0.0, st) : vec2(st, 0.0)) * 0.5;
+  vec2 es = isH ? vec2(t.x, 0.0) : vec2(0.0, t.y);
+  float eL = (m + opp) * 0.5;
+  float gT = grad * 0.25;
+  vec2 pUv = uvE + es;
+  vec2 nUv = uvE - es;
+  float pD = fxL(pUv) - eL;
+  float nD = fxL(nUv) - eL;
+  bool pEnd = abs(pD) >= gT;
+  bool nEnd = abs(nD) >= gT;
+  for (int i = 0; i < 5; i++) {
+    if (pEnd && nEnd) break;
+    if (!pEnd) {
+      pUv += es * FX_STEP[i];
+      pD = fxL(pUv) - eL;
+      pEnd = abs(pD) >= gT;
+    }
+    if (!nEnd) {
+      nUv -= es * FX_STEP[i];
+      nD = fxL(nUv) - eL;
+      nEnd = abs(nD) >= gT;
+    }
+  }
+  if (!pEnd) pUv += es * 8.0;
+  if (!nEnd) nUv -= es * 8.0;
+  float pDist = isH ? pUv.x - uv.x : pUv.y - uv.y;
+  float nDist = isH ? uv.x - nUv.x : uv.y - nUv.y;
+  bool toward = (pDist <= nDist ? pD : nD) >= 0.0;
+  float edgeBlend = toward == (m - eL >= 0.0) ? 0.0 : 0.5 - min(pDist, nDist) / (pDist + nDist);
+  float b = max(pixBlend, edgeBlend);
+  return texture2D(tInked, uv + (isH ? vec2(0.0, st) : vec2(st, 0.0)) * b).rgb;
+}
+
+void main() {
+  vec3 col = uFxaa > 0.5 ? fxaa(vUv, 1.0 / uRes) : texture2D(tInked, vUv).rgb;
 
   // the site's glow, added as the site adds it: in linear light, before its
   // tone curve (so a light's own bright face doesn't burn out to white: what
@@ -259,22 +349,41 @@ export class Post {
     this.mask = new THREE.WebGLRenderTarget(2, 2, { samples, depthBuffer: false });
     this.normal = this.makeNormal();
     this.normalMat = new THREE.MeshNormalMaterial();
-    this.mat = new THREE.ShaderMaterial({
+    // the picture with its washes and lines, at its own size (INK_FRAG)
+    this.inked = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false, type: THREE.UnsignedByteType });
+    this.inkMat = new THREE.ShaderMaterial({
       vertexShader: VERT,
-      fragmentShader: FRAG,
+      fragmentShader: INK_FRAG,
       uniforms: {
         tColor: { value: this.color.texture },
         tOther: { value: this.other.texture },
         tMask: { value: this.mask.texture },
         tNormal: { value: this.normal.texture },
         tDepth: { value: this.normal.depthTexture },
-        tText: { value: null },
         uBrush: U.uBrush,
         uRes: { value: new THREE.Vector2(2, 2) },
         uNear: { value: 0.1 },
         uFar: { value: 1000 },
         uLine: { value: 1 },
         uInk: { value: 1 },
+        uBeam: { value: 0 },
+        uWet: { value: 1 },
+        uAloof: U.uAloof,
+      },
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.inkQuad = new FullScreenQuad(this.inkMat);
+    this.mat = new THREE.ShaderMaterial({
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      uniforms: {
+        tInked: { value: this.inked.texture },
+        tMask: { value: this.mask.texture },
+        tText: { value: null },
+        uBrush: U.uBrush,
+        uRes: { value: new THREE.Vector2(2, 2) },
+        uFxaa: { value: 1 },
         uBeam: { value: 0 },
         uGlowPos: { value: new THREE.Vector2() },
         uGlowR: { value: 10 },
@@ -422,18 +531,18 @@ export class Post {
       this.mask = new THREE.WebGLRenderTarget(w, h, { samples, depthBuffer: false });
       this.other.resolveDepthBuffer = this.mask.resolveDepthBuffer = false;
       this.masked = true; // (a fresh target: cleared on the next frame without a reveal)
-      this.mat.uniforms.tColor.value = this.color.texture;
-      this.mat.uniforms.tOther.value = this.other.texture;
-      this.mat.uniforms.tMask.value = this.mask.texture;
+      this.inkMat.uniforms.tColor.value = this.color.texture;
+      this.inkMat.uniforms.tOther.value = this.other.texture;
+      this.inkMat.uniforms.tMask.value = this.mat.uniforms.tMask.value = this.mask.texture;
     }
-    for (const rt of [this.color, this.other, this.mask, this.normal]) rt.setSize(w, h);
+    for (const rt of [this.color, this.other, this.mask, this.normal, this.inked]) rt.setSize(w, h);
     this.bloom.setSize(w, h);
     this.brightMat.uniforms.uNormalRes.value.set(w, h);
     this.size.set(w, h);
     this.mat.uniforms.uRes.value.set(w, h);
-    // about a pixel and a half at 1080 lines, never thinner than one pixel
+    this.inkMat.uniforms.uRes.value.set(w, h);
     // (fine: about a pixel at 1080 lines, never under one)
-    this.mat.uniforms.uLine.value = Math.max(1, Math.min(w, h) / 1100);
+    this.inkMat.uniforms.uLine.value = Math.max(1, Math.min(w, h) / 1100);
   }
 
   /**
@@ -481,7 +590,8 @@ export class Post {
   render(scene, camera, beam = null, before = null) {
     const r = this.renderer;
     const u = this.mat.uniforms;
-    u.uBeam.value = 0;
+    const k = this.inkMat.uniforms;
+    u.uBeam.value = k.uBeam.value = 0;
     const on = beam && beam.box;
     if (!on && this.masked) this.clearMask();
     if (on) {
@@ -512,7 +622,7 @@ export class Post {
       this.other.scissorTest = false;
       r.shadowMap.autoUpdate = auto;
       beam.main();
-      u.uBeam.value = 1;
+      u.uBeam.value = k.uBeam.value = 1;
     }
 
     // (the lights' brightness for the glow rides in the normal pass: drawn
@@ -546,9 +656,15 @@ export class Post {
       for (const [o, m] of this.swap) o.material = m;
       for (const o of hidden) o.visible = true;
     }
-    u.uNear.value = camera.near;
-    u.uFar.value = camera.far;
-    u.uInk.value = this.ink ? 1 : 0;
+    k.uNear.value = camera.near;
+    k.uFar.value = camera.far;
+    k.uInk.value = u.uFxaa.value = this.ink ? 1 : 0;
+    // the washes and lines (no clearing: the quad covers it all)
+    const autoClear = r.autoClear;
+    r.autoClear = false;
+    r.setRenderTarget(this.inked);
+    this.inkQuad.render(r);
+    r.autoClear = autoClear;
     before?.();
     // (after the lettering's own pass: the glow's source has it laid in)
     if (this.bloomOn) this.renderBloom();

@@ -105,7 +105,10 @@ export const paletteById = (id) => PALETTES.find((p) => p.id === id) || PALETTES
 /** The scheme this device should start with (?palette=…, then the saved choice). */
 export function initialPaletteId() {
   try {
-    return new URLSearchParams(location.search).get('palette') || localStorage.getItem('youxizhi-palette') || DEFAULT_PALETTE;
+    // (a scheme picked in debug mode is kept for debug mode: the plain address shows the default)
+    const q = new URLSearchParams(location.search);
+    const debug = q.has('debug') && q.get('debug') !== '0';
+    return q.get('palette') || (debug && localStorage.getItem('youxizhi-palette')) || DEFAULT_PALETTE;
   } catch {
     return DEFAULT_PALETTE;
   }

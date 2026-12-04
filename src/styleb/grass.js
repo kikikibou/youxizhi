@@ -45,11 +45,9 @@ void main() {
   // lawn: patches of lighter and darker green laid with a broad brush
   vec3 lawn = uGround * (0.86 + 0.26 * br2.g) * (0.94 + 0.12 * br.r);
   lawn = mix(lawn, uGrassRoot, smoothstep(0.6, 0.75, br2.r) * 0.35);
-  // the paved forecourt: big slabs, joints drawn in a darker line
-  vec2 slab = p.xz / vec2(3.0, 1.5);
-  vec2 f = abs(fract(slab) - 0.5);
-  float joint = 1.0 - smoothstep(0.46, 0.49, max(f.x, f.y));
-  vec3 pave = uPaving * (0.94 + 0.1 * br.r) * mix(0.82, 1.0, joint);
+  // the paved forecourt: one even wash, a little mottled (no slab joints:
+  // they read as a grid over the ground)
+  vec3 pave = uPaving * (0.94 + 0.1 * br.r);
   float rr = length(p.xz) + (br2.g - 0.5) * 1.6 + (br.g - 0.5) * 0.5;
   // (the lawn in the plaza's middle; paving from its rim outward, as the site's ground)
   float onPave = smoothstep(uPaveR - 0.15, uPaveR + 0.15, rr);

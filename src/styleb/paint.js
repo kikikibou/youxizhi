@@ -9,6 +9,20 @@ import * as THREE from 'three';
  * wandering with the brush strokes, as a background painter would lay it.
  */
 
+// Cast shadows: three's soft shadows take five samples in a ring turned by
+// a different angle at every pixel (a noise meant to blur away), and
+// lightAmount draws our shadow edges sharp, which made that noise a field of
+// dots along every edge and over faces half in shadow. Here: four samples in
+// a fixed square instead (even, so a thin thing's shadow comes out an even
+// stripe, not teeth), one fewer than three's. (Only style B loads this.)
+{
+  const chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
+  const ring = /float phi = interleavedGradientNoise\( gl_FragCoord\.xy \) \* PI2;\s*shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( 0, 5, phi \)[\s\S]*?\) \* 0\.2;/;
+  const square = ['-0.5, -0.5', '0.5, -0.5', '-0.5, 0.5', '0.5, 0.5'].map((o) => `texture( shadowMap, vec3( shadowCoord.xy + vec2( ${o} ) * radius, shadowCoord.z ) )`);
+  if (ring.test(chunk)) THREE.ShaderChunk.shadowmap_pars_fragment = chunk.replace(ring, `shadow = ( ${square.join(' + ')} ) * 0.25;`);
+  else console.warn('styleb: three\'s shadow sampling changed; shadows keep its noise');
+}
+
 const c = (hex) => new THREE.Color(hex);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
 
@@ -370,7 +384,7 @@ float lightAmount(vec3 n, float shadow, vec3 br) {
   float ndl = dot(n, uSunDir);
   float wob = 1.0 - uAloof; // (detached: edges as cut with a knife)
   float lit = smoothstep(-0.03, mix(0.05, 0.0, uAloof), ndl + (br.r - 0.5) * 0.16 * wob);
-  float castSh = smoothstep(mix(0.38, 0.48, uAloof), mix(0.62, 0.52, uAloof), shadow + (br.g - 0.5) * 0.55 * wob);
+  float castSh = smoothstep(mix(0.38, 0.48, uAloof), mix(0.62, 0.52, uAloof), shadow + (br.g - 0.5) * 0.28 * wob);
   castSh = mix(1.0, castSh, uShadowK);
   return min(lit, castSh);
 }
@@ -572,7 +586,9 @@ void main() {
   float d = f.x - f.y * 0.55 + 0.275; // across a diagonal stroke
   float c0 = 0.2 + 0.6 * h2;
   float w0 = 0.05 + 0.1 * fract(h1 * 7.3);
-  float aa = fwidth(d) * 1.2;
+  // (measured on the line before it wraps pane by pane: d's own jump at a
+  // pane's edge made a pixel-wide bright crack down the glass)
+  float aa = fwidth(q.x / 2.4 - q.y * (0.55 / 3.6)) * 1.2;
   float stroke = smoothstep(w0 + aa, w0, abs(d - c0)) * step(0.5, h1);
   float thin = smoothstep(0.022 + aa, 0.022, abs(d - c0 - w0 - 0.07)) * step(0.72, h1);
   // (a stroke fades toward the pane's lower edge, as a reflection does)

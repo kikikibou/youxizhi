@@ -1,34 +1,28 @@
 /**
  * Which look the town is drawn in: 'a' (World.js, the site's own) or 'b'
  * (styleb/WorldB.js: hand-painted, on trial). Chosen by main.js before app.js
- * loads, which builds `World`. Visitors see A; ?style=b switches this device
- * to B (remembered), ?style=a back; the debug panel has the switch too.
+ * loads, which builds `World`. Visitors see A; B only with ?style=b in the
+ * address (this visit only: nothing is kept, so the plain address always
+ * shows what visitors see); the debug panel has the switch too.
  */
 export const STYLE = { id: 'a', World: null };
 
 export const STYLE_KEY = 'youxizhi-style';
 
-/** The look asked for: the address first (and remembered), else what this device keeps. */
+/** The look asked for in the address. */
 export function pickStyle() {
-  const q = new URLSearchParams(location.search).get('style');
   try {
-    if (q === 'a') localStorage.removeItem(STYLE_KEY);
-    else if (q === 'b') localStorage.setItem(STYLE_KEY, 'b');
-    return localStorage.getItem(STYLE_KEY) === 'b' ? 'b' : 'a';
+    localStorage.removeItem(STYLE_KEY); // (B used to be remembered on the device: no longer)
   } catch {
-    return q === 'b' ? 'b' : 'a';
+    /* storage unavailable */
   }
+  return new URLSearchParams(location.search).get('style') === 'b' ? 'b' : 'a';
 }
 
-/** Switch this device to a look and load the site again in it. */
+/** Load the site again in the other look (the address carries it). */
 export function switchStyle(id) {
-  try {
-    if (id === 'b') localStorage.setItem(STYLE_KEY, 'b');
-    else localStorage.removeItem(STYLE_KEY);
-  } catch {
-    /* storage unavailable: the address carries it */
-  }
   const url = new URL(location.href);
-  url.searchParams.set('style', id);
+  if (id === 'b') url.searchParams.set('style', 'b');
+  else url.searchParams.delete('style');
   location.replace(url.href);
 }
