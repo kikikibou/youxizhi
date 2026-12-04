@@ -20,13 +20,14 @@ import { createSea } from './sea.js';
 
 /*
  * Style B: the town in a hand-painted look (pencil lines under a watercolour
- * wash), on trial. The same world as World.js (style A) seen through the
- * same doors: app.js and debug.js drive it by the same members (views,
- * flights, close-ups, the leavings' dive, day and night, the 画质 menu's
- * resolution, "auto", the debug panel's switches), so all the site's own
- * behaviour stays as it is. Chosen in main.js: ?style=b (remembered on this
- * device), ?style=a back. Its own options (tone, manner, walls, lines,
- * detail) are the debug panel's, kept on this device (STORE).
+ * wash), the site's look since 2026-12-05. The same world as World.js
+ * (style A, the earlier look) seen through the same doors: app.js and
+ * debug.js drive it by the same members (views, flights, close-ups, the
+ * leavings' dive, day and night, the 画质 menu's resolution, "auto", the
+ * debug panel's switches), so all the site's own behaviour stays as it is.
+ * Chosen in main.js (style.js): B unless the address says ?style=a. Its own
+ * options (tone, manner, walls, lines, detail) are the debug panel's, kept
+ * on this device (STORE), applied only with ?debug.
  *
  * Colours are display values: THREE.ColorManagement is off (cm.js) and the
  * renderer writes them as they are (main.js loads cm.js before anything
@@ -81,14 +82,17 @@ const linear = (hex) => new THREE.Color(hex).convertSRGBToLinear();
 const defaultsB = (lowPower) => ({ tone: 'a', mood: 'mid', wall: 'plain', ink: true, cloud: 'site', detail: lowPower ? 'mid' : 'high' });
 function loadStyleB(lowPower) {
   const b = defaultsB(lowPower);
+  const q = new URLSearchParams(location.search);
+  // (what the debug panel chose applies in debug mode only, as its other
+  // switches do (app.js): the plain address always shows what visitors see)
+  const debug = q.get('debug') !== null && q.get('debug') !== '0';
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
+    const saved = debug ? JSON.parse(localStorage.getItem(STORE) || '{}') : {};
     for (const [k, , opts] of OPTIONS) if (opts.some(([v]) => v === saved?.[k])) b[k] = saved[k];
   } catch {
     /* storage unavailable */
   }
   // (for checking: ?tone= ?mood= ?wall= ?detail= ?ink=0 ?cloud=paint, this visit only)
-  const q = new URLSearchParams(location.search);
   if (q.get('tone') in TONES) b.tone = q.get('tone');
   if (q.get('mood') in MOODS) b.mood = q.get('mood');
   if (q.get('wall') in WALLS) b.wall = q.get('wall');
