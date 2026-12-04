@@ -393,6 +393,13 @@ export class World {
     U.uCloudDayLo.value.fromArray(p.clouds.dayLo);
     U.uCloudNightHi.value.fromArray(p.clouds.nightHi);
     U.uCloudNightLo.value.fromArray(p.clouds.nightLo);
+    // the site's lights by night (World.applyTime at night: hemisphere 0.55,
+    // moon 0.35, spotlight 260), for tone a's walls (paint.js siteNight)
+    const l = p.lights;
+    U.uHemiSkyA.value.copy(linear(l.hemiNight)).multiplyScalar(0.55);
+    U.uHemiGroundA.value.copy(linear(l.groundNight)).multiplyScalar(0.55);
+    U.uMoonA.value.setRGB(...l.moon).multiplyScalar(0.35);
+    this.spotA = linear(l.spot).multiplyScalar(260);
     this.post.mat.uniforms.uSplitCol.value.set(p.accent);
     this.palette = p;
   }
@@ -827,7 +834,11 @@ export class World {
     sun.castShadow = true;
     Object.assign(sun.shadow.camera, { left: -66, right: 66, top: 60, bottom: -44, near: 1, far: 360 });
     sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.05;
+    // (a texel of the map is ~6 cm: a lip narrower than a couple of them, as
+    // the 消遣 drum's 15 cm cornice, cast a shadow on the wall under it that
+    // came and went texel by texel, a row of teeth; looked up 16 cm out from
+    // the wall, such a lip no longer shades it)
+    sun.shadow.normalBias = 0.16;
     sun.shadow.radius = 2.5;
     sun.shadow.mapSize.set(2048, 2048);
     sun.layers.enableAll(); // (the lettering's pass keeps the same lights: nothing re-set between passes)
@@ -1474,6 +1485,8 @@ export class World {
       const on = i === this.active && p > 0.62 && !this.closeUp ? 1 : 0;
       s.activity = damp(s.activity, on, on ? 2.6 : 5, dt);
       if (s.activity > lead.activity) lead = s;
+      // (the site's one spotlight: in the home page's lamp, while that page is in)
+      if (s === this.lampSite && this.spotA) U.uSpotA.value.copy(this.spotA).multiplyScalar(s.activity);
       s.plane?.update(t);
       if (q.ribbons) s.ribbon?.update(t + i * 3.1);
       if (s.building.userData.animate?.(t, dt, U.uNight.value, i === this.active)) this.shadowDirty = true;

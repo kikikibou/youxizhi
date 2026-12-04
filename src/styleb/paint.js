@@ -1,5 +1,6 @@
 import './cm.js';
 import * as THREE from 'three';
+import { TONE_A_GLSL } from '../three/typography.js';
 
 /*
  * Style B ("hand-painted"): every surface is shaded by our own shaders, in
@@ -206,9 +207,11 @@ const LOOKS_A = {
   },
   night: {
     sunDir: v3(-0.55, 0.66, 0.52),
-    sun: c(0x837573), // (as the site's walls at night: a grey with a little pink, ~#776a68;
-    // warmer near the home page's lamp, its spill: lampLight)
+    // (the walls themselves are lit as the site lights them by night: uNightA,
+    // siteNight below; these two still tone what isn't a wall)
+    sun: c(0x837573),
     shade: c(0x716366),
+    nightA: 1,
     skyTop: c(0x170b1e),
     skyMid: c(0x2b1630),
     skyHor: c(0x42203f),
@@ -292,6 +295,17 @@ export const U = {
   uLampR: { value: 8.4 },
   uLampCol: { value: new THREE.Color(0xffc98c) },
   uMoonDir: { value: new THREE.Vector3(0.45, 0.42, -0.79).normalize() },
+  // Tone a by night: the walls lit as the site lights them (World.applyTime
+  // at night; linear, each × its intensity there, set from the colour scheme
+  // by WorldB.setPalette): its hemisphere light (sky, ground), its moon (the
+  // sun's light by night), its room environment's strength and its one
+  // spotlight, in the home page's lamp (× that page's presence: WorldB).
+  uNightA: { value: 0 },
+  uHemiSkyA: { value: new THREE.Color() },
+  uHemiGroundA: { value: new THREE.Color() },
+  uMoonA: { value: new THREE.Color() },
+  uEnvA: { value: 0.12 },
+  uSpotA: { value: new THREE.Color() },
   uBrush: { value: null },
   uTime: { value: 0 },
   uWind: { value: 1 },
@@ -320,6 +334,7 @@ export function applyLook(a, b, t) {
   lerpC(U.uPaving, a.paving, b.paving);
   lerpC(U.uSea, a.sea, b.sea);
   U.uShadowK.value = (a.shadowK ?? 1) + ((b.shadowK ?? 1) - (a.shadowK ?? 1)) * t;
+  U.uNightA.value = (a.nightA ?? 0) + ((b.nightA ?? 0) - (a.nightA ?? 0)) * t;
   lerpC(U.uBounce, a.bounce, b.bounce);
   lerpC(U.uGlassLo, a.glassLo, b.glassLo);
   lerpC(U.uGlassHi, a.glassHi, b.glassHi);
@@ -384,8 +399,15 @@ float lightAmount(vec3 n, float shadow, vec3 br) {
   float ndl = dot(n, uSunDir);
   float wob = 1.0 - uAloof; // (detached: edges as cut with a knife)
   float lit = smoothstep(-0.03, mix(0.05, 0.0, uAloof), ndl + (br.r - 0.5) * 0.16 * wob);
-  float castSh = smoothstep(mix(0.38, 0.48, uAloof), mix(0.62, 0.52, uAloof), shadow + (br.g - 0.5) * 0.28 * wob);
-  castSh = mix(1.0, castSh, uShadowK);
+  // Where the sun only grazes a face, each texel of the shadow map stretches
+  // along it (by 1/ndl), and the edge of a shadow cast on it turns into
+  // teeth (the 消遣 drum's cornice on its top band). On such a face the edge
+  // is laid soft (over the whole width the shadow's samples spread it), and
+  // nearer edge-on, where the face turns into the shade anyway, what is cast
+  // on it fades out; faces the sun falls on squarely keep their sharp edges.
+  float w = mix(mix(0.12, 0.02, uAloof), 0.45, 1.0 - smoothstep(0.15, 0.6, ndl));
+  float castSh = smoothstep(0.5 - w, 0.5 + w, shadow + (br.g - 0.5) * 0.28 * wob);
+  castSh = mix(1.0, castSh, uShadowK * smoothstep(0.03, 0.25, ndl));
   return min(lit, castSh);
 }
 
@@ -479,6 +501,42 @@ ${PAINT_GLSL}
 uniform vec3 uColorB;
 uniform vec3 uColorA;
 uniform float uTone;
+uniform float uToneExp;
+uniform float uNightA;
+uniform vec3 uHemiSkyA;
+uniform vec3 uHemiGroundA;
+uniform vec3 uMoonA;
+uniform float uEnvA;
+uniform vec3 uSpotA;
+${TONE_A_GLSL}
+// The site's room environment (three's RoomEnvironment, World.js) as
+// spherical harmonics (LightProbeGenerator, a 128-px cube; grey): the light
+// it gives a face turned to n, over pi. It is fixed to the world, so on the
+// site each facade has its own brightness by night, by the way it faces.
+float envA(vec3 n) {
+  float e = 3.7435 * 0.886227
+    + 1.023328 * (1.7552 * n.y + 1.638 * n.z + 0.275 * n.x)
+    + 0.858086 * (0.2148 * n.x * n.y + 1.0892 * n.y * n.z - 0.3486 * n.x * n.z)
+    + 1.2235 * (0.743125 * n.z * n.z - 0.247708)
+    - 0.61 * 0.429043 * (n.x * n.x - n.y * n.y);
+  return max(e, 0.0) / PI;
+}
+// A wall by night as the site draws it: its colour (display, made linear)
+// lit by the site's hemisphere light, environment, moon (with the shadow
+// map, as the site's sun casts) and the home page's spotlight (three's
+// SpotLight: 46 m, cone 0.72, penumbra 0.75, decay 1.4, straight down from
+// the lamp's head), through the site's tone curve.
+vec3 siteNight(vec3 albedo, vec3 n, vec3 p, float shadow) {
+  vec3 a = mix(pow((albedo + 0.055) / 1.055, vec3(2.4)), albedo / 12.92, vec3(lessThanEqual(albedo, vec3(0.04045))));
+  vec3 irr = mix(uHemiGroundA, uHemiSkyA, 0.5 * n.y + 0.5) / PI + envA(n) * uEnvA;
+  irr += uMoonA * max(dot(n, uSunDir), 0.0) * shadow / PI;
+  vec3 l = uLampTop.xyz - p;
+  float d = length(l);
+  l /= d;
+  float fall = pow(clamp(1.0 - pow(d / 46.0, 4.0), 0.0, 1.0), 2.0) / max(pow(d, 1.4), 0.01);
+  irr += uSpotA * fall * smoothstep(0.75181, 0.98384, l.y) * max(dot(n, l), 0.0) / PI;
+  return toneA(a * irr, uToneExp);
+}
 uniform vec3 uGlassLo;
 uniform vec3 uGlassHi;
 uniform vec3 uRoom;
@@ -510,7 +568,8 @@ void main() {
   float lit = lightAmount(n, sh, br);
   vec3 col;
 #if KIND == 0
-  vec3 albedo = mix(uColor, vec3(1.0), uWhite * (0.35 + 0.5 * uAloof));
+  // (whitened by day; by night tone a's walls keep the scheme's own colour, as the site's)
+  vec3 albedo = mix(uColor, vec3(1.0), uWhite * (0.35 + 0.5 * uAloof) * (1.0 - uNightA));
   float wob = 1.0 - uAloof;
   // a little grime low on the walls, and a warmer foot
   albedo *= mix(mix(vec3(0.88, 0.86, 0.85), vec3(1.0), smoothstep(0.0, 2.2, p.y)), vec3(1.0), uAloof);
@@ -566,6 +625,7 @@ void main() {
     albedo *= 1.0 - (seam * broken + dots * 0.18) * near * k;
   }
   col = paintLit(albedo, n, lit, br, p.y);
+  if (uNightA > 0.0) col = mix(col, siteNight(albedo, n, p, sh), uNightA);
 #elif KIND == 1
   // glass: dark, the sky's colour coming into it at a glancing angle (so
   // panes facing different ways differ, as the cube's modules do); a pane
@@ -628,7 +688,9 @@ void main() {
     col = mix(col, day, uTone * (1.0 - uNight));
   }
 #endif
-#if KIND != 1
+#if KIND == 0
+  col += uColor * lampLight(p, n, br) * (1.0 - uNightA); // (in siteNight: the site's own spotlight)
+#elif KIND != 1
   col += uColor * lampLight(p, n, br);
 #endif
   col = aerial(col, p);
