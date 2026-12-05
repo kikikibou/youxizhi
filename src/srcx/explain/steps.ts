@@ -1,12 +1,29 @@
 /**
- * 规则动画的分镜：12 章，每一步一句旁白、一段画面。数字从 DEFAULT_PARAMS / threshold() 取，和引擎一致。
- * 有比赛进行的那几章（时间、评委、过线、奖励时间、过关、跳题、倒地、读秒）由 story.ts 里的真引擎算；
- * 片头、关卡、挑战成功、小结是纯画面。
+ * 规则动画的分镜：12 章，每一步一句旁白、一段画面。
+ * 旁白照站主改过的文案（2026-12-05《介绍动画》）：一句一步，长句在句号处拆开，字不改（「合创」按上下文改成「合作」）。
+ * 数字从 DEFAULT_PARAMS / threshold() 取，和引擎一致。
+ * 有比赛进行的那几章（时间、关卡、评委、过线、奖励时间、跳过、突发事件、倒地）由 story.ts 里的真引擎算；
+ * 片头、挑战成功、搜索、可选项、片尾是纯画面。第 4 章起右边多一台评委的手机（真的评委端，main.ts 喂状态）。
  *
  * frameAt(第几步, 这一步的第几秒) 是纯函数：同样的输入永远画出同一帧。这个文件不碰 DOM。
  */
 
-import { DEFAULT_PARAMS as P, graceRemaining, inGrace, threshold, type Emitted, type Event, type Side, type State } from '../engine/index.ts';
+import {
+  CAT_EN,
+  CAT_NAME,
+  DEFAULT_EVENTS,
+  DEFAULT_PARAMS as P,
+  EVENT_CARDS,
+  eventView,
+  graceRemaining,
+  inGrace,
+  lockedSide,
+  threshold,
+  type Emitted,
+  type Event,
+  type Side,
+  type State,
+} from '../engine/index.ts';
 import type { Cue, CueArg } from '../screen/sound.ts';
 import {
   BAR,
@@ -23,6 +40,9 @@ import {
   judgeX,
   JUDGE,
   lampX,
+  LEVEL_Y,
+  levelX,
+  PHONE_HL,
   pulseAt,
   SIDE_X,
   WINDOW_Y,
@@ -40,6 +60,16 @@ const J = P.judgeCount;
 const V = P.maxVotes;
 
 const TOPICS = ['网购差评是消费者的权利还是负担', '高铁上应不应该设立静音车厢', '旅行的意义在于目的地还是路上', '读纸质书比读电子书更好吗'];
+/** 评委手机上的立场字（演示用） */
+const STANCE: Record<string, [string, string]> = {
+  [TOPICS[0]]: ['是权利', '是负担'],
+  [TOPICS[1]]: ['应该设', '不该设'],
+  [TOPICS[2]]: ['在目的地', '在路上'],
+  [TOPICS[3]]: ['更好', '未必'],
+};
+/** 评委手机演示的是几号评委（舞台上第 3 位） */
+export const PHONE_SEAT = 3;
+const PJ = PHONE_SEAT - 1;
 
 /* ------------------------------------------------------------------ 章节和步骤 */
 
@@ -50,17 +80,17 @@ export interface Chapter {
 
 export const CHAPTERS: Chapter[] = [
   { n: '01', title: '双人成行' },
-  { n: '02', title: `一场比赛：${P.targetLevels} 关` },
-  { n: '03', title: '时间：说话才走' },
-  { n: '04', title: '评委：听到好内容就投' },
+  { n: '02', title: '时间' },
+  { n: '03', title: `闯过 ${P.targetLevels} 关` },
+  { n: '04', title: '评委' },
   { n: '05', title: '过线' },
   { n: '06', title: '奖励时间' },
-  { n: '07', title: '过关' },
+  { n: '07', title: '奖励时间会延长' },
   { n: '08', title: '跳题' },
-  { n: '09', title: '倒地和复活' },
-  { n: '10', title: '读秒和失败' },
+  { n: '09', title: '突发事件' },
+  { n: '10', title: '倒地和复活' },
   { n: '11', title: '挑战成功' },
-  { n: '12', title: '记住三句话' },
+  { n: '12', title: '更多玩法' },
 ];
 
 /** 画面上下文：这一步对应的比赛状态 */
@@ -83,7 +113,7 @@ export interface Step {
   rate?: number | [number, number][];
   /** 从比赛时间几秒开始（不写就接着同一个故事的上一步） */
   g?: number;
-  /** 这一步里发生的事：[第几秒, 事件]（投票写成 [第几秒, 评委序号 0–6]） */
+  /** 这一步里发生的事：[第几秒, 事件]（投票写成 [第几秒, 评委序号 0–6]，第几秒是这一票落到票数条上的时刻） */
   ev?: [number, Event | number][];
   draw?: (f: Frame, t: number, x: Ctx) => void;
   /** 纯画面步骤的音效：[第几秒, 音效, 参数] */
@@ -92,70 +122,71 @@ export interface Step {
 
 /* ------------------------------------------------------------------ 故事（真引擎） */
 
+/** 突发事件那两段：开随机事件、所有卡都能用，但不自动来（只按剧本出卡） */
+const EVENTS_ON = { events: { ...DEFAULT_EVENTS, on: true, chance: 0, cards: [...EVENT_CARDS] } };
+
 const STORIES: Record<string, Story> = {
-  // 主线：一道题从闯关到过关（第 3–7 章）
+  // 主线：一道题从开始、来票、过线、奖励时间到过关（第 2–7 章）
   main: new Story({ id: 'main', topics: [TOPICS[1]], setup: [{ type: 'startMatch' }, { type: 'startTopic' }] }),
-  // 完美过关：开场已经 21 格，靠评委回票续满 30 格（快进）
-  perfect: new Story({
-    id: 'perfect',
-    topics: [TOPICS[2]],
-    setup: [
-      { type: 'startMatch' },
-      { type: 'startTopic' },
-      { type: 'setSpeaker', speaker: 'pro' },
-      ...seatsVotes('pf0', [0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6]),
-    ],
-  }),
-  // 跳题
+  // 跳过
   skip: new Story({
     id: 'skip',
     topics: [TOPICS[3], TOPICS[0]],
     seed: 2,
     setup: [{ type: 'startMatch' }, { type: 'startTopic' }, { type: 'setSpeaker', speaker: 'pro' }, ...seatsVotes('sk0', [0, 2, 4, 5])],
   }),
-  // 倒地和复活：反方只剩 7.3 秒
+  // 突发事件：立场互换
+  swap: new Story({
+    id: 'swap',
+    params: EVENTS_ON,
+    topics: [TOPICS[0]],
+    seed: 3,
+    setup: [{ type: 'startMatch' }, { type: 'startTopic' }, { type: 'setSpeaker', speaker: 'pro' }, ...seatsVotes('sw0', [0, 4])],
+  }),
+  // 突发事件：发言锁定
+  lock: new Story({
+    id: 'lock',
+    params: EVENTS_ON,
+    topics: [TOPICS[2]],
+    seed: 4,
+    setup: [{ type: 'startMatch' }, { type: 'startTopic' }, { type: 'setSpeaker', speaker: 'pro' }, ...seatsVotes('lk0', [1, 3, 6])],
+  }),
+  // 倒地和复活：反方只剩 31.5 秒（先听 30 秒的提示，再快进到最后 5 秒）
   down: new Story({
     id: 'down',
     topics: [TOPICS[0]],
     setup: [
       { type: 'setRemaining', side: 'pro', ms: 200_000 },
-      { type: 'setRemaining', side: 'con', ms: 7300 },
+      { type: 'setRemaining', side: 'con', ms: 31_500 },
       { type: 'startMatch' },
       { type: 'startTopic' },
     ],
   }),
-  // 读秒：正方已经倒地，反方只剩 3.3 秒，已经 6 票。rescue = 读秒里过线，fail = 没过线
-  rescue: new Story({ id: 'rescue', topics: [TOPICS[3]], setup: graceSetup('rs') }),
-  fail: new Story({ id: 'fail', topics: [TOPICS[3]], setup: graceSetup('fl') }),
+  // 失败：正方已经倒地，反方只剩 3.3 秒，已经 6 票，读秒里没过线
+  fail: new Story({
+    id: 'fail',
+    topics: [TOPICS[3]],
+    setup: [
+      { type: 'setRemaining', side: 'pro', ms: 0 },
+      { type: 'setRemaining', side: 'con', ms: 3300 },
+      { type: 'startMatch' },
+      { type: 'startTopic' },
+      ...seatsVotes('fl', [0, 1, 2, 3, 4, 5]),
+    ],
+  }),
 };
 
 function seatsVotes(id: string, seats: number[]): Event[] {
   return seats.map((j, k) => ({ type: 'vote', seat: j + 1, voteId: `${id}-${k}` }));
 }
-function graceSetup(id: string): Event[] {
-  return [
-    { type: 'setRemaining', side: 'pro', ms: 0 },
-    { type: 'setRemaining', side: 'con', ms: 3300 },
-    { type: 'startMatch' },
-    { type: 'startTopic' },
-    ...seatsVotes(id, [0, 1, 2, 3, 4, 5]),
-  ];
-}
-/** 读秒那两步：反方 0.3 秒开口，3.6 秒倒地 → 读秒从比赛时间 3.6 秒开始 */
-const GRACE_AT = 3.6;
-STORIES.rescue.add(0.3, { type: 'setSpeaker', speaker: 'con' });
 STORIES.fail.add(0.3, { type: 'setSpeaker', speaker: 'con' });
-// 读秒里陆续到 5 票：第 11 票在读秒第 3.3 秒到
-for (const [k, g] of [4.5, 5.1, 5.7, 6.3, 6.9].entries()) STORIES.rescue.add(g, { type: 'vote', seat: [6, 0, 1, 2, 3][k] + 1, voteId: '' });
-// 完美过关：回票以后接着投（发言累计 20 秒回 1 票）
-for (let j = 0; j < 7; j++) STORIES.perfect.add(20.3 + j * 0.12, { type: 'vote', seat: j + 1, voteId: '' });
-for (let j = 0; j < 2; j++) STORIES.perfect.add(40.3 + j * 0.12, { type: 'vote', seat: j + 1, voteId: '' });
 
 /* ------------------------------------------------------------------ 画面零件 */
 
 const sp = (speaker: 'pro' | 'con' | 'none'): Event => ({ type: 'setSpeaker', speaker });
+const sideName = (x: Side) => (x === 'pro' ? '正方' : '反方');
 
-/** 由比赛状态画出：双方时间、发言、票数条 / 引信、评委票位、辩题、关卡灯、横幅、光点、读秒 */
+/** 由比赛状态画出：双方时间、发言、票数条 / 引信、评委票位、辩题、关卡灯、横幅、光点、读秒、突发事件 */
 function fromState(f: Frame, x: Ctx) {
   const s = x.s;
   if (!s) return;
@@ -229,7 +260,7 @@ function fromState(f: Frame, x: Ctx) {
   } else {
     B.mode = 'vote';
     B.lit = s.voteCount;
-    // 跳题：已投的票作废，整排褪掉
+    // 跳过：已投的票作废，整排褪掉
     const sk = last('skip');
     if (sk && ago(sk) < 1.2) {
       const start = last('topicStart', (e) => e.at < sk.at);
@@ -284,6 +315,44 @@ function fromState(f: Frame, x: Ctx) {
     if (gr && end && ago(end) < 0.5) f.count = { o: 1 - ago(end) / 0.5, n: 0, k: 0 };
   }
 
+  /* ---- 突发事件：警报 → 事件卡（全场停表）→ 生效 ---- */
+  const evv = eventView(s);
+  if (evv) {
+    const al = last('evAlarm');
+    const rv = last('evReveal');
+    const lv = last('evLive');
+    const card = (close: number) => ({
+      cat: evv.info ? CAT_NAME[evv.info.cat] : '',
+      catEn: evv.info ? CAT_EN[evv.info.cat] : '',
+      name: evv.info?.name ?? '',
+      en: evv.info?.en ?? '',
+      line: evv.line,
+      tag: evv.dur,
+      hold: evv.hold / 1000,
+      close,
+    });
+    if (evv.stage === 'alarm') f.ev = { stage: 'alarm', t: al ? ago(al) : 0, ...card(0) };
+    else if (evv.stage === 'card') f.ev = { stage: 'card', t: rv ? ago(rv) : 0, ...card(0) };
+    else if (lv && ago(lv) < 0.35) f.ev = { stage: 'card', t: 9, ...card(ago(lv) / 0.35) };
+    // 立场互换：两边名牌上的立场对调，到本题结束
+    if (evv.swapped) {
+      const k = rv ? ease.outCubic(ago(rv) / 0.6) : 1;
+      f.pro.swapped = f.con.swapped = k;
+      if (evv.stage === 'on') f.evPlate = { o: lv ? fadeIn(ago(lv), 0.2) : 1, text: '立场互换 · 到本题结束' };
+    }
+    // 发言锁定：被锁的一方窗口上挂一块锁牌，再拿够票（或者过线）才解锁
+    const locked = lockedSide(s);
+    if (locked && evv.card === 'lock') {
+      const left = Math.max(0, (evv.need ?? 0) - (evv.got ?? 0));
+      f[locked].lock = { o: rv ? fadeIn(ago(rv), 0.4) : 1, text: '不能换人', got: evv.got ?? 0, need: evv.need ?? 0, open: false };
+      if (evv.stage === 'on') f.evPlate = { o: lv ? fadeIn(ago(lv), 0.2) : 1, text: `发言锁定 · ${sideName(locked)}再拿 ${left} 票才能换人` };
+    } else if (evv.card === 'lock' && evv.stage === 'ended' && evv.side) {
+      const end = last('evEnd');
+      const a = end ? ago(end) : 9;
+      if (a < 1.8) f[evv.side].lock = { o: 1 - clamp((a - 1.2) / 0.6), text: '解锁', got: evv.need ?? 0, need: evv.need ?? 0, open: true };
+    }
+  }
+
   /* ---- 横幅 ---- */
   const kinds: [string, BannerKind, number][] = [
     ['crossed', 'cross', 1.1],
@@ -331,6 +400,7 @@ function show(f: Frame, o: { sides?: number; mid?: number; bar?: number; judges?
   if (o.bar !== undefined) f.bar.o = o.bar;
   if (o.judges !== undefined) f.judges.o = o.judges;
 }
+const ALL = { sides: 1, mid: 1, bar: 1, judges: 1 };
 const callout = (f: Frame, text: string, x: number, y: number, tx: number | null, ty: number | null, o: number, tone: Tone = 'ink') => {
   if (o > 0.001) f.callouts.push({ text, x, y, tx, ty, o, tone });
 };
@@ -340,14 +410,23 @@ const ring = (f: Frame, x: number, y: number, w: number, h: number, o: number, t
 const line = (f: Frame, text: string, o: number, size = 56, tone: Tone = 'ink') => {
   f.board.lines.push({ text, o, size, tone, dy: (1 - o) * 26 });
 };
-/** 跳题牌的中心 x */
+/** 手机上框出一块 */
+const phoneHl = (f: Frame, box: keyof typeof PHONE_HL, o: number) => {
+  if (o > 0.001) f.phone.hl = { y: PHONE_HL[box][0], h: PHONE_HL[box][1], o };
+};
+/** 跳过牌的中心 x */
 const SKIP_CHIP = { pro: 230, con: 1688 };
 /** 计时屏的位置 */
 const clockAt = (side: Side) => ({ x: SIDE_X[side], y: CLOCK_Y });
 const RING_CLOCK = (side: Side) => [SIDE_X[side] - 200, CLOCK_Y - 66, 400, 132] as const;
+/** 指向计时屏的标注：字框在计时屏里侧上方 */
+const atClock = (f: Frame, side: Side, text: string, o: number, tone: Tone = 'ink', dy = 0) =>
+  callout(f, text, side === 'pro' ? 690 : 1230, 420 + dy, clockAt(side).x + (side === 'pro' ? 150 : -150), CLOCK_Y - 40, o, tone);
 const fast = (f: Frame, x: Ctx) => {
   if (x.rate > 1.05) f.chip = { text: x.rate >= 2 ? `快进 ×${Math.round(x.rate)}` : '演示加速', o: 1 };
 };
+/** 第 3 位评委（手机演示的那位）的人像框 */
+const ringJudge = (f: Frame, o: number) => ring(f, judgeX(PJ) - 50, JUDGE.headY - 48, 100, 98, o, 'blue');
 
 /* ------------------------------------------------------------------ 分镜 */
 
@@ -355,363 +434,311 @@ const fast = (f: Frame, x: Ctx) => {
 const BONUS_RATE = 1.37;
 
 export const STEPS: Step[] = [
-  /* ================= 01 片头 ================= */
+  /* ================= 01 双人成行 ================= */
   {
     ch: 0,
-    say: '这是「双人成行」：一种合作闯关的辩论玩法。',
-    dur: 6,
+    say: '「双人成行」赛制，是一种合作闯关的辩论赛新玩法。',
+    dur: 6.5,
     draw: (f, t) => {
       f.head.o = 0;
-      f.title = { big: '双人成行', sub: '一种合作闯关的辩论玩法', o: fadeIn(t, 0.2, 0.9), s: 0.94 + 0.06 * ease.outCubic(t / 1.4) };
+      f.title = { big: '双人成行', sub: '合作闯关的辩论赛新玩法', o: fadeIn(t, 0.2, 0.9), s: 0.94 + 0.06 * ease.outCubic(t / 1.4) };
       for (const side of ['pro', 'con'] as Side[]) {
-        f[side].o = fadeIn(t, 2.2, 0.6);
-        f[side].slide = 1 - ease.outCubic((t - 2.2) / 1.0);
+        f[side].o = fadeIn(t, 2.6, 0.6);
+        f[side].slide = 1 - ease.outCubic((t - 2.6) / 1.0);
       }
     },
   },
   {
     ch: 0,
-    say: '台上两位辩手：一位正方，一位反方。',
-    dur: 6,
+    say: '正方与反方并不需要彼此决出胜负，而是合作闯关，共同追求胜利。',
+    dur: 7.5,
     draw: (f, t) => {
-      f.title = { big: '双人成行', sub: '一种合作闯关的辩论玩法', o: fadeOut(t, 0, 0.6), s: 1 };
+      f.title = { big: '双人成行', sub: '合作闯关的辩论赛新玩法', o: fadeOut(t, 0, 0.6), s: 1 };
       show(f, { sides: 1 });
-      ring(f, SIDE_X.pro - 214, 156, 428, 300, during(t, 0.7, 2.8));
-      callout(f, '正方', 680, 300, SIDE_X.pro + 160, WINDOW_Y, during(t, 0.9, 6.5));
-      ring(f, SIDE_X.con - 214, 156, 428, 300, during(t, 2.9, 5.6));
-      callout(f, '反方', 1240, 300, SIDE_X.con - 160, WINDOW_Y, during(t, 3.1, 6.5));
-    },
-  },
-  {
-    ch: 0,
-    say: '但他们不比谁赢，而是两个人一起闯关。',
-    dur: 6,
-    draw: (f, t) => {
-      show(f, { sides: 1 });
-      f.vs = { o: fadeIn(t, 0.3, 0.5), strike: ease.outCubic((t - 1.9) / 0.4), together: ease.outBack((t - 2.7) / 0.5) };
+      ring(f, SIDE_X.pro - 214, 156, 428, 300, during(t, 0.6, 2.6));
+      callout(f, '正方', 680, 300, SIDE_X.pro + 160, WINDOW_Y, during(t, 0.8, 8));
+      ring(f, SIDE_X.con - 214, 156, 428, 300, during(t, 1.4, 3.4));
+      callout(f, '反方', 1240, 300, SIDE_X.con - 160, WINDOW_Y, during(t, 1.6, 8));
+      f.vs = { o: fadeIn(t, 2.4, 0.5), strike: ease.outCubic((t - 3.4) / 0.4), together: ease.outBack((t - 4.4) / 0.5) };
     },
   },
 
-  /* ================= 02 一场比赛 ================= */
+  /* ================= 02 时间 ================= */
   {
     ch: 1,
-    say: `一场比赛默认要闯 ${P.targetLevels} 关。`,
-    dur: 6,
-    draw: (f, t) => {
-      show(f, { sides: 1, mid: fadeIn(t, 0.2, 0.5) });
-      f.mid.levelsO = 1;
-      f.mid.reveal = clamp((t - 0.7) / 0.16, 0, 8);
-      f.mid.topic = '';
-      callout(f, `默认 ${P.targetLevels} 关`, 960, 450, 960, 330, during(t, 2.4, 6.5));
-    },
-  },
-  {
-    ch: 1,
-    say: '每一关，先随机抽一道辩题。',
-    dur: 6,
-    cues: [[0.8, 'draw']],
-    draw: (f, t) => {
-      show(f, { sides: 1, mid: 1 });
-      f.mid.levelsO = 1;
-      f.mid.topic = TOPICS[0];
-      f.mid.roll = t < 0.8 ? 0 : clamp((t - 0.8) / 1.3);
-      if (t < 0.8) f.mid.topic = '';
-      f.mid.cur = t > 2.2 ? 0 : -1;
-      callout(f, '第 1 关的辩题', 960, 450, 960, 270, during(t, 2.6, 6.5));
-    },
-  },
-  {
-    ch: 1,
-    say: `这一关过了，再抽下一道；${P.targetLevels} 关全过，就是挑战成功。`,
-    dur: 7,
-    cues: [
-      [0.9, 'cleared'],
-      [2.6, 'draw'],
-    ],
-    draw: (f, t) => {
-      show(f, { sides: 1, mid: 1 });
-      f.mid.levelsO = 1;
-      f.mid.lit = t > 0.9 ? 1 : 0;
-      f.mid.cur = t > 0.9 ? (t > 4 ? 1 : -1) : 0;
-      f.mid.topic = t < 2.6 ? TOPICS[0] : TOPICS[1];
-      f.mid.prev = TOPICS[0];
-      f.mid.roll = t < 2.6 ? -1 : clamp((t - 2.6) / 1.3);
-      ring(f, 592, 280, 92, 56, during(t, 0.9, 2.4), 'orange');
-      callout(f, `${P.targetLevels} 关全过 = 挑战成功`, 960, 450, 1290, 310, during(t, 4.3, 7.5), 'orange');
-    },
-  },
-
-  /* ================= 03 时间 ================= */
-  {
-    ch: 2,
-    say: `每人有一块自己的时间，默认 ${MIN} 分钟。`,
-    dur: 6,
+    say: `以这场演示比赛为例：正反双方各自拥有 ${MIN} 分钟的初始时间。`,
+    dur: 6.5,
     story: 'main',
     g: 0,
     draw: (f, t) => {
-      show(f, { sides: 1, mid: 1 });
+      show(f, { sides: 1 });
       for (const side of ['pro', 'con'] as Side[]) f[side].clockO = fadeIn(t, 0.3, 0.6);
-      line(f, `每人 ${MIN} 分钟（默认）`, fadeIn(t, 1.4), 60);
-      ring(f, ...RING_CLOCK('pro'), during(t, 1.6, 6.5));
-      ring(f, ...RING_CLOCK('con'), during(t, 1.6, 6.5));
+      line(f, `各 ${MIN} 分钟`, fadeIn(t, 1.4), 64);
+      ring(f, ...RING_CLOCK('pro'), during(t, 1.6, 7));
+      ring(f, ...RING_CLOCK('con'), during(t, 1.6, 7));
     },
   },
   {
-    ch: 2,
-    say: '正方发言时，只有正方的时间在走。',
-    dur: 6.5,
+    ch: 1,
+    say: '双方轮流发言，单次发言时长由辩手自行决定。',
+    dur: 8.5,
     story: 'main',
-    ev: [[0.5, sp('pro')]],
-    draw: (f, t) => {
-      show(f, { sides: 1, mid: 1 });
-      callout(f, '在走', 640, 420, clockAt('pro').x + 150, CLOCK_Y - 40, during(t, 1.3, 7), 'white');
-      callout(f, '不动', 1280, 420, clockAt('con').x - 150, CLOCK_Y - 40, during(t, 2.6, 7));
+    rate: 3,
+    ev: [
+      [0.4, sp('pro')],
+      [4.4, sp('con')],
+      [6.9, sp('none')],
+    ],
+    draw: (f, t, x) => {
+      show(f, { sides: 1 });
+      fast(f, x);
+      atClock(f, 'pro', '正方发言', during(t, 0.7, 4.4), 'white');
+      atClock(f, 'con', '反方发言', during(t, 4.7, 6.9), 'white');
+      line(f, '说多久，自己定', fadeIn(t, 5.6), 60);
     },
   },
+
+  /* ================= 03 闯过 8 关 ================= */
   {
     ch: 2,
-    say: '换反方说：正方的时间停下，反方的开始走。',
-    dur: 6.5,
+    say: `正反双方的共同目标，是在这 ${MIN} 分钟时间用尽之前闯过 ${P.targetLevels} 关。`,
+    dur: 7,
     story: 'main',
-    ev: [[0.8, sp('con')]],
     draw: (f, t) => {
-      show(f, { sides: 1, mid: 1 });
-      callout(f, '停了', 640, 420, clockAt('pro').x + 150, CLOCK_Y - 40, during(t, 1.4, 7));
-      callout(f, '在走', 1280, 420, clockAt('con').x - 150, CLOCK_Y - 40, during(t, 1.4, 7), 'white');
+      show(f, { sides: 1, mid: fadeIn(t, 0.2, 0.5) });
+      f.mid.reveal = clamp((t - 0.7) / 0.16, 0, P.targetLevels);
+      f.mid.topic = '';
+      f.mid.cur = -1;
+      callout(f, `${P.targetLevels} 关`, 960, 450, 960, LEVEL_Y + 26, during(t, 2.2, 7.5));
+      ring(f, ...RING_CLOCK('pro'), during(t, 3.8, 7.5));
+      ring(f, ...RING_CLOCK('con'), during(t, 3.8, 7.5));
     },
   },
   {
     ch: 2,
-    say: '没人说话的时候，两边的时间都停着。',
+    say: '每一关开始前，都会临场从辩题库中随机抽取一道题目。',
     dur: 6,
     story: 'main',
-    ev: [[0.6, sp('none')]],
+    cues: [[0.8, 'draw']],
     draw: (f, t) => {
       show(f, { sides: 1, mid: 1 });
-      line(f, '没人说话 → 都不走', fadeIn(t, 1.3), 56);
-      callout(f, '停', 640, 420, clockAt('pro').x + 150, CLOCK_Y - 40, during(t, 1.8, 6.5));
-      callout(f, '停', 1280, 420, clockAt('con').x - 150, CLOCK_Y - 40, during(t, 1.8, 6.5));
+      f.mid.prev = '';
+      f.mid.roll = t < 0.8 ? -1 : clamp((t - 0.8) / 1.3);
+      if (t < 0.8) f.mid.topic = '';
+      f.mid.cur = t > 2.2 ? 0 : -1;
+      callout(f, '第 1 关的辩题', 960, 450, 960, 262, during(t, 2.6, 6.5));
+    },
+  },
+  {
+    ch: 2,
+    say: '辩手需要立刻以这个辩题开始比赛。只有成功闯过这一题之后，才会抽取下一关的辩题。',
+    dur: 8.5,
+    story: 'main',
+    ev: [[0.6, sp('pro')]],
+    draw: (f, t) => {
+      show(f, { sides: 1, mid: 1 });
+      atClock(f, 'pro', '马上开始', during(t, 0.9, 3.6), 'white');
+      ring(f, levelX(1) - 46, LEVEL_Y - 28, 92, 56, during(t, 3.8, 9));
+      callout(f, '过了这一关，才抽下一题', 1080, 450, levelX(1), LEVEL_Y + 26, during(t, 4.0, 9));
     },
   },
 
   /* ================= 04 评委 ================= */
   {
     ch: 3,
-    say: `台下坐着 ${J} 位评委。`,
-    dur: 5,
+    say: `在这场演示比赛里，台下一共 ${J} 名评委，评委通过各自的手机接入系统。`,
+    dur: 8.5,
     story: 'main',
     draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: fadeIn(t, 1.0, 0.5), bar: fadeIn(t, 2.8, 0.6) });
+      show(f, { ...ALL, judges: fadeIn(t, 1.0, 0.5), bar: fadeIn(t, 2.6, 0.6) });
       f.judges.reveal = clamp((t - 1.2) / 0.14, 0, J);
       f.judges.lamps = full(J, 0);
-      callout(f, `${J} 位评委（默认）`, 960, 560, 960, 760, during(t, 2.2, 6));
+      callout(f, `${J} 名评委`, 960, 560, 960, JUDGE.headY - 50, during(t, 2.0, 4.6));
+      ringJudge(f, during(t, 4.6, 9));
+      callout(f, '用手机接入', judgeX(PJ) + 150, 975, judgeX(PJ), JUDGE.lampY + 22, during(t, 4.8, 9), 'blue');
     },
   },
   {
     ch: 3,
-    say: `每道题，每位评委手里有 ${V} 票。`,
+    say: `每一道辩题里，评委都会拥有最多 ${V} 票。`,
     dur: 6,
     story: 'main',
     draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
+      show(f, ALL);
       f.judges.lamps = f.judges.lamps.map((row, j) => row.map((v, k) => v * clamp((t - 0.5 - j * 0.12 - k * 0.09) / 0.2)));
-      ring(f, judgeX(0) - 52, JUDGE.lampY - 22, 104, 44, during(t, 2.0, 6.5), 'blue');
-      callout(f, `每人 ${V} 票`, 640, 560, judgeX(0) + 30, JUDGE.lampY - 26, during(t, 2.2, 6.5), 'blue');
+      ring(f, lampX(PJ, 0) - 22, JUDGE.lampY - 22, 104, 44, during(t, 2.0, 7), 'blue');
+      callout(f, `每题最多 ${V} 票`, lampX(PJ, 1) + 170, 975, lampX(PJ, 1), JUDGE.lampY + 22, during(t, 2.2, 7), 'blue');
+      phoneHl(f, 'votes', during(t, 2.4, 7));
     },
   },
   {
     ch: 3,
-    say: '听到好内容，评委就按一下投一票，票数条亮一格。',
-    dur: 8.5,
+    say: '评委不是为了胜负投票。而是在比赛过程中，任何时候，当评委听到自己心中「好的内容」之后，可以为双方辩手投出一票。',
+    dur: 11.5,
     story: 'main',
     ev: [
-      [0.3, sp('pro')],
-      [1.8, 2],
-      [3.4, 5],
-      [4.4, 0],
-      [5.0, 1],
-      [5.6, 3],
-      [6.2, 4],
-      [6.8, 6],
+      [3.2, PJ],
+      [4.2, 5],
+      [5.0, 0],
+      [5.6, sp('con')],
+      [6.2, 3],
+      [7.0, 1],
+      [8.0, PJ],
+      [9.0, 4],
     ],
     draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      callout(f, '听到好内容就按', 1180, 560, judgeX(2) + 20, JUDGE.headY - 30, during(t, 0.6, 3.0), 'blue');
-      callout(f, '亮一格', 760, 560, cellX(0), BAR.y - 4, during(t, 2.1, 4.3), 'blue');
-      callout(f, '已经 7 票', 760, 560, cellX(6), BAR.y - 4, during(t, 7.0, 9), 'blue');
+      show(f, ALL);
+      line(f, '不是为了分胜负', during(t, 0.4, 2.6), 60);
+      ringJudge(f, during(t, 2.4, 4.6));
+      callout(f, '听到好内容就投', 760, 560, judgeX(PJ), JUDGE.headY - 50, during(t, 2.6, 4.8), 'blue');
+      phoneHl(f, 'button', during(t, 2.4, 4.0));
+      callout(f, '亮一格', 640, 470, cellX(0), BAR.y - 4, during(t, 3.6, 5.6), 'blue');
+      phoneHl(f, 'button', during(t, 7.2, 8.6));
+      callout(f, '已经 7 票', 760, 470, cellX(6), BAR.y - 4, during(t, 9.4, 12), 'blue');
     },
   },
 
   /* ================= 05 过线 ================= */
   {
     ch: 4,
-    say: `票数要过半才「过线」：${J} 位 × ${V} 票 = ${J * V} 票，过半是 ${TH} 票。`,
-    dur: 8,
+    say: `每道辩题，都必须积累超过总票数的一半——也就是至少 ${TH} 票，才算是闯关成功。`,
+    dur: 8.5,
     story: 'main',
     draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      line(f, `${J} 位评委 × ${V} 票 = ${J * V} 票`, fadeIn(t, 0.5), 52);
-      line(f, `过半：${TH} 票`, fadeIn(t, 2.8), 64, 'blue');
+      show(f, ALL);
+      line(f, `${J} 名评委 × ${V} 票 = ${J * V} 票`, fadeIn(t, 0.5), 52);
+      line(f, `过半：至少 ${TH} 票`, fadeIn(t, 2.8), 64, 'blue');
       f.bar.th = during(t, 3.0, 9);
-      callout(f, '过线', 620, 470, BAR.x + TH * BAR.pitch - 3, BAR.y - 6, during(t, 3.4, 9), 'blue');
     },
   },
   {
     ch: 4,
-    say: `第 ${TH} 票一到，马上「过线」！`,
+    say: `当第 ${TH} 票被投出的瞬间，计时器会自动宣布「过线」。`,
     dur: 7,
     story: 'main',
     ev: [
-      [0.8, 2],
-      [1.5, 5],
-      [2.2, 0],
-      [2.6, sp('none')],
-      [3.2, 1],
+      [0.8, 6],
+      [1.5, 0],
+      [2.2, 3],
+      [3.0, 5],
     ],
     draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
+      show(f, ALL);
       f.bar.th = 1;
-      callout(f, '正方说完坐下', 640, 420, clockAt('pro').x + 150, CLOCK_Y - 40, during(t, 2.6, 3.9));
+      callout(f, `第 ${TH} 票`, 760, 470, cellX(TH - 1), BAR.y - 4, during(t, 2.0, 3.0), 'blue');
     },
   },
 
   /* ================= 06 奖励时间 ================= */
   {
     ch: 5,
-    say: '过线以后进入「奖励时间」：票数条变成一根引信。',
-    dur: 7,
+    say: '在「过线」之后，这道已经通关的辩题并不会立刻结束，而是进入「奖励时间」。',
+    dur: 8,
     story: 'main',
     rate: BONUS_RATE,
-    draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      callout(f, `引信 ${TH} 格`, 660, 500, cellX(5), BAR.y - 4, during(t, 1.2, 7.5), 'amber');
-      callout(f, `每格 ${P.cellSeconds} 秒（默认）`, 1160, 500, cellX(10), BAR.y - 4, during(t, 3.2, 7.5), 'amber');
+    draw: (f, t, x) => {
+      show(f, ALL);
+      fast(f, x);
+      callout(f, '这道题还没结束', 960, 440, 960, 262, during(t, 0.8, 4.0));
+      callout(f, '奖励时间', 660, 500, cellX(5), BAR.y - 4, during(t, 3.4, 8.5), 'amber');
+      phoneHl(f, 'bar', during(t, 3.6, 8.5));
     },
   },
   {
     ch: 5,
-    say: '有人说话，引信才会烧；没人说话，引信就停住。',
+    say: '在「奖励时间」内，双方辩手还是会继续这道辩题的辩论。',
+    dur: 6,
+    story: 'main',
+    rate: BONUS_RATE,
+    ev: [[2.6, sp('pro')]],
+    draw: (f, t, x) => {
+      show(f, ALL);
+      fast(f, x);
+      atClock(f, 'con', '反方接着说', during(t, 0.4, 2.6), 'white');
+      atClock(f, 'pro', '正方接着说', during(t, 2.9, 6.5), 'white');
+    },
+  },
+  {
+    ch: 5,
+    say: '只是这个时候，辩手的发言不仅不会减少自己的时间，反而还会改为给另一位辩手增加时间。',
+    dur: 8.5,
+    story: 'main',
+    rate: BONUS_RATE,
+    draw: (f, t, x) => {
+      show(f, ALL);
+      fast(f, x);
+      ring(f, ...RING_CLOCK('pro'), during(t, 0.8, 9));
+      atClock(f, 'pro', '自己的时间不减', during(t, 1.0, 9), 'white');
+      ring(f, ...RING_CLOCK('con'), during(t, 3.4, 9), 'heal');
+      atClock(f, 'con', '对方的时间往上加', during(t, 3.6, 9), 'heal');
+    },
+  },
+  {
+    ch: 5,
+    say: '相当于一个给队友的「回血机制」。',
+    dur: 5,
+    story: 'main',
+    rate: BONUS_RATE,
+    draw: (f, t, x) => {
+      show(f, ALL);
+      fast(f, x);
+      ring(f, ...RING_CLOCK('con'), during(t, 0.2, 5.5), 'heal');
+      line(f, '给队友回血', fadeIn(t, 0.5), 64, 'heal');
+    },
+  },
+
+  /* ================= 07 奖励时间会延长 ================= */
+  {
+    ch: 6,
+    say: '进入「奖励时间」后，评委也依然可以继续投票。',
     dur: 8,
     story: 'main',
     rate: BONUS_RATE,
     ev: [
-      [0.8, sp('con')],
-      [3.4, sp('none')],
+      [1.2, 1],
+      [2.4, PJ],
+      [3.4, 4],
+      [4.4, 6],
+      [5.4, 0],
     ],
     draw: (f, t, x) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
+      show(f, ALL);
       fast(f, x);
-      const b = f.bar.burned;
-      callout(f, '有人说话 → 烧', 760, 560, cellX(Math.floor(b)), BAR.y - 4, during(t, 1.1, 3.4), 'amber');
-      callout(f, '没人说话 → 停', 760, 560, cellX(Math.floor(b)), BAR.y - 4, during(t, 3.9, 8.5));
-    },
-  },
-  {
-    ch: 5,
-    say: '正在说话的人，这时不扣时间。',
-    dur: 6,
-    story: 'main',
-    rate: BONUS_RATE,
-    ev: [[0.5, sp('con')]],
-    draw: (f, t, x) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      fast(f, x);
-      ring(f, ...RING_CLOCK('con'), during(t, 1.0, 7));
-      callout(f, '不扣时间', 1280, 420, clockAt('con').x - 150, CLOCK_Y - 40, during(t, 1.2, 7), 'white');
-    },
-  },
-  {
-    ch: 5,
-    say: '另一位的剩余时间反而往回涨，这叫「剩余时间回复」。',
-    dur: 7.5,
-    story: 'main',
-    rate: BONUS_RATE,
-    draw: (f, t, x) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      fast(f, x);
-      ring(f, ...RING_CLOCK('pro'), during(t, 0.8, 8), 'heal');
-      callout(f, '对方说 1 秒，这边 +1 秒', 700, 400, clockAt('pro').x + 150, CLOCK_Y - 40, during(t, 1.0, 8), 'heal');
-    },
-  },
-  {
-    ch: 5,
-    say: '评委用掉的票，会在有人说话时慢慢回来。',
-    dur: 7,
-    story: 'main',
-    rate: BONUS_RATE,
-    draw: (f, t, x) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      fast(f, x);
-      ring(f, judgeX(0) - 60, JUDGE.lampY - 24, judgeX(6) - judgeX(0) + 120, 48, during(t, 0.8, 7.5), 'blue');
-      callout(f, `说话累计 ${P.rechargeSeconds} 秒回 1 票（默认）`, 960, 455, judgeX(3), JUDGE.lampY - 26, during(t, 1.0, 7.5), 'blue');
-    },
-  },
-  {
-    ch: 5,
-    say: '奖励时间里再投一票，引信就长一格。',
-    dur: 7,
-    story: 'main',
-    rate: BONUS_RATE,
-    ev: [[2.0, 3]],
-    draw: (f, t, x) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      fast(f, x);
-      callout(f, `+1 格 = +${P.cellSeconds} 秒`, 1100, 560, cellX(TH) + 4, BAR.y - 4, during(t, 2.7, 7.5), 'amber');
-    },
-  },
-  {
-    ch: 5,
-    say: '只剩最后一格时会亮红灯提醒：这时候的一票最关键。',
-    dur: 6.5,
-    story: 'main',
-    rate: BONUS_RATE,
-    ev: [[4.6, sp('none')]],
-    draw: (f, t, x) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      fast(f, x);
+      phoneHl(f, 'button', during(t, 1.6, 3.2));
       const s = x.s;
-      if (s?.lastCellOn) callout(f, '最后一格', 1150, 560, cellX(s.totalCells - 1), BAR.y - 4, 1, 'red');
-    },
-  },
-
-  /* ================= 07 过关 ================= */
-  {
-    ch: 6,
-    say: '引信烧完，这一关就过了！',
-    dur: 6,
-    story: 'main',
-    rate: BONUS_RATE,
-    ev: [[0.5, sp('con')]],
-    draw: (f) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
+      const end = Math.max(0, (s?.totalCells ?? 1) - 1);
+      callout(f, `每一票 +${P.cellSeconds} 秒`, 1100, 500, cellX(end), BAR.y - 4, during(t, 1.8, 8.5), 'amber');
     },
   },
   {
     ch: 6,
-    say: `如果引信续满 ${P.maxCells} 格再烧完，就是「完美过关」。`,
+    say: '只要投票还在继续，「奖励时间」就也会跟着延长，直到所有票数带来的奖励时间消耗完，或者奖励时间到达一道辩题的上限。',
     dur: 12,
-    story: 'perfect',
-    g: 0,
+    story: 'main',
     rate: [
-      [0, 1],
-      [1.4, 12],
-      [4.8, 40],
-      [6.4, 6],
-      [8.7, 1],
+      [0, BONUS_RATE],
+      [4.6, 7],
+      [7.4, 1],
+    ],
+    ev: [
+      [0.8, 3],
+      [1.6, 5],
     ],
     draw: (f, t, x) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
+      show(f, ALL);
       fast(f, x);
       const s = x.s;
-      callout(f, `已经 ${s?.totalCells ?? 0} 格`, 960, 560, cellX(Math.max(0, (s?.totalCells ?? 1) - 1)), BAR.y - 4, during(t, 0.3, 1.6), 'amber');
-      if (s && s.totalCells >= P.maxCells) callout(f, `满 ${P.maxCells} 格`, 1300, 560, cellX(P.maxCells - 1), BAR.y - 4, during(t, 0, 7.6), 'amber');
+      const end = Math.max(0, (s?.totalCells ?? 1) - 1);
+      callout(f, '跟着延长', 1100, 500, cellX(end), BAR.y - 4, during(t, 0.6, 4.2), 'amber');
+      ring(f, cellX(25) - 24, BAR.y - 8, cellX(BAR.n - 1) - cellX(25) + 48, BAR.h + 16, during(t, 4.4, 7.4), 'amber');
+      callout(f, `上限 ${P.maxCells} 格（${(P.maxCells * P.cellSeconds) / 60} 分钟）`, 1060, 440, cellX(25) - 10, BAR.y - 6, during(t, 4.6, 7.4), 'amber');
     },
   },
 
-  /* ================= 08 跳题 ================= */
+  /* ================= 08 跳过 ================= */
   {
     ch: 7,
-    say: `遇到不想辩的题，每人有 ${P.skipsPerSide} 次跳题机会。`,
+    say: `遇到不想继续的题目，每位辩手有${P.skipsPerSide === 1 ? '一' : ` ${P.skipsPerSide} `}次选择「跳过」的机会。`,
     dur: 7,
     story: 'skip',
     g: 0,
@@ -720,118 +747,161 @@ export const STEPS: Step[] = [
       [3.2, { type: 'skip', side: 'con' }],
     ],
     draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
+      show(f, ALL);
       callout(f, `每人 ${P.skipsPerSide} 次`, 1180, 420, SKIP_CHIP.con, 204, during(t, 0.6, 3.0));
       callout(f, '反方用掉了', 1180, 420, SKIP_CHIP.con, 204, during(t, 3.4, 7.5), 'orange');
     },
   },
   {
     ch: 7,
-    say: '跳过的题作废，已投的票清零；已经用掉的时间不退。',
-    dur: 6.5,
+    say: '跳过的题目会作废，已经投出的票清零，已经用掉的时间不会退还。',
+    dur: 7,
     story: 'skip',
     ev: [[1.6, { type: 'startTopic' }]],
     draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      callout(f, '票清零', 760, 560, cellX(2), BAR.y - 4, during(t, 0.4, 7));
-      callout(f, '时间不退', 640, 420, clockAt('pro').x + 150, CLOCK_Y - 40, during(t, 1.6, 7));
-      callout(f, '时间不退', 1280, 420, clockAt('con').x - 150, CLOCK_Y - 40, during(t, 1.6, 7));
+      show(f, ALL);
+      callout(f, '票清零', 960, 520, cellX(2), BAR.y - 4, during(t, 0.4, 7.5));
+      atClock(f, 'pro', '时间不退', during(t, 2.0, 7.5));
+      atClock(f, 'con', '时间不退', during(t, 2.0, 7.5));
     },
   },
 
-  /* ================= 09 倒地和复活 ================= */
+  /* ================= 09 突发事件 ================= */
   {
     ch: 8,
-    say: '时间只剩最后 5 秒时，数字会变红、一跳一跳地倒数。',
-    dur: 7,
-    story: 'down',
+    say: '为了增加戏剧性与挑战难度，可以设置在比赛过程中，允许触发各种各样的「突发事件」。',
+    dur: 9,
+    story: 'swap',
     g: 0,
-    ev: [[0.5, sp('con')]],
-    draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      callout(f, '最后 5 秒', 1280, 420, clockAt('con').x - 150, CLOCK_Y - 40, during(t, 2.4, 7.5), 'red');
+    ev: [[1.0, { type: 'triggerEvent', card: 'swap' }]],
+    draw: (f) => {
+      show(f, ALL);
     },
   },
   {
     ch: 8,
-    say: '走到 00:00 就「倒地」：倒地的人在闯关时不能再发言。',
-    dur: 7,
-    story: 'down',
-    ev: [[2.8, sp('con')]],
+    say: '比如「临时让正反双方交换立场」，',
+    dur: 5.5,
+    story: 'swap',
     draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      callout(f, '倒地', 1250, 500, clockAt('con').x - 150, CLOCK_Y - 20, during(t, 1.0, 7.5), 'red');
-      f.con.noSpeak = during(t, 2.8, 7.5);
-      callout(f, '不能发言', 1140, 412, SIDE_X.con - 160, 216, during(t, 3.0, 7.5), 'red');
+      show(f, ALL);
+      callout(f, '改辩反方立场', 680, 470, SIDE_X.pro + 160, WINDOW_Y, during(t, 0.8, 7));
+      callout(f, '改辩正方立场', 1240, 470, SIDE_X.con - 160, WINDOW_Y, during(t, 1.2, 7));
     },
   },
   {
     ch: 8,
-    say: '正方接着说。过线进入奖励时间后，正方每说一秒，倒地的反方就回复一秒。',
-    dur: 8,
-    story: 'down',
-    ev: [[0.5, sp('pro')], ...Array.from({ length: TH }, (_, k): [number, number] => [1.3 + k * 0.17, k % J])],
-    draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      ring(f, ...RING_CLOCK('con'), during(t, 3.8, 8.5), 'heal');
+    say: '或者「锁定某个辩手必须再拿到一定票数才能坐下换人」等等。',
+    dur: 11,
+    story: 'lock',
+    g: 0,
+    rate: [
+      [0, 1],
+      [3.4, 3],
+      [5.0, 1],
+    ],
+    ev: [
+      [0.6, { type: 'triggerEvent', card: 'lock' }],
+      [6.6, 4],
+      [7.8, 5],
+      [8.8, sp('con')],
+    ],
+    draw: (f, t, x) => {
+      show(f, ALL);
+      fast(f, x);
+      atClock(f, 'con', '解锁，可以换人了', during(t, 8.9, 11.5), 'green');
     },
   },
   {
     ch: 8,
-    say: '时间回来了，就是「复活」：回到闯关以后，反方又能发言了。',
+    say: '具体的事件设置可以主持人后台提前选择。',
     dur: 6.5,
-    story: 'down',
+    story: 'lock',
     draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      f.con.revive = Math.max(f.con.revive, fadeIn(t, 0.2, 0.3));
-      callout(f, '复活', 1280, 420, clockAt('con').x - 150, CLOCK_Y - 40, during(t, 0.6, 7), 'green');
+      const o = fadeIn(t, 0.3, 0.5);
+      show(f, { sides: 1 - 0.85 * o, mid: 1, bar: 1 - o, judges: 1 - o });
+      f.catalog = { o, on: EVENT_CARDS.map((c, k) => (DEFAULT_EVENTS.cards.includes(c) ? fadeIn(t, 1.4 + k * 0.25, 0.25) : 0)) };
     },
   },
 
-  /* ================= 10 读秒和失败 ================= */
+  /* ================= 10 倒地和复活 ================= */
   {
     ch: 9,
-    say: `如果两个人都倒地了，就开始 ${P.graceSeconds} 秒读秒。`,
-    dur: 6.5,
+    say: '当某位辩手总时间只剩最后 5 秒时，计时器会发出提示。',
+    dur: 10,
+    story: 'down',
+    g: 0,
+    rate: [
+      [0, 1],
+      [2.6, 8],
+      [5.4, 1],
+    ],
+    ev: [[0.4, sp('con')]],
+    draw: (f, t, x) => {
+      show(f, ALL);
+      fast(f, x);
+      atClock(f, 'con', '剩 30 秒：提示音', during(t, 1.7, 4.6), 'amber');
+      atClock(f, 'con', '最后 5 秒：每秒一响', during(t, 7.0, 10.5), 'red');
+    },
+  },
+  {
+    ch: 9,
+    say: '当计时器走到 00:00 时，如果此时还未通关，该辩手视为「倒地」。「倒地」的辩手不能发言，但挑战不会立刻失败。',
+    dur: 10.5,
+    story: 'down',
+    ev: [[4.4, sp('con')]],
+    draw: (f, t) => {
+      show(f, ALL);
+      atClock(f, 'con', '倒地', during(t, 2.5, 11), 'red', 80);
+      f.con.noSpeak = during(t, 4.4, 11);
+      callout(f, '不能发言', SIDE_X.con, 110, SIDE_X.con - 160, 200, during(t, 4.6, 11), 'red');
+      line(f, '挑战还没失败', fadeIn(t, 7.0), 56);
+    },
+  },
+  {
+    ch: 9,
+    say: '另一位依然有剩余时间的辩手，可以继续发言。',
+    dur: 6,
+    story: 'down',
+    ev: [[0.5, sp('pro')]],
+    draw: (f, t) => {
+      show(f, ALL);
+      atClock(f, 'pro', '正方接着说', during(t, 0.8, 6.5), 'white');
+    },
+  },
+  {
+    ch: 9,
+    say: '如果在这段时间内，成功过线进入「奖励时间」，那么可以让「倒地」的辩手复活，重新拥有时间并进入可以发言的状态。',
+    dur: 11.5,
+    story: 'down',
+    ev: [...Array.from({ length: TH }, (_, k): [number, number] => [0.8 + k * 0.17, k % J]), [8.2, sp('con')]],
+    draw: (f, t) => {
+      show(f, ALL);
+      ring(f, ...RING_CLOCK('con'), during(t, 3.4, 8), 'heal');
+      f.con.revive = Math.max(f.con.revive, during(t, 4.2, 8.2, 0.3));
+      atClock(f, 'con', '复活', during(t, 4.2, 8), 'green');
+      callout(f, '又能发言了', 1140, 412, SIDE_X.con - 160, 216, during(t, 8.4, 12), 'green');
+    },
+  },
+  {
+    ch: 9,
+    say: `只有当两名辩手都倒地 ${P.graceSeconds} 秒且未过线之后，挑战才会失败。`,
+    dur: 12,
     story: 'fail',
     g: 0,
     draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      callout(f, '正方已经倒地', 640, 420, clockAt('pro').x + 150, CLOCK_Y - 40, during(t, 0.3, 3.4), 'red');
-      callout(f, '反方也倒地', 1280, 420, clockAt('con').x - 150, CLOCK_Y - 40, during(t, 3.7, 7), 'red');
-    },
-  },
-  {
-    ch: 9,
-    say: `读秒里评委还能投票：凑够 ${TH} 票过线，就能救回来。`,
-    dur: 7,
-    story: 'rescue',
-    g: GRACE_AT - 0.6,
-    draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
+      show(f, ALL);
       f.bar.th = 1;
-      f.chip = { text: '情况一', o: 1 };
-      callout(f, '救回来了！', 1180, 560, BAR.x + TH * BAR.pitch, BAR.y - 6, during(t, 4.6, 7.5), 'amber');
-    },
-  },
-  {
-    ch: 9,
-    say: '要是读秒走完还没过线：挑战失败。',
-    dur: 8.5,
-    story: 'fail',
-    g: GRACE_AT - 0.6,
-    draw: (f, t) => {
-      show(f, { sides: 1, mid: 1, judges: 1, bar: 1 });
-      f.bar.th = 1;
-      f.chip = { text: '情况二', o: 1 };
-      callout(f, `还差 ${TH - 6} 票`, 640, 480, cellX(6), BAR.y - 4, during(t, 1.4, 5.2), 'blue');
+      atClock(f, 'pro', '正方已经倒地', during(t, 0.3, 3.6), 'red');
+      atClock(f, 'con', '反方也倒地', during(t, 3.8, 6.4), 'red');
+      callout(f, `${P.graceSeconds} 秒里没过线`, 760, 470, cellX(6), BAR.y - 4, during(t, 5.0, 8.4), 'blue');
     },
   },
 
   /* ================= 11 挑战成功 ================= */
   {
     ch: 10,
-    say: `${P.targetLevels} 关全部过关，就是「挑战成功」！`,
+    say: `如果在时间用尽前，成功闯过了 ${P.targetLevels} 个辩题，就是「挑战成功」。`,
     dur: 7.5,
     cues: [[3.2, 'won']],
     draw: (f, t) => {
@@ -843,31 +913,56 @@ export const STEPS: Step[] = [
       if (t >= 3.2) f.banner = { kind: 'won', ...bannerText('won', null), t: t - 3.2, hold: 3.6 };
     },
   },
+  {
+    ch: 10,
+    say: '只是看规则如果有些抽象的话，也可以在视频网站平台搜索「双人成行」辩论赛规则的设计者 · 新国辩组委会的官方号，来看一下实际比赛的视频。',
+    dur: 12.5,
+    draw: (f, t) => {
+      f.search = { o: fadeIn(t, 0.3, 0.5), typed: clamp((t - 1.4) / 2.0), result: fadeIn(t, 4.0, 0.6) };
+    },
+  },
 
-  /* ================= 12 小结 ================= */
+  /* ================= 12 更多玩法 ================= */
   {
     ch: 11,
-    say: '记住三句话：说话才扣时间；评委的票推着过线；过线以后，引信烧完就过关。',
-    dur: 9.5,
+    say: '系统上也设置了允许大众投票并且按照比例计入评委票数的选项，',
+    dur: 7,
     draw: (f, t) => {
-      f.summary = [
-        { n: '1', text: '说话才扣时间', o: fadeIn(t, 0.6, 0.6) },
-        { n: '2', text: '评委的票推着过线', o: fadeIn(t, 3.0, 0.6) },
-        { n: '3', text: '过线以后，引信烧完就过关', o: fadeIn(t, 5.6, 0.6) },
-      ];
+      f.options = { o: fadeIn(t, 0.2, 0.5), rows: [{ o: fadeIn(t, 0.8), on: fadeIn(t, 2.2, 0.3) }] };
     },
   },
   {
     ch: 11,
-    say: '好了，比赛开始！',
-    dur: 5,
+    say: '以及开放观众投票推荐想要辩手打的辩题等等可选项。',
+    dur: 6.5,
+    draw: (f, t) => {
+      f.options = { o: 1, rows: [{ o: 1, on: 1 }, { o: fadeIn(t, 0.3), on: fadeIn(t, 1.8, 0.3) }] };
+    },
+  },
+  {
+    ch: 11,
+    say: '具体可以交给各个赛制的主办方自由定制。',
+    dur: 7,
+    draw: (f, t) => {
+      f.options = {
+        o: 1,
+        rows: [
+          { o: 1, on: 1 },
+          { o: 1, on: 1 },
+          ...[0, 1, 2, 3].map((k) => ({ o: fadeIn(t, 0.6 + k * 0.45), on: k === 3 ? fadeIn(t, 2.8, 0.3) : 0 })),
+        ],
+      };
+    },
+  },
+  {
+    ch: 11,
+    say: '如果您有其他自己的想法或者改进意见，欢迎随时联系我们。',
+    dur: 6.5,
     cues: [[0.4, 'matchStart']],
     draw: (f, t) => {
-      f.head.o = 0;
-      f.title = { big: '双人成行', sub: '比赛开始！', o: fadeIn(t, 0.2, 0.8), s: 0.94 + 0.06 * ease.outCubic(t / 1.4) };
-      for (const side of ['pro', 'con'] as Side[]) {
-        f[side].o = fadeIn(t, 0.6, 0.6);
-      }
+      f.head.o = fadeOut(t, 0, 0.5);
+      f.options = { o: fadeOut(t, 0, 0.5), rows: Array.from({ length: 6 }, (_, k) => ({ o: 1, on: k === 0 || k === 1 || k === 5 ? 1 : 0 })) };
+      f.title = { big: '双人成行', sub: '欢迎随时联系我们', o: fadeIn(t, 0.5, 0.8), s: 0.94 + 0.06 * ease.outCubic((t - 0.5) / 1.4) };
     },
   },
 ];
@@ -941,6 +1036,10 @@ export const TOTAL = STEPS.reduce((acc, st) => {
 /** 每章从第几步开始 */
 export const CHAPTER_FIRST: number[] = CHAPTERS.map((_, c) => STEPS.findIndex((st) => st.ch === c));
 
+/** 有评委手机的几章（第 04–10 章） */
+const PHONE_CH = [3, 9];
+const hasPhone = (ch: number) => ch >= PHONE_CH[0] && ch <= PHONE_CH[1];
+
 export function frameAt(i: number, t: number): Frame {
   const st = STEPS[i];
   const f = blank();
@@ -955,20 +1054,28 @@ export function frameAt(i: number, t: number): Frame {
     x = { s: story.at(g), ev: story.until(g), g, rate: rateAt(m, t), story };
     fromState(f, x);
   }
+  // 评委的手机：第 04 章开头滑进来，第 11 章开头收走
+  if (hasPhone(st.ch)) {
+    const enter = i === CHAPTER_FIRST[PHONE_CH[0]];
+    f.phone.o = enter ? fadeIn(t, 2.6, 0.6) : 1;
+    f.phone.slide = enter ? 1 - ease.outCubic((t - 2.6) / 1.0) : 0;
+  } else if (i === CHAPTER_FIRST[PHONE_CH[1] + 1]) {
+    f.phone.o = fadeOut(t, 0, 0.6);
+  }
   st.draw?.(f, t, x);
-  // 镜头：只有辩手和辩题的几章，整块往下挪到画面中间（没有计时屏时挪得更多）；章节交接时镜头慢慢移过去
-  const lerpCam = (A: Frame['cam'], B: Frame['cam'], k: number) => ({ s: A.s + (B.s - A.s) * k, y: A.y + (B.y - A.y) * k });
-  const ID = { s: 1, y: 0 };
-  if (st.ch <= 1 || st.ch === 10 || i === STEPS.length - 1) f.cam = { ...CAM_A };
-  if (st.ch === 2) f.cam = i === CHAPTER_FIRST[2] ? lerpCam(CAM_A, CAM_B, ease.inOut(t / 0.9)) : { ...CAM_B };
-  if (i === CHAPTER_FIRST[3]) f.cam = lerpCam(CAM_B, ID, ease.inOut(t / 1.2));
-  if (i === CHAPTER_FIRST[10]) f.cam = lerpCam(ID, CAM_A, ease.inOut(t / 1.0));
+  // 镜头：只有辩手（和辩题）的几章，整块往下挪到画面中间；有手机的几章，整块缩小、往左让出右边；章节交接时镜头慢慢移过去
+  const lerpCam = (A: Frame['cam'], B: Frame['cam'], k: number) => ({ s: A.s + (B.s - A.s) * k, x: A.x + (B.x - A.x) * k, y: A.y + (B.y - A.y) * k });
+  if (st.ch === 0 || st.ch >= 10) f.cam = { ...CAM_A };
+  if (st.ch === 1 || st.ch === 2) f.cam = i === CHAPTER_FIRST[1] ? lerpCam(CAM_A, CAM_B, ease.inOut(t / 0.9)) : { ...CAM_B };
+  if (hasPhone(st.ch)) f.cam = i === CHAPTER_FIRST[3] ? lerpCam(CAM_B, CAM_P, ease.inOut((t - 0.2) / 1.4)) : { ...CAM_P };
+  if (i === CHAPTER_FIRST[10]) f.cam = lerpCam(CAM_P, CAM_A, ease.inOut(t / 1.0));
   return f;
 }
 
-/** 镜头（以舞台 y 150 为基准放大）：A = 只有辩手和辩题，B = 加上计时屏 */
-const CAM_A = { s: 1.04, y: 160 };
-const CAM_B = { s: 1.04, y: 104 };
+/** 镜头（以舞台 (960, 150) 为基准缩放）：A = 只有辩手和辩题，B = 加上计时屏，P = 全部、给右边的手机让位 */
+const CAM_A = { s: 1.04, x: 0, y: 160 };
+const CAM_B = { s: 1.04, x: 0, y: 104 };
+const CAM_P = { s: 0.79, x: -180, y: 44 };
 
 /** 这一步要响的音效：[第几秒, 音效, 参数]。故事里的从引擎事件推出来 */
 export function cuesOf(i: number): [number, Cue, CueArg?][] {
@@ -1025,22 +1132,40 @@ const CUES: [number, Cue, CueArg?][][] = STEPS.map((st, i) => {
       case 'draw':
         out.push([t, 'draw']);
         break;
+      case 'skip':
+        out.push([t, 'skip']);
+        break;
+      case 'evAlarm':
+        out.push([t, 'evAlarm']);
+        break;
+      case 'evReveal':
+        out.push([t, e.cat === 'chance' ? 'evChance' : e.cat === 'challenge' ? 'evChallenge' : 'evCrisis']);
+        break;
+      case 'evEnd':
+        if (e.why === 'unlocked') out.push([t, 'evUnlock']);
+        break;
     }
   }
-  // 最后 5 秒的倒数：看发言方的显示从 6 跳到 5、4……1 的那一刻（抽样找；只在有人时间快用完的步骤里找）
+  // 时间告急（跌破 30 秒那一下）和最后 5 秒的倒数：看发言方的显示跳过那一刻（抽样找；只在有人时间快用完的步骤里找）
   const s0 = story.at(g0);
   const s1 = story.at(g1);
-  const near = (['pro', 'con'] as Side[]).some((sd) => Math.min(s0[sd].remaining, s1[sd].remaining) <= 7000 && Math.max(s0[sd].remaining, s1[sd].remaining) > 0);
+  const low = P.lowTimeSeconds * 1000;
+  const near = (['pro', 'con'] as Side[]).some((sd) => Math.min(s0[sd].remaining, s1[sd].remaining) <= low && Math.max(s0[sd].remaining, s1[sd].remaining) > 0);
   const prev: Record<string, number> = {};
+  const prevRem: Record<string, number> = {};
   for (let t = 0; near && t <= st.dur + 1e-9; t += 1 / 30) {
     const s = story.at(gOf(m, t));
     for (const side of ['pro', 'con'] as Side[]) {
-      const shown = Math.ceil(s[side].remaining / 1000 - 1e-9);
+      const rem = s[side].remaining;
+      const shown = Math.ceil(rem / 1000 - 1e-9);
       const before = prev[side];
-      if (before !== undefined && shown < before && shown >= 1 && shown <= 5 && s.phase === 'PLAY' && s.speaker === side) {
+      const live = s.phase === 'PLAY' && s.speaker === side;
+      if (before !== undefined && shown < before && shown >= 1 && shown <= 5 && live) {
         out.push([t, shown === 1 ? 'countdownLast' : 'countdown', { k: shown, n: 5 }]);
       }
+      if (prevRem[side] !== undefined && prevRem[side] >= low && rem < low && rem > 0 && live) out.push([t, 'lowTime']);
       prev[side] = shown;
+      prevRem[side] = rem;
     }
   }
   out.sort((a, b) => a[0] - b[0]);
@@ -1054,6 +1179,27 @@ const CUES: [number, Cue, CueArg?][][] = STEPS.map((st, i) => {
   }
   return tidy.sort((a, b) => a[0] - b[0]);
 });
+
+/**
+ * 评委手机「按一下投票键」的时刻（这一步的第几秒）：剧本里这位评委的票从评委那儿出发的那一刻。
+ * 只在正常往前放、走过那一刻时按（main.ts），跳过去不补按。
+ */
+export function tapsOf(i: number): number[] {
+  return TAPS[i];
+}
+const TAPS: number[][] = STEPS.map((st) => (st.ev ?? []).filter(([, ev]) => ev === PJ).map(([t]) => Math.max(0, t - FLY)));
+
+/** 评委手机此刻该显示什么：哪一份状态（key 变了才重发）、比赛时间（毫秒）、立场字。这一步没有比赛就是 null */
+export function phoneFeed(i: number, t: number): { key: string; state: State; now: number; stance: [string, string] | null } | null {
+  const st = STEPS[i];
+  const m = maps[i];
+  if (!st.story || !m) return null;
+  const story = STORIES[st.story];
+  const g = gOf(m, t);
+  const { state, k } = story.beatAt(g);
+  const text = state.topic?.text ?? '';
+  return { key: `${story.id}:${k}`, state, now: g * 1000, stance: STANCE[text] ?? null };
+}
 
 /** 核对用：每个故事被引擎拒绝的事件 */
 export function storyReport() {

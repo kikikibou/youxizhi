@@ -89,6 +89,22 @@ export class Story {
     return advance(s, ms).state;
   }
 
+  /**
+   * 比赛时间 g 以前（含）最后一件剧本事刚发生完的状态（不往后推时间），和那是第几件。
+   * 给评委手机用：手机自己从这里推到「现在」（和真的评委端一样），k 变了才重发状态。
+   */
+  beatAt(g: number): { state: State; k: number } {
+    const ms = g * 1000;
+    let s = this.base;
+    let k = 0;
+    for (const b of this.beats) {
+      if (b.g * 1000 > ms) break;
+      s = apply(s, b.ev, b.g * 1000).state;
+      k++;
+    }
+    return { state: s, k };
+  }
+
   /** g 秒以前（含）发生的引擎事件 */
   until(g: number): Emitted[] {
     const ms = g * 1000 + 1e-6;

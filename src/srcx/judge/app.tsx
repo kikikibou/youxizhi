@@ -1,7 +1,7 @@
 /**
  * 评委端（spec v0.2 §10.2）：一位乘员手里的投票面板。
  * 打开方式：judge.html?room=<房间号>&seat=<座位>&token=<座位 token>（主控台上的座位二维码 / 链接）。
- * 演示：judge.html?demo（见 demo.ts）。
+ * 演示：judge.html?demo（见 demo.ts）。嵌在规则动画里：judge.html?embed（见 embed.ts，没有底栏）。
  *
  * 数据：服务器发来的 JudgeView 是某个时刻的状态；画面上的一切都由
  * apply(view.state, tick, 服务器时间) 当场算出来（spec §11：不广播每一跳，各端本地推算）。
@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { apply, type State } from '../engine/index.ts';
 import type { JudgeView } from '../shared/protocol.ts';
 import { demoSource } from './demo.ts';
+import { embedSource } from './embed.ts';
 import { buzz, copyText, keepAwake, newVoteId } from './device.ts';
 import { CoolRing, EventPlate } from './events.tsx';
 import { Bar, Digits, Fasteners, Guard, Lamp, SlotKey, Sticker } from './parts.tsx';
@@ -54,13 +55,14 @@ function useFrame(every: number) {
 
 const query = new URLSearchParams(location.search);
 const isDemo = query.has('demo');
+const isEmbed = query.has('embed');
 const seatInfo = seatFromUrl(query);
 
 export function App() {
   const [view, setView] = useState<JudgeView | null>(null);
   const [link, setLink] = useState<Link>('connecting');
   const [bye, setBye] = useState<{ code: ByeCode; message: string } | null>(
-    isDemo || seatInfo ? null : { code: 'bad-request', message: '' },
+    isDemo || isEmbed || seatInfo ? null : { code: 'bad-request', message: '' },
   );
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [pulse, setPulse] = useState(0);
@@ -70,13 +72,13 @@ export function App() {
   const warned = useRef(false);
 
   useEffect(() => {
-    if (!isDemo && !seatInfo) return;
+    if (!isDemo && !isEmbed && !seatInfo) return;
     const h: Handlers = {
       onView: (v) => setView(v),
       onLink: (l) => setLink(l),
       onBye: (code, message) => setBye({ code, message }),
     };
-    const s = isDemo ? demoSource(query, h, tap) : remoteSource(seatInfo!, h, seatDevice(seatInfo!, query));
+    const s = isEmbed ? embedSource(h, tap) : isDemo ? demoSource(query, h, tap) : remoteSource(seatInfo!, h, seatDevice(seatInfo!, query));
     src.current = s;
     return () => s.close();
   }, []);
@@ -127,7 +129,7 @@ export function App() {
     const cast = me?.cast ?? 0;
     const topic = topicId;
     setOutcome({ kind: 'sending', voteId, retry });
-    keepAwake();
+    if (!isEmbed) keepAwake();
     s.vote(voteId).then((r) => {
       busy.current = false;
       if (r.ok) {
@@ -168,7 +170,7 @@ export function App() {
         onPress={() => tap.current?.()}
         onRetry={(id) => link === 'open' && send(id, true)}
       />
-      <Footer link={link} room={seatInfo?.room ?? null} seat={seat} demo={src.current?.demo?.label ?? null} />
+      {!isEmbed && <Footer link={link} room={seatInfo?.room ?? null} seat={seat} demo={src.current?.demo?.label ?? null} />}
     </main>
   );
 }

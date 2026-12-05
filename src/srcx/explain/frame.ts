@@ -24,6 +24,18 @@ export const SIDE_X = { pro: 290, con: 1630 };
 export const CLOCK_Y = 521;
 export const WINDOW_Y = 290;
 
+/** 关卡灯：第 i 盏（从 0 数）的中心 */
+export const levelX = (i: number) => 638 + i * 92;
+export const LEVEL_Y = 304;
+
+/**
+ * 右边那台评委的手机（舞台坐标，不跟镜头走）：里面的评委端按 390 × 772 排版，缩到 k 倍放进屏幕，外面一圈 pad 宽的机身。
+ * 出现手机的几章，镜头（CAM_P）把其余的画面缩小、往左挪，给它让出右边一条。
+ */
+export const PHONE = { x: 1552, y: 178, w: 390, h: 772, k: 0.846, pad: 9 };
+/** 评委端画面里几块的位置（页面坐标：上沿 y、高）：票数条、我的票、投票键 */
+export const PHONE_HL = { bar: [286, 92], votes: [402, 150], button: [558, 152] } as const;
+
 /* ------------------------------------------------------------------ 帧 */
 
 export type Tone = 'ink' | 'white' | 'blue' | 'amber' | 'heal' | 'green' | 'red' | 'orange';
@@ -52,6 +64,10 @@ export interface SideF {
   noSpeak: number;
   /** 跳题牌：null = 不显示 */
   skip: null | 'avail' | 'used';
+  /** 突发事件「立场互换」：名牌上的立场对调（0–1） */
+  swapped: number;
+  /** 突发事件「发言锁定」：窗口上的锁牌 */
+  lock: { o: number; text: string; got: number; need: number; open: boolean } | null;
 }
 
 export interface Callout {
@@ -140,11 +156,23 @@ export interface Frame {
   banner: { kind: BannerKind; big: string; sub: string; t: number; hold: number } | null;
   /** 小结：三句话 */
   summary: { n: string; text: string; o: number }[];
-  /** 镜头：s = 放大倍数（以舞台上沿 y 150 为基准往下放大），y = 往下挪多少 */
-  cam: { s: number; y: number };
+  /** 镜头：s = 放大倍数（以舞台上沿 y 150 为基准往下放大），x / y = 往右 / 往下挪多少 */
+  cam: { s: number; x: number; y: number };
+  /** 右边那台评委的手机（里面是真的评委端 judge.html?embed，由 main.ts 喂状态）。hl = 手机上框出的一块（手机画面里的 y、高） */
+  phone: { o: number; slide: number; hl: { y: number; h: number; o: number } | null };
+  /** 突发事件的警报 / 事件卡（横在画面中间）：t = 这一段出现了几秒 */
+  ev: { stage: 'alarm' | 'card'; t: number; close: number; hold: number; cat: string; catEn: string; name: string; en: string; line: string; tag: string } | null;
+  /** 事件生效中：辩题屏下面的小牌 */
+  evPlate: { o: number; text: string };
+  /** 主持人后台的事件卡清单：每张卡的开关（0–1） */
+  catalog: { o: number; on: number[] };
+  /** 主办方的可选项：每一行出现 / 打开（0–1） */
+  options: { o: number; rows: { o: number; on: number }[] };
+  /** 搜索框：typed = 打了几成字，result = 结果卡出现 */
+  search: { o: number; typed: number; result: number };
 }
 
-const side = (): SideF => ({ o: 0, slide: 0, speak: 0, clock: null, clockO: 1, tone: 'n', pulse: 0, down: 0, revive: 0, noSpeak: 0, skip: null });
+const side = (): SideF => ({ o: 0, slide: 0, speak: 0, clock: null, clockO: 1, tone: 'n', pulse: 0, down: 0, revive: 0, noSpeak: 0, skip: null, swapped: 0, lock: null });
 
 export function blank(): Frame {
   return {
@@ -165,7 +193,13 @@ export function blank(): Frame {
     count: { o: 0, n: 0, k: 0 },
     banner: null,
     summary: [],
-    cam: { s: 1, y: 0 },
+    cam: { s: 1, x: 0, y: 0 },
+    phone: { o: 0, slide: 0, hl: null },
+    ev: null,
+    evPlate: { o: 0, text: '' },
+    catalog: { o: 0, on: [] },
+    options: { o: 0, rows: [] },
+    search: { o: 0, typed: 0, result: 0 },
   };
 }
 

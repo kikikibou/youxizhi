@@ -1,11 +1,13 @@
 /**
- * 「双人成行」规则动画（/srcx/explain.html）：赛前放在投影上，给不了解规则的观众看，约 4 分钟。
+ * 「双人成行」规则动画（/srcx/explain.html）：赛前放在投影上，给不了解规则的观众看，约 5 分钟（文案照站主 2026-12-05 改过的《介绍动画》）。
  *
  * - 1920 × 1080 的舞台等比缩放进窗口（和大屏一样），控制条不跟着缩放，手机上也点得着。
  * - 一步一句旁白、一段画面；画面由「第几步 + 这一步的第几秒」算出来（steps.ts），倒回、跳章节不留残影。
  * - 两种放法：自动播放（默认），逐步讲解（每一步停住，按 → / 空格 / 点画面继续）。
  * - 键：空格 播放 / 暂停（逐步讲解时停住了就是下一步），← → 上一步 / 下一步，F 全屏，M 静音。
  * - 声音用大屏的 A 套（src/srcx/screen/sound.ts）：只在正常往前放、走过那个时刻时响，跳过去不补响。
+ * - 第 04–10 章右边有一台评委的手机：里面是真的评委端（judge.html?embed，iframe），这里每帧告诉它比赛时间、
+ *   状态变了就发新状态（steps.ts 的 phoneFeed）；这位评委投票时按一下它的投票键（tapsOf，和音效一样只在往前放时按）。
  *
  * 网址参数：?mode=step 一开始就是逐步讲解；?sound=off 不出声；
  * ?at=<第几步>:<秒> 定格在某一帧（截图用，不显示开始卡和控制条，第几步从 1 数）。
@@ -17,7 +19,9 @@ import './style.css';
 import { createSound, type Sound } from '../screen/sound.ts';
 import { DEFAULT_PARAMS, threshold } from '../engine/index.ts';
 import { apply, build } from './stage.ts';
-import { CHAPTER_FIRST, CHAPTERS, cuesOf, frameAt, STARTS, STEPS, TOTAL } from './steps.ts';
+import { CHAPTER_FIRST, CHAPTERS, cuesOf, frameAt, phoneFeed, PHONE_SEAT, STARTS, STEPS, tapsOf, TOTAL } from './steps.ts';
+import { publicState } from '../shared/protocol.ts';
+import type { EmbedMsg } from '../judge/embed.ts';
 import { H, W } from './frame.ts';
 import { installErrorReport } from '../transport/report.ts';
 
@@ -60,14 +64,41 @@ const sound: Sound | null = q.get('sound') === 'off' ? null : createSound('a', {
 function render() {
   const st = STEPS[i];
   apply(U, frameAt(i, t), st.say, t, TH);
+  syncPhone();
   syncControls();
 }
 
-/** 正常往前放：从 t0 走到 t1，路过的音效响一下 */
+/** 正常往前放：从 t0 走到 t1，路过的音效响一下、评委手机的投票键按一下 */
 function cues(step: number, t0: number, t1: number) {
+  for (const at of tapsOf(step)) if (at > t0 && at <= t1) toPhone({ k: 'tap' });
   if (!sound || muted || !sound.ready()) return;
   for (const [at, cue, arg] of cuesOf(step)) if (at > t0 && at <= t1) sound.play(cue, 0, arg);
 }
+
+/* ------------------------------------------------------------------ 评委的手机（iframe 里的评委端） */
+
+let phoneReady = false;
+let phoneKey = '';
+function toPhone(m: EmbedMsg) {
+  const w = U.phoneFrame.contentWindow;
+  if (phoneReady && w) w.postMessage(m, location.origin);
+}
+/** 状态换了（来票、换人……）发一份新的，不然只告诉它现在是比赛的第几毫秒 */
+function syncPhone() {
+  const feed = phoneFeed(i, t);
+  if (!feed || !phoneReady) return;
+  if (feed.key !== phoneKey) {
+    phoneKey = feed.key;
+    toPhone({ k: 'view', view: { seat: PHONE_SEAT, name: '', state: publicState(feed.state), stance: feed.stance }, events: [], now: feed.now });
+  } else toPhone({ k: 'now', now: feed.now });
+}
+addEventListener('message', (e) => {
+  if (e.origin !== location.origin || e.source !== U.phoneFrame.contentWindow) return;
+  if ((e.data as { k?: string } | null)?.k !== 'judge-ready') return;
+  phoneReady = true;
+  phoneKey = '';
+  syncPhone();
+});
 
 function tick(dt: number) {
   if (!playing || waiting) return;

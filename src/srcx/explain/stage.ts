@@ -4,7 +4,10 @@
  * 只是为了省事，同样的值不重复写。
  */
 
-import { BAR, cellX, clamp, ease, H, JUDGE, judgeX, lampX, SIDE_X, W, type BannerKind, type Frame, type SideF, type Tone } from './frame.ts';
+import { CARD_INFO, CAT_EN, CAT_NAME, EVENT_CARDS, type EventCat } from '../engine/index.ts';
+import { OPTION_ROWS, SEARCH } from './copy.ts';
+import { BAR, cellX, clamp, ease, H, JUDGE, judgeX, lampX, PHONE, SIDE_X, W, type BannerKind, type Frame, type SideF, type Tone } from './frame.ts';
+import { PHONE_SEAT } from './steps.ts';
 
 const NCELL = BAR.n;
 const NLEVEL = 8;
@@ -124,6 +127,14 @@ interface SideUI {
   glass: HTMLElement;
   digits: HTMLElement;
   clockBox: HTMLElement;
+  /** 名牌上的「正方 / 反方」（立场互换时对调） */
+  name: HTMLElement;
+  cn: HTMLElement;
+  /** 立场互换的戳、发言锁定的锁牌 */
+  swapT: HTMLElement;
+  lockP: HTMLElement;
+  lockT: HTMLElement;
+  lockN: HTMLElement;
 }
 
 export interface StageUI {
@@ -186,6 +197,33 @@ export interface StageUI {
   };
   sub: HTMLElement;
   subTxt: HTMLElement;
+  evp: HTMLElement;
+  evpT: HTMLElement;
+  cat: HTMLElement;
+  catChips: HTMLElement[];
+  opt: HTMLElement;
+  optRows: { row: HTMLElement; sw: HTMLElement | null }[];
+  search: HTMLElement;
+  seQ: HTMLElement;
+  seCaret: HTMLElement;
+  seRes: HTMLElement;
+  phone: HTMLElement;
+  phoneFrame: HTMLIFrameElement;
+  phoneHl: HTMLElement;
+  ev: {
+    root: HTMLElement;
+    band: HTMLElement;
+    stripes: HTMLElement[];
+    alarm: HTMLElement;
+    card: HTMLElement;
+    catBig: HTMLElement;
+    catEn: HTMLElement;
+    name: HTMLElement;
+    en: HTMLElement;
+    line: HTMLElement;
+    tag: HTMLElement;
+    hold: HTMLElement;
+  };
 }
 
 const REEL_N = 9;
@@ -212,6 +250,7 @@ export function build(stage: HTMLElement): StageUI {
     const dim = div(win, 'ex-win-dim');
     const skip = div(win, 'ex-skip');
     const skipT = div(skip, 'ex-skip-t', '跳题');
+    const swapT = div(win, 'ex-swapst', '⇄ 立场互换');
     const bubble = div(root, 'ex-bubble');
     const dots = [div(bubble, 'ex-bd'), div(bubble, 'ex-bd'), div(bubble, 'ex-bd')];
     const no = div(bubble, 'ex-no');
@@ -223,6 +262,10 @@ export function build(stage: HTMLElement): StageUI {
     cn.className = 'cn';
     cn.textContent = sd === 'pro' ? '正方' : '反方';
     nm.append(cn);
+    const lockP = div(root, 'ex-lockp');
+    div(lockP, 'ex-lockp-i');
+    const lockT = div(lockP, 'ex-lockp-t');
+    const lockN = div(lockP, 'ex-lockp-n');
     const lamps = div(root, 'ex-lamps');
     const lSpk = lamp(lamps, '发言中');
     const lDown = lamp(lamps, '倒地');
@@ -231,7 +274,7 @@ export function build(stage: HTMLElement): StageUI {
     const glass = div(clockBox, 'ex-glass');
     div(glass, 'ex-ghost', '88:88');
     const digits = div(glass, 'ex-dg', '12:00');
-    return { root, win, fig, dim, bubble, dots, no, skip, skipT, lSpk, lDown, lRev, glass, digits, clockBox };
+    return { root, win, fig, dim, bubble, dots, no, skip, skipT, lSpk, lDown, lRev, glass, digits, clockBox, name: nm, cn, swapT, lockP, lockT, lockN };
   };
   const sides = { pro: side('pro'), con: side('con') };
 
@@ -327,6 +370,31 @@ export function build(stage: HTMLElement): StageUI {
   const dots = Array.from({ length: POOL.dots }, () => div(arena, 'ex-dot'));
   const chip = div(arena, 'stk stk-y ex-chip');
 
+  /* ---- 突发事件生效中的小牌（辩题屏下面）、主持人后台的事件卡清单（盖在票数条和评委上） ---- */
+  const evp = div(arena, 'ex-evp');
+  const evpT = div(evp, 'ex-evp-t');
+  const cat = div(arena, 'pn ex-cat');
+  fasteners(cat);
+  const catH = div(cat, 'ex-cat-h');
+  div(catH, 'ex-cat-ht', '主持人后台 · 突发事件');
+  div(catH, 'ex-cat-hs', '建房时选好用哪几张卡');
+  const catChips: HTMLElement[] = [];
+  const cols = div(cat, 'ex-cat-cols');
+  for (const c of ['crisis', 'chance', 'challenge'] as EventCat[]) {
+    const col = div(cols, `ex-cat-col k-${c}`);
+    const h = div(col, 'ex-cat-ch');
+    div(h, 'ex-cat-chn', CAT_NAME[c]);
+    div(h, 'ex-cat-che', CAT_EN[c]);
+    EVENT_CARDS.forEach((card, k) => {
+      if (CARD_INFO[card].cat !== c) return;
+      const chipEl = div(col, 'ex-cat-c');
+      div(chipEl, 'ex-cat-sw');
+      div(chipEl, 'ex-cat-n', CARD_INFO[card].name);
+      div(chipEl, 'ex-cat-e', CARD_INFO[card].en);
+      catChips[k] = chipEl;
+    });
+  }
+
   /* ---- 片头、小结 ---- */
   const title = div(stage, 'ex-title');
   const titleBig = div(title, 'ex-title-big');
@@ -339,6 +407,91 @@ export function build(stage: HTMLElement): StageUI {
     const t = div(row, 'ex-sum-t');
     return { row, n, t };
   });
+
+  /* ---- 第 12 章：主办方的可选项 ---- */
+  const opt = div(stage, 'pn ex-opt');
+  fasteners(opt);
+  const optH = div(opt, 'ex-opt-h');
+  div(optH, 'ex-opt-ht', '主办方可选项');
+  div(optH, 'ex-opt-hs', 'OPTIONS');
+  const optRows = OPTION_ROWS.map((r) => {
+    const row = div(opt, 'ex-opt-r');
+    const l = div(row, 'ex-opt-l');
+    div(l, 'ex-opt-n', r.label);
+    if (r.sub) div(l, 'ex-opt-s', r.sub);
+    let sw: HTMLElement | null = null;
+    if (r.toggle) {
+      sw = div(row, 'ex-opt-sw');
+      div(sw, 'ex-opt-knob');
+    } else div(row, 'ex-opt-v', r.value);
+    return { row, sw };
+  });
+
+  /* ---- 第 11 章：搜索框和一条结果 ---- */
+  const search = div(stage, 'ex-search');
+  const bar0 = div(search, 'pn ex-se-bar');
+  const ic = svg(bar0, 'svg', { viewBox: '0 0 40 40', class: 'ex-se-ic' });
+  svg(ic, 'circle', { cx: 17, cy: 17, r: 11, fill: 'none', stroke: 'currentColor', 'stroke-width': 4 });
+  svg(ic, 'path', { d: 'M25 25 L35 35', stroke: 'currentColor', 'stroke-width': 4.5, 'stroke-linecap': 'round' });
+  const seQ = div(bar0, 'ex-se-q');
+  const seCaret = div(bar0, 'ex-se-caret');
+  div(bar0, 'ex-se-go', '搜索');
+  const seRes = div(search, 'pn ex-se-res');
+  fasteners(seRes);
+  const thumb = div(seRes, 'ex-se-thumb');
+  div(thumb, 'ex-se-play');
+  const seTxt = div(seRes, 'ex-se-txt');
+  div(seTxt, 'ex-se-title', SEARCH.title);
+  div(seTxt, 'ex-se-meta', SEARCH.meta);
+
+  /* ---- 右边：评委的手机（里面是真的评委端，main.ts 喂状态） ---- */
+  const phone = div(stage, 'ex-phone');
+  css(phone, 'left', `${PHONE.x}px`);
+  css(phone, 'top', `${PHONE.y}px`);
+  const tagEl = div(phone, 'stk ex-phone-tag');
+  const tagB = document.createElement('b');
+  tagB.textContent = String(PHONE_SEAT).padStart(2, '0');
+  const tagS = document.createElement('span');
+  tagS.className = 'cn';
+  tagS.textContent = '号评委的手机';
+  tagEl.append(tagB, tagS);
+  const body = div(phone, 'ex-phone-b');
+  css(body, 'padding', `${PHONE.pad}px`);
+  const scr = div(body, 'ex-phone-s');
+  css(scr, 'width', `${(PHONE.w * PHONE.k).toFixed(1)}px`);
+  css(scr, 'height', `${(PHONE.h * PHONE.k).toFixed(1)}px`);
+  const phoneFrame = document.createElement('iframe');
+  phoneFrame.className = 'ex-phone-f';
+  phoneFrame.title = `${PHONE_SEAT} 号评委手机上的评委端（演示）`;
+  phoneFrame.tabIndex = -1;
+  phoneFrame.setAttribute('aria-hidden', 'true');
+  phoneFrame.src = `./judge.html?embed&seat=${PHONE_SEAT}`;
+  css(phoneFrame, 'width', `${PHONE.w}px`);
+  css(phoneFrame, 'height', `${PHONE.h}px`);
+  css(phoneFrame, 'transform', `scale(${PHONE.k})`);
+  scr.appendChild(phoneFrame);
+  const phoneHl = div(scr, 'ex-phone-hl');
+
+  /* ---- 突发事件：警报、事件卡（照着大屏的样子：左边分类色块，右边卡名） ---- */
+  const evRoot = div(stage, 'exev');
+  const evBand = div(evRoot, 'exev-band');
+  const stripes = [div(evBand, 'exev-st l'), div(evBand, 'exev-st r')];
+  const alarm = div(evBand, 'exev-alarm');
+  div(alarm, 'exev-alarm-b', '突发事件');
+  div(alarm, 'exev-alarm-s', 'EVENT ALERT');
+  const evCard = div(evBand, 'exev-card');
+  const catB = div(evCard, 'exev-cat');
+  const catBig = div(catB, 'exev-cat-b');
+  const catEn = div(catB, 'exev-cat-e');
+  div(catB, 'exev-cat-k', 'EVENT CARD');
+  const evBody = div(evCard, 'exev-body');
+  const nameRow = div(evBody, 'exev-nr');
+  const evName = div(nameRow, 'exev-name');
+  const evEn = div(nameRow, 'exev-en');
+  const evLine = div(evBody, 'exev-line');
+  const foot = div(evBody, 'exev-foot');
+  const evTag = div(foot, 'exev-tag');
+  const evHold = div(foot, 'exev-hold');
 
   /* ---- 横幅（和大屏一样的过线 / 过关 / 完美 / 成功 / 失败） ---- */
   const fxRoot = div(stage, 'exfx');
@@ -410,6 +563,20 @@ export function build(stage: HTMLElement): StageUI {
     fx: { root: fxRoot, flash, vig, rings: fxRings, band, sweep, rails, txt, big, sub, sparks },
     sub: subBox,
     subTxt,
+    evp,
+    evpT,
+    cat,
+    catChips,
+    opt,
+    optRows,
+    search,
+    seQ,
+    seCaret,
+    seRes,
+    phone,
+    phoneFrame,
+    phoneHl,
+    ev: { root: evRoot, band: evBand, stripes, alarm, card: evCard, catBig, catEn, name: evName, en: evEn, line: evLine, tag: evTag, hold: evHold },
   };
 }
 
@@ -419,7 +586,7 @@ const TONE_CLS: Record<Tone, string> = { ink: 't-ink', white: 't-white', blue: '
 
 export function apply(U: StageUI, f: Frame, say: string, t: number, th: number) {
   /* ---- 镜头：只有辩手和辩题的几章，把画面放大、挪到中间 ---- */
-  css(U.arena, 'transform', `translateY(${f.cam.y.toFixed(1)}px) scale(${f.cam.s.toFixed(4)})`);
+  css(U.arena, 'transform', `translate(${f.cam.x.toFixed(1)}px, ${f.cam.y.toFixed(1)}px) scale(${f.cam.s.toFixed(4)})`);
 
   /* ---- 标题 ---- */
   op(U.head, f.head.o);
@@ -596,14 +763,72 @@ export function apply(U: StageUI, f: Frame, say: string, t: number, th: number) 
     css(r.row, 'transform', `translateX(${((1 - s.o) * -60).toFixed(1)}px)`);
   });
 
+  /* ---- 突发事件：生效中的小牌、主持人后台的清单 ---- */
+  op(U.evp, f.evPlate.o);
+  vis(U.evp, f.evPlate.o);
+  text(U.evpT, f.evPlate.text);
+  op(U.cat, f.catalog.o);
+  vis(U.cat, f.catalog.o);
+  U.catChips.forEach((c, k) => {
+    const v = f.catalog.on[k] ?? 0;
+    klass(c, v > 0.5 ? 'ex-cat-c on' : 'ex-cat-c');
+  });
+
+  /* ---- 可选项、搜索框 ---- */
+  op(U.opt, f.options.o);
+  vis(U.opt, f.options.o);
+  U.optRows.forEach((r, k) => {
+    const R = f.options.rows[k];
+    op(r.row, R ? R.o : 0);
+    css(r.row, 'transform', `translateY(${((1 - (R?.o ?? 0)) * 14).toFixed(1)}px)`);
+    if (r.sw) klass(r.sw, (R?.on ?? 0) > 0.5 ? 'ex-opt-sw on' : 'ex-opt-sw');
+  });
+  op(U.search, f.search.o);
+  vis(U.search, f.search.o);
+  if (f.search.o > 0) {
+    const q = SEARCH.query;
+    text(U.seQ, q.slice(0, Math.round(q.length * clamp(f.search.typed))));
+    op(U.seCaret, f.search.typed < 1 || Math.floor(t * 1.8) % 2 === 0 ? 1 : 0);
+    op(U.seRes, f.search.result);
+    css(U.seRes, 'transform', `translateY(${((1 - f.search.result) * 20).toFixed(1)}px)`);
+  }
+
+  /* ---- 评委的手机 ---- */
+  op(U.phone, f.phone.o);
+  vis(U.phone, f.phone.o);
+  css(U.phone, 'transform', `translateX(${(f.phone.slide * 440).toFixed(1)}px)`);
+  const hl = f.phone.hl;
+  op(U.phoneHl, hl ? hl.o : 0);
+  if (hl) {
+    css(U.phoneHl, 'top', `${(hl.y * PHONE.k).toFixed(1)}px`);
+    css(U.phoneHl, 'height', `${(hl.h * PHONE.k).toFixed(1)}px`);
+  }
+
+  /* ---- 突发事件：警报、事件卡 ---- */
+  evApply(U, f, t);
+
   /* ---- 横幅 ---- */
   fxApply(U, f);
 
   /* ---- 字幕：每一步开头淡入 ---- */
-  text(U.subTxt, say);
+  fitSub(U, say);
   const so = ease.outCubic(t / 0.35);
   op(U.subTxt, so);
   css(U.subTxt, 'transform', `translateY(${((1 - so) * 16).toFixed(1)}px)`);
+}
+
+/** 换字幕时量一次：两行放不下就小一号，再放不下再小一号（字框高 140，三行一定放不下） */
+const subFitted = new WeakMap<HTMLElement, string>();
+function fitSub(U: StageUI, say: string) {
+  if (subFitted.get(U.sub) === say) return;
+  text(U.subTxt, say);
+  for (const c of ['ex-sub', 'ex-sub long', 'ex-sub xlong']) {
+    klass(U.sub, c);
+    const h = U.subTxt.offsetHeight;
+    if (!h) return; // 还没排版（页面藏着），下一帧再量
+    if (h <= U.sub.clientHeight - 8) break;
+  }
+  subFitted.set(U.sub, say);
 }
 
 function sideApply(S: SideUI, F: SideF, sd: 'pro' | 'con', t: number) {
@@ -631,6 +856,23 @@ function sideApply(S: SideUI, F: SideF, sd: 'pro' | 'con', t: number) {
   op(S.skip, F.skip ? 1 : 0);
   klass(S.skip, `ex-skip ${F.skip === 'used' ? 'used' : ''}`);
   text(S.skipT, F.skip === 'used' ? '跳题 已用' : `跳题 ×1`);
+  // 立场互换：名牌上的立场对调，窗口上盖一个戳
+  const sw = clamp(F.swapped);
+  const own = sd === 'pro' ? '正方' : '反方';
+  const oth = sd === 'pro' ? '反方' : '正方';
+  text(S.cn, sw > 0.5 ? oth : own);
+  klass(S.name, sw > 0.5 ? 'stk ex-name sw' : 'stk ex-name');
+  op(S.swapT, sw);
+  css(S.swapT, 'transform', `rotate(-8deg) scale(${(1.5 - 0.5 * ease.outBack(sw)).toFixed(3)})`);
+  // 发言锁定：窗口底下挂一块锁牌
+  const lk = F.lock;
+  op(S.lockP, lk ? lk.o : 0);
+  vis(S.lockP, lk ? lk.o : 0);
+  if (lk) {
+    klass(S.lockP, lk.open ? 'ex-lockp open' : 'ex-lockp');
+    text(S.lockT, lk.text);
+    text(S.lockN, `${lk.got}/${lk.need} 票`);
+  }
   // 计时屏（没有计时屏时面板短一截）
   const show = F.clock !== null;
   css(S.root, 'height', `${(316 + 140 * (show ? clamp(F.clockO) : 0)).toFixed(1)}px`);
@@ -774,6 +1016,43 @@ function fxApply(U: StageUI, f: Frame) {
     vg = 0.85 * p(t, 0.15, 0.12) + 0.6 * p(t, 0.75, 0.16);
   }
   op(X.vig, vg);
+}
+
+/* ------------------------------------------------------------------ 突发事件（照着大屏 screen/events.ts：警报 2 秒，事件卡 6 秒，全场停表） */
+
+function evApply(U: StageUI, f: Frame, t: number) {
+  const X = U.ev;
+  const e = f.ev;
+  if (!e) {
+    op(X.root, 0);
+    vis(X.root, 0);
+    return;
+  }
+  vis(X.root, 1);
+  op(X.root, 1);
+  const alarm = e.stage === 'alarm';
+  klass(X.root, `exev ${alarm ? 'is-alarm' : 'is-card'}`);
+  // 横条：警报时张开，揭晓时整条换成卡；收起时压扁
+  const open = alarm ? ease.outBack(clamp(e.t / 0.22), 1.6) : 1;
+  const sy = (0.04 + 0.96 * open) * (1 - 0.96 * ease.outCubic(e.close));
+  css(X.band, 'transform', `scaleY(${sy.toFixed(3)})`);
+  op(X.band, 1 - e.close);
+  const run = ((t * 120) % 56).toFixed(1);
+  css(X.stripes[0], 'transform', `translateX(${run}px)`);
+  css(X.stripes[1], 'transform', `translateX(${-run}px)`);
+  // 警报：字一闪一闪
+  op(X.alarm, alarm ? (Math.floor(e.t * 3.2) % 2 === 0 ? 1 : 0.25) : 0);
+  // 事件卡：从中间弹出来
+  const ck = alarm ? 0 : ease.outBack(clamp(e.t / 0.32), 1.4);
+  op(X.card, alarm ? 0 : clamp(e.t / 0.12));
+  css(X.card, 'transform', `translate(-50%, -50%) scale(${(0.86 + 0.14 * ck).toFixed(3)})`);
+  text(X.catBig, e.cat);
+  text(X.catEn, e.catEn);
+  text(X.name, e.name);
+  text(X.en, e.en);
+  text(X.line, e.line);
+  text(X.tag, e.tag);
+  text(X.hold, e.hold > 0.05 ? `全场停表 · ${Math.ceil(e.hold - 1e-6)} 秒后继续` : '继续');
 }
 
 export { SIDE_X, JUDGE };
