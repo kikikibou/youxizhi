@@ -1,0 +1,143 @@
+/* 双人成行计时器's way in (crewveil.js): the timer's pale cabin wall, one of its
+   white console panels (its look from src/srcx/control/parts.css: panel, screws,
+   engraved label, bezel), and in it the big screen's face. Every size inside
+   is in --u (the glass's width / 600, set by crewveil.js), so the whole panel
+   zooms as one, sharp at any size. Its own system fonts: the same on both
+   sites, so the town's last frame and the page's first are the same. */
+
+.cv {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  --u: 1px;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .30 0 0 0 0 .35 0 0 0 0 .39 .5 0 0 0 -.215'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+.cv-arrive {
+  position: fixed;
+  z-index: 1000;
+  visibility: visible;
+}
+/* the cabin wall (the timer's pages stand on it) */
+.cv-wall {
+  position: absolute;
+  inset: 0;
+  background-color: #eef0f1;
+  background-image: var(--grain), linear-gradient(180deg, #f2f3f4, #eaedee);
+}
+/* the panel */
+.cv-pn {
+  position: absolute;
+  border-radius: calc(var(--u) * 8);
+  background-color: #f6f7f7;
+  background-image: var(--grain), linear-gradient(180deg, #fbfbfb 0, #f6f7f7 32%, #f1f3f3 100%);
+  box-shadow:
+    0 0 0 calc(var(--u) * 1) #c9ced2,
+    0 calc(var(--u) * 2) calc(var(--u) * 3) rgba(40, 52, 60, 0.12),
+    0 calc(var(--u) * 7) calc(var(--u) * 16) rgba(40, 52, 60, 0.07),
+    inset 0 calc(var(--u) * 1) 0 #fff,
+    inset 0 calc(var(--u) * -1.5) 0 rgba(60, 72, 80, 0.07);
+}
+/* its screws: round heads, hex sockets */
+.cv-dz {
+  position: absolute;
+  width: calc(var(--u) * 9);
+  height: calc(var(--u) * 9);
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #fff 0, #eff2f3 38%, #d3d9dd 76%, #bac2c7 100%);
+  box-shadow:
+    0 0 0 calc(var(--u) * 0.75) #a9b2b8,
+    0 0 0 calc(var(--u) * 2) #e7eaec,
+    0 0 0 calc(var(--u) * 2.75) rgba(140, 150, 158, 0.42);
+}
+.cv-dz::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--u) * 2.5);
+  top: calc(var(--u) * 2.5);
+  width: calc(var(--u) * 4);
+  height: calc(var(--u) * 4);
+  background: #5c666d;
+  clip-path: polygon(25% 6%, 75% 6%, 100% 50%, 75% 94%, 25% 94%, 0 50%);
+}
+.cv-dz.tl {
+  left: calc(var(--u) * 5);
+  top: calc(var(--u) * 5);
+}
+.cv-dz.tr {
+  right: calc(var(--u) * 5);
+  top: calc(var(--u) * 5);
+  transform: rotate(23deg);
+}
+.cv-dz.bl {
+  left: calc(var(--u) * 5);
+  bottom: calc(var(--u) * 5);
+  transform: rotate(51deg);
+}
+.cv-dz.br {
+  right: calc(var(--u) * 5);
+  bottom: calc(var(--u) * 5);
+  transform: rotate(12deg);
+}
+/* engraved over the screen: 大屏 MAIN DISPLAY */
+.cv-h {
+  position: absolute;
+  left: calc(var(--u) * 16);
+  top: calc(var(--u) * 10);
+  height: calc(var(--u) * 20);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 7);
+  white-space: nowrap;
+  line-height: 1;
+}
+.cv-h b {
+  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  font-weight: 500;
+  font-size: calc(var(--u) * 13);
+  letter-spacing: 0.2em;
+  color: #262d32;
+}
+.cv-h span {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-weight: 700;
+  font-size: calc(var(--u) * 9.5);
+  letter-spacing: 0.14em;
+  color: #6b747b;
+  text-transform: uppercase;
+}
+/* the bezel and the glass */
+.cv-bz {
+  position: absolute;
+  left: calc(var(--u) * 22);
+  right: calc(var(--u) * 22);
+  top: calc(var(--u) * 48);
+  bottom: calc(var(--u) * 16);
+  padding: calc(var(--u) * 5);
+  border-radius: calc(var(--u) * 7);
+  background: #0a0c0e;
+  box-shadow:
+    0 0 0 calc(var(--u) * 1.5) #9aa3a9,
+    0 0 0 calc(var(--u) * 4) #e2e6e8,
+    0 0 0 calc(var(--u) * 5) #bcc3c8,
+    0 calc(var(--u) * 2) 0 calc(var(--u) * 4.5) rgba(255, 255, 255, 0.8),
+    inset 0 0 0 calc(var(--u) * 1) #262c30;
+}
+.cv-gls {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--u) * 3);
+  overflow: hidden;
+  background: #121619;
+}
+.cv-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The front page, opened by this way in: hidden until the console is up over it. */
+html.is-arriving body > :not(.cv-arrive) {
+  visibility: hidden;
+}

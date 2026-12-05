@@ -4,6 +4,10 @@ import '../fonts.css';
 import '../control/parts.css';
 import './style.css';
 import { installErrorReport } from '../transport/report.ts';
+import { crewArrive } from '../../crewveil.js';
 
 // 公测：页面报错发给服务器的日志（不带个人信息，见 transport/report.ts）
 installErrorReport();
+
+// 从小镇「入座」进来的：小镇最后停在一块大屏面板上，这里从同一块面板开始，飞进页面自己的「大屏」那一格（src/crewveil.js）
+crewArrive(() => document.querySelector('.fp-view .gls'));

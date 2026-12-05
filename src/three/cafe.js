@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clockDigits, DIGITS, FACE, FACE_COLOR, faceAt, faceLayout, segmentShape } from '../crewface.js';
 
 /**
  * 双人成行计时器's café, in the tip of the 辩论 plaza's left sky bridge arm
@@ -38,7 +39,7 @@ const SEATS = [MID + 0.7, MID - 0.7]; // the window bar's two places (z)
 const OPEN = 1.78; // how far the hatch swings up (radians): an awning tilted up a little
 
 // The screen on the far wall (16:9), its middle: pages.js aims the dive at it.
-const TV = { w: 2.56, h: 1.44, y: FLOOR + 1.55, z: MID };
+const TV = { w: FACE.w, h: FACE.h, y: FLOOR + 1.55, z: MID };
 export const CAFE_SCREEN = [END + 0.065, TV.y, TV.z];
 
 const easeOutBack = (t) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
@@ -192,35 +193,32 @@ function menuTexture() {
   return t;
 }
 
-const DIGITS = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
-const CLOCK = { lit: new THREE.Color('#f3f6f8'), idle: new THREE.Color('#7d868c'), ghost: new THREE.Color('#1d2327'), speak: new THREE.Color('#f26a1b') };
+const CLOCK = {
+  lit: new THREE.Color(FACE_COLOR.lit),
+  idle: new THREE.Color(FACE_COLOR.idle),
+  ghost: new THREE.Color(FACE_COLOR.ghost),
+  speak: new THREE.Color(FACE_COLOR.speak),
+};
 
 /**
- * The big screen's face: dark glass with the timer's two clocks on it,
- * 正方's on the left and 反方's on the right, in seven-segment digits whose
- * unlit segments show faintly. They are shapes, not a picture, so they stay
- * sharp however close the camera comes (入座's dive ends with the screen
- * filling the view). The one speaking runs down, bright, with a grapefruit
- * bar under it; they take turns every 8 s. Faces +z in its own frame.
+ * The big screen's face (crewface.js: its layout and what it shows, shared
+ * with the flat copy that takes over from it as 入座 dives in, crewveil.js):
+ * dark glass with the timer's two clocks on it. They are shapes, not a
+ * picture, so they stay sharp however close the camera comes (入座's dive
+ * ends with the screen filling the view). Faces +z in its own frame.
  */
 function clockScreen() {
   const group = new THREE.Group();
   const basic = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
-  group.add(new THREE.Mesh(new THREE.PlaneGeometry(TV.w, TV.h), basic(0x121619)));
+  group.add(new THREE.Mesh(new THREE.PlaneGeometry(TV.w, TV.h), basic(FACE_COLOR.glass)));
 
-  // A segment: a long hexagon with mitred tips (they meet at a digit's corners).
-  const D = { w: 0.19, h: 0.44, t: 0.048, gap: 0.01, space: 0.05, colon: 0.13 };
-  const seg = (len) => {
-    const a = len / 2;
-    const b = D.t / 2;
-    const s = new THREE.Shape().moveTo(-a, 0).lineTo(-a + b, b).lineTo(a - b, b).lineTo(a, 0).lineTo(a - b, -b).lineTo(-a + b, -b).closePath();
-    return new THREE.ShapeGeometry(s);
+  const L = faceLayout();
+  const shape = (len) => {
+    const pts = segmentShape(len);
+    const sh = new THREE.Shape().moveTo(...pts[0]);
+    for (const p of pts.slice(1)) sh.lineTo(...p);
+    return new THREE.ShapeGeometry(sh.closePath());
   };
-  const SY = D.h / 2 - D.t / 2; // the top and bottom segments' middles, up and down from the digit's
-  const SX = D.w / 2 - D.t / 2; // the side segments', left and right
-  // per digit: a, g, d across; b, c, e, f upright
-  const across = { a: [0, SY], g: [0, 0], d: [0, -SY] };
-  const upright = { b: [SX, SY / 2], c: [SX, -SY / 2], e: [-SX, -SY / 2], f: [-SX, SY / 2] };
   const mat = basic(0xffffff);
   const mesh = (geo, n) => {
     const m = new THREE.InstancedMesh(geo, mat, n);
@@ -228,56 +226,38 @@ function clockScreen() {
     group.add(m);
     return m;
   };
-  const segA = mesh(seg(D.w - D.t - 2 * D.gap), 8 * 3);
-  const segU = mesh(seg(SY - 2 * D.gap).rotateZ(Math.PI / 2), 8 * 4);
-  const dots = mesh(new THREE.PlaneGeometry(D.t, D.t), 4);
-  const bars = mesh(new THREE.PlaneGeometry(4 * D.w + 2 * D.space + D.colon, 0.03), 2);
-
-  // Where everything sits: the two clocks either side of the middle, a little above it.
-  const half = 2 * D.w + D.space + D.colon / 2; // a clock's half-width
-  const y0 = 0.05;
+  const across = L.segs.filter((g) => !g.up);
+  const upright = L.segs.filter((g) => g.up);
+  const segA = mesh(shape(L.across), across.length);
+  const segU = mesh(shape(L.upright).rotateZ(Math.PI / 2), upright.length);
+  const dots = mesh(new THREE.PlaneGeometry(L.size, L.size), L.dots.length);
+  const bars = mesh(new THREE.PlaneGeometry(L.bars[0].w, L.bars[0].h), L.bars.length);
   const place = new THREE.Matrix4();
-  const at = (m, i, x, y) => m.setMatrixAt(i, place.makeTranslation(x, y, 0.004));
-  const cols = [-(D.colon / 2 + D.w * 1.5 + D.space), -(D.colon / 2 + D.w / 2), D.colon / 2 + D.w / 2, D.colon / 2 + D.w * 1.5 + D.space];
-  for (let side = 0; side < 2; side++) {
-    const cx = (side ? 1 : -1) * (half + 0.08);
-    cols.forEach((dx, k) => {
-      const n = side * 4 + k;
-      Object.values(across).forEach(([x, y], j) => at(segA, n * 3 + j, cx + dx + x, y0 + y));
-      Object.values(upright).forEach(([x, y], j) => at(segU, n * 4 + j, cx + dx + x, y0 + y));
-    });
-    at(dots, side * 2, cx, y0 + SY * 0.42);
-    at(dots, side * 2 + 1, cx, y0 - SY * 0.42);
-    at(bars, side, cx, y0 - D.h / 2 - 0.13);
-  }
+  const put = (m, list) => list.forEach((g, i) => m.setMatrixAt(i, place.makeTranslation(g.x, g.y, 0.004)));
+  put(segA, across);
+  put(segU, upright);
+  put(dots, L.dots);
+  put(bars, L.bars);
 
   let shown = '';
-  const TURN = 8;
+  let now = faceAt(0);
   const update = (time) => {
-    const r = time % (2 * TURN);
-    const turns = Math.floor(time / (2 * TURN)) * TURN;
-    const who = r < TURN ? 0 : 1;
-    const left = [705 - turns - Math.min(r, TURN), 720 - turns - Math.max(0, r - TURN)].map((s) => Math.ceil((((s % 720) + 720) % 720) - 1e-6));
-    const key = `${left}|${who}`;
+    const f = faceAt(time);
+    const key = `${f.left}|${f.who}`;
     if (key === shown) return;
     shown = key;
-    left.forEach((s, side) => {
-      const m = Math.floor(s / 60);
-      const digits = [Math.floor(m / 10), m % 10, Math.floor((s % 60) / 10), s % 10];
-      const lit = side === who ? CLOCK.lit : CLOCK.idle;
-      digits.forEach((v, k) => {
-        const n = side * 4 + k;
-        Object.keys(across).forEach((name, j) => segA.setColorAt(n * 3 + j, DIGITS[v].includes(name) ? lit : CLOCK.ghost));
-        Object.keys(upright).forEach((name, j) => segU.setColorAt(n * 4 + j, DIGITS[v].includes(name) ? lit : CLOCK.ghost));
-      });
-      dots.setColorAt(side * 2, lit);
-      dots.setColorAt(side * 2 + 1, lit);
-      bars.setColorAt(side, side === who ? CLOCK.speak : CLOCK.ghost);
-    });
+    now = f;
+    const digits = f.left.map(clockDigits);
+    const tone = (clock) => (clock === f.who ? CLOCK.lit : CLOCK.idle);
+    const segColor = (g) => (DIGITS[digits[g.clock][g.digit]].includes(g.seg) ? tone(g.clock) : CLOCK.ghost);
+    across.forEach((g, i) => segA.setColorAt(i, segColor(g)));
+    upright.forEach((g, i) => segU.setColorAt(i, segColor(g)));
+    L.dots.forEach((g, i) => dots.setColorAt(i, tone(g.clock)));
+    L.bars.forEach((g, i) => bars.setColorAt(i, g.clock === f.who ? CLOCK.speak : CLOCK.ghost));
     for (const m of [segA, segU, dots, bars]) m.instanceColor.needsUpdate = true;
   };
   update(0);
-  return { group, update };
+  return { group, update, state: () => now };
 }
 
 /**
@@ -346,6 +326,21 @@ export function createCafe(mats) {
       want = to;
       k = 0;
       wait = delay;
+    },
+    /**
+     * The big screen's face in the world: its corners (top left, top right,
+     * bottom right, bottom left) and what its clocks show ({ left, who },
+     * crewface.js), for the flat copy that takes over from it (crewveil.js).
+     */
+    face() {
+      clocks.group.updateWorldMatrix(true, false);
+      const corners = [
+        [-TV.w / 2, TV.h / 2],
+        [TV.w / 2, TV.h / 2],
+        [TV.w / 2, -TV.h / 2],
+        [-TV.w / 2, -TV.h / 2],
+      ].map(([x, y]) => clocks.group.localToWorld(new THREE.Vector3(x, y, 0.004)));
+      return { corners, ...clocks.state() };
     },
     /** `here`: its site is the one in view (the clocks run then). */
     update(dt, time, night, here) {

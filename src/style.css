@@ -2914,33 +2914,28 @@ html[data-theme='night'] .pass-head {
   transition: opacity 0.6s ease;
 }
 
-/* 双人成行计时器 (kind 'crew'): the camera has gone through the café's window
-   into the big screen on its far wall; as that fills the view the screen goes
-   dark (its bare glass, the clocks gone), then pales (is-open) to the cabin
-   wall the timer's page stands on, the motto engraved there; the motto goes,
-   and the page opens on that wall. Plain colours only, nothing to blur. */
+/* 双人成行计时器 (kind 'crew', crewveil.js): the camera has gone through the
+   café's window into the big screen on its far wall, and pulled back out of
+   it to find it set in one of the timer's own console panels, on its pale
+   cabin wall (all drawn by crewveil.js, over a clear takeoff); the motto
+   comes under the panel (is-open, --cv-motto: how far below the middle) and
+   goes, and the page opens on that panel. */
 .takeoff[data-kind='crew'] {
-  background-color: #121619;
-  transition: opacity 0.4s ease-out, background-color 0.4s ease-out;
-}
-/* (in as the dive ends, 1.4 s, the screen just filling the view) */
-.takeoff[data-kind='crew'].is-on {
-  transition: opacity 0.35s ease-in 1.05s;
-}
-.takeoff[data-kind='crew'].is-open {
-  background-color: #eef0f1;
-  transition: background-color 0.75s ease-in-out;
+  opacity: 1;
+  background: transparent;
+  transition: none;
 }
 .takeoff[data-kind='crew'] .takeoff-motto,
 .takeoff[data-kind='crew'].is-on .takeoff-motto {
   position: relative;
+  transform: translateY(var(--cv-motto, 30vh));
   color: #262d32;
   opacity: 0;
   transition: none;
 }
 .takeoff[data-kind='crew'].is-open .takeoff-motto {
   opacity: 1;
-  transition: opacity 0.5s ease 0.4s;
+  transition: opacity 0.5s ease 0.1s;
 }
 .takeoff[data-kind='crew'].is-open.is-quiet .takeoff-motto {
   opacity: 0;

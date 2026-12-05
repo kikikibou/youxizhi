@@ -972,6 +972,23 @@ export class World {
     this.sites[this.active]?.group.userData.cafe?.set(open, instant, delay);
   }
 
+  /**
+   * 双人成行计时器's café screen as it is on the screen now (cafe.js face()):
+   * its corners in CSS pixels (top left, top right, bottom right, bottom left)
+   * and what its clocks show; null where this page has no café.
+   */
+  crewScreen() {
+    const f = this.sites[this.active]?.group.userData.cafe?.face();
+    if (!f) return null;
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const pts = f.corners.map((v) => {
+      const p = v.project(this.camera);
+      return { x: ((p.x + 1) / 2) * W, y: ((1 - p.y) / 2) * H };
+    });
+    return { pts, left: f.left, who: f.who };
+  }
+
   /** Where a close-up's dive point is on the screen now, in CSS pixels (for the leaving's own effects). */
   diveOnScreen() {
     if (!this.closeUp) return null;

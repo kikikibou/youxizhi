@@ -228,7 +228,7 @@ export const PAGES = [
           view: { pos: [2.0, 23.8, -4.25], target: [-5.8, 23.0, -8.1], fov: 62 },
           portrait: { pos: [1.95, 23.9, -4.55], target: [-5.8, 22.5, -7.7], fov: 56 },
           dive: [-5.835, 23.27, -7.45], // (the big screen's middle: CAFE_SCREEN in cafe.js)
-          diveAt: [-4.3, 23.27, -7.45], // (in front of it, looking straight at it: on a wide screen it about fills the view, then goes dark)
+          diveAt: [-4.62, 23.27, -7.45], // (in front of it, looking straight at it: on a landscape screen it more than fills the view, and a flat copy takes over: crewveil.js)
           diveVia: [0.9, 23.45, -7.0], // (round in front of the window first, then straight in)
           hatch: 2.6, // (the camera turns to it at the end of its flight, 3.4 s: it sees it swing up)
           // (the sun's shadow map drawn over the café alone, ~1.3 cm a texel, its rows along the

@@ -26,6 +26,22 @@
         if (q.has('room') || q.has('demo') || q.has('key') || q.has('lite') || q.has('sound')) location.replace('./screen.html' + location.search + location.hash);
       })();
     </script>
+    <script>
+      // 从小镇「入座」进来（小镇留了记号，src/crewveil.js）：先藏起页面，等开场把小镇最后那块面板摆好再露出来
+      try {
+        var a = JSON.parse(sessionStorage.getItem('youxizhi-arrive') || 'null');
+        if (a && a.kind === 'crew' && Date.now() - a.at < 20000) document.documentElement.classList.add('is-arriving');
+      } catch (e) {}
+    </script>
+    <style>
+      /* （样式表还没到时也藏住页面，底色先铺上舱壁的浅灰） */
+      html.is-arriving {
+        background: #eef0f1;
+      }
+      html.is-arriving body > :not(.cv-arrive) {
+        visibility: hidden;
+      }
+    </style>
   </head>
   <body>
     <main class="fp">

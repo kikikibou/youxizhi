@@ -4,6 +4,7 @@ import { renderNav, renderPages, renderFooter, Drawer, passHtml, foldCoverHtml }
 import { foldMap } from './foldmap.js';
 import { inkWash } from './inkwash.js';
 import { ledVeil } from './ledveil.js';
+import { crewVeil, leaveNote } from './crewveil.js';
 import { mountTimer } from './tools/timer.js';
 import { mountDaily } from './tools/daily.js';
 import { PALETTES, paletteById, paletteCss, initialPaletteId } from './palettes.js';
@@ -383,7 +384,8 @@ function closeSpot() {
  * seal stamped on it; 'led', 大辩题库's: its street bin's lid flies open,
  * the camera dives in, and on the black inside its name lights up in LED
  * dots (ledveil.js); 'crew', 双人成行计时器's: through its café's window into
- * the big screen there, which goes dark and pales to the timer's cabin wall.
+ * the big screen there, then back out of it, to find it set in one of the
+ * timer's own console panels on its cabin wall (crewveil.js).
  */
 function takeoffKind(c) {
   const kind = c.spot.pass.takeoff || '';
@@ -435,6 +437,8 @@ function board() {
           /* storage unavailable: the page just opens */
         }
       }
+      // (双人成行计时器's page opens on the console left here, the clocks where they were: src/crewveil.js)
+      if (kind === 'crew' && veil?.clock) leaveNote(veil.clock());
       location.assign(c.href);
     }, go);
   };
@@ -467,14 +471,21 @@ function board() {
     }
     if (kind === 'crew') {
       // (through the café's window into the big screen on its far wall; as
-      // it fills the view it goes dark, its bare glass, then pales to the
-      // cabin wall the timer's page stands on: CSS)
+      // it fills the view, a flat copy of it takes over, clocks running, and
+      // the camera pulls back from it: it is set in one of the timer's own
+      // console panels, on its cabin wall. The motto comes under it and
+      // goes, and the page opens on that panel: crewveil.js)
       world.dive(1.4);
       setTimeout(() => {
         if (spot !== s) return;
-        takeoff.classList.add('is-open');
-        leave(1250, 1850);
-      }, 1650);
+        veil?.remove();
+        const v = (veil = crewVeil(takeoff, { face: () => world.crewScreen() }));
+        v.play(1).then(() => {
+          if (spot !== s || veil !== v) return;
+          takeoff.classList.add('is-open');
+          leave(1100, 1600);
+        });
+      }, 1430);
       return;
     }
     if (kind === 'led') {
@@ -536,6 +547,7 @@ window.addEventListener('pageshow', (e) => {
   const v = veil;
   if (v) {
     v.el.hidden = false;
+    v.sync?.();
     v.seek(v.end);
     v.play(-1).then(() => {
       if (veil !== v) return;
