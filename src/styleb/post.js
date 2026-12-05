@@ -639,12 +639,14 @@ export class Post {
   /**
    * Swap every mesh to its normal-pass material (outlined → normals, leaves
    * → mask; a light → normals, its brightness in the alpha: GLOW_SPAN).
+   * (Points too, the chest's sparkles: left out, they drew their colours in
+   * as normals, and pencil lines and glow round them.)
    */
   collect(scene) {
     this.swap = [];
     const glow = new Map(this.glowMats.map((g) => [g.userData.src, g]));
     scene.traverse((o) => {
-      if (!o.isMesh || !o.visible) return;
+      if (!(o.isMesh || o.isPoints) || !o.visible) return;
       if (o.userData.maskMaterial) this.swap.push([o, o.material, o.userData.maskMaterial]);
       else if (o.material.userData?.bloom) {
         if (!glow.has(o.material)) {

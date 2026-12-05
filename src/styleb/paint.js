@@ -556,6 +556,13 @@ uniform vec3 uDayShadeA;
 float hash12(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // A joint line at distance d (m), anti-aliased by the derivative aa.
 float joint(float d, float aa, float w) { return 1.0 - smoothstep(w, w + aa, d); }
+// The leaf tones by step, 0 (deepest) .. 4 (lightest)
+vec3 leafTone(float i) {
+  vec3 c = mix(uLeaf[0], uLeaf[1], step(0.5, i));
+  c = mix(c, uLeaf[2], step(1.5, i));
+  c = mix(c, uLeaf[3], step(2.5, i));
+  return mix(c, uLeaf[4], step(3.5, i));
+}
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 void main() {
@@ -661,17 +668,20 @@ void main() {
   // (the dark glass keeps a faint cool glow by night, as on the site)
   col += vec3(0.27, 0.36, 0.55) * 0.08 * uNight * (1.0 - uLit);
 #elif KIND == 3
-  // clipped hedges, cushions, grasses: the trees' leaf tones in flat patches,
-  // dappled by small dabs; the piece's own shade (vertex colour) lifts its top
+  // clipped hedges, cushions, grasses: each face one of the trees' leaf
+  // tones by the light on it (the piece's own shade, its vertex colour,
+  // lifts a hedge's top), and on every face alike, lit or in shade, clumps
+  // of leaves dabbed in a step deeper (on the deepest, a step lighter).
+  // (Dabs that only showed where they pushed the light across a step left
+  // the shaded faces leafy and the lit ones bare.)
   vec3 bh = brushAt(p, n, 0.55);
   float ndl = dot(n, uSunDir);
-  float v = ndl * 0.42 + 0.52 + (bh.g - 0.5) * 0.42 + (bh.b - 0.5) * 0.16 + (vCol.r - 1.15) * 0.45;
+  float v = ndl * 0.42 + 0.52 + (vCol.r - 1.15) * 0.45;
   v = min(v, mix(0.3, 1.0, mix(1.0, smoothstep(0.35, 0.65, sh + (br.g - 0.5) * 0.4), uShadowK)));
-  col = uLeaf[0];
-  col = mix(col, uLeaf[1], smoothstep(0.26, 0.29, v));
-  col = mix(col, uLeaf[2], smoothstep(0.42, 0.45, v));
-  col = mix(col, uLeaf[3], smoothstep(0.6, 0.63, v));
-  col = mix(col, uLeaf[4], smoothstep(0.84, 0.87, v));
+  float i = step(0.275, v) + step(0.435, v) + step(0.615, v) + step(0.855, v);
+  float clump = smoothstep(0.5, 0.56, bh.g + (bh.b - 0.5) * 0.4);
+  col = leafTone(i);
+  col = mix(col, leafTone(i > 0.5 ? i - 1.0 : 1.0), clump * 0.65);
   col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))) * vec3(0.96, 1.0, 1.0), 0.35 * uAloof);
 #else
   // glowing pieces: their own colour, brighter as the light goes

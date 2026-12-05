@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TONE_A_GLSL } from './typography.js';
 
 /**
  * A treasure chest, low-poly like the planting: a wooden box with gold
@@ -10,6 +11,14 @@ import * as THREE from 'three';
  *
  * Built facing +z with its foot at the origin; `group` goes wherever it's
  * wanted (the 问答 maze's far dead end: mazeChest in details.js, World).
+ *
+ * Its light is worked out in linear colours, for World's last pass (its
+ * bloom and tone curve) to finish. Style B draws in display colours and has
+ * no such pass: given `toneExp` (B's uToneExp), the light takes its colours
+ * linear and goes through that curve itself (typography.js's toneA), so the
+ * rainbow comes out as the site's and not washed pale; and the beam brings
+ * its own stand-in for B's normal pass (userData.maskMaterial: no pencil
+ * lines where it shines, see post.js collect).
  */
 
 // The "Q"'s colours (style.css, .blank.is-solved .blank-letter), in turn.
@@ -34,11 +43,35 @@ const box = (a, b) => new THREE.BoxGeometry(b[0] - a[0], b[1] - a[1], b[2] - a[2
 /** Half a cylinder along x, its flat side down (its centre line at y 0, z 0). */
 const barrel = (r, len, segs = 6, open = false) => new THREE.CylinderGeometry(r, r, len, segs, 1, open, 0, Math.PI).rotateZ(Math.PI / 2);
 
+// Each light's last step (its colour, how much it covers): as it is for
+// World; for style B through the site's tone curve, and covering as much as
+// it would on the site: B blends in display colours, where the same alpha
+// over the dark shows less than in World's linear light (so by night, over
+// the dark, as it shows there; by day, over the pale paving, the two agree).
+const FINISH_GLSL = /* glsl */ `
+  #ifdef TONE_A
+  uniform float uToneExp;
+  uniform float uDark;
+  ${TONE_A_GLSL}
+  vec4 finish(vec3 c, float a) {
+    vec3 full = toneA(c, uToneExp);
+    float k = a > 0.0 ? dot(toneA(c * a, uToneExp), vec3(1.0)) / max(dot(full, vec3(1.0)), 1e-4) : 0.0;
+    return vec4(full, clamp(mix(a, k, uDark), 0.0, 1.0));
+  }
+  #else
+  vec4 finish(vec3 c, float a) { return vec4(c, a); }
+  #endif
+`;
+
 const easeOutBack = (t) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
 const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
-export function createChest(mats) {
+export function createChest(mats, { toneExp = null } = {}) {
   const group = new THREE.Group();
+  // (style B: the stops made linear, as World has them, and each light toned)
+  const stops = toneExp ? STOPS.map((c) => c.clone().convertSRGBToLinear()) : STOPS;
+  const defines = toneExp ? { TONE_A: '' } : {};
+  const tone = toneExp ?? { value: 1 };
   const wood = new THREE.MeshStandardMaterial({ color: 0x9a5a32, roughness: 0.85, flatShading: true });
   const woodDark = new THREE.MeshStandardMaterial({ color: 0x4a2a1a, roughness: 0.95 });
   const gold = mats.gold;
@@ -93,13 +126,15 @@ export function createChest(mats) {
 
   // The light: a beam up from it, sparkles in it, a ring bursting out once.
   const uniforms = {
-    uStops: { value: STOPS },
+    uStops: { value: stops },
+    uToneExp: tone,
     uTime: { value: 0 },
     uOpen: { value: 0 }, // (the beam's strength)
     uGrow: { value: 0 }, // (how far up it has reached)
     uNight: { value: 0 },
     uPx: { value: 1 }, // (a sparkle's size in pixels at 1 m)
   };
+  uniforms.uDark = uniforms.uNight; // (style B: how dark what it's over is)
   const beamGeo = new THREE.CylinderGeometry(1.25, 0.3, BEAM, 40, 12, true).translate(0, BEAM / 2, 0);
   const beam = new THREE.Mesh(
     beamGeo,
@@ -127,6 +162,7 @@ export function createChest(mats) {
         varying vec3 vN;
         varying vec3 vView;
         ${RAINBOW_GLSL}
+        ${FINISH_GLSL}
         void main() {
           float v = vUv.y;
           // (soft at its sides: strongest where it faces the camera)
@@ -139,8 +175,17 @@ export function createChest(mats) {
           // day, on the pale paving, the colours as they are, and stronger)
           c = mix(c, vec3(1.0), mix(0.0, 0.25, uNight) + mix(0.2, 0.55, uNight) * smoothstep(0.25, 0.0, v) * face);
           float a = uOpen * fade * face * streak * mix(1.15, 0.9, uNight);
-          gl_FragColor = vec4(c * mix(0.92, 1.5, uNight), clamp(a, 0.0, 1.0));
+          #ifdef NO_INK
+          // (style B's normal pass: "no lines here" (alpha 0.5, as its leaves)
+          // where the beam shines, its normals left as they are; else the
+          // edges behind it showed through it as pencil lines)
+          if (a < 0.2) discard;
+          gl_FragColor = vec4(0.0, 0.0, 0.0, 0.5);
+          #else
+          gl_FragColor = finish(c * mix(0.92, 1.5, uNight), clamp(a, 0.0, 1.0));
+          #endif
         }`,
+      defines,
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -149,6 +194,22 @@ export function createChest(mats) {
   beam.position.y = H;
   beam.renderOrder = 3;
   group.add(beam);
+  if (toneExp) {
+    // (style B: what it writes into the normal pass, the alpha alone)
+    beam.userData.maskMaterial = new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: beam.material.vertexShader,
+      fragmentShader: beam.material.fragmentShader,
+      defines: { ...defines, NO_INK: '' },
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.ZeroFactor,
+      blendDst: THREE.OneFactor,
+      blendSrcAlpha: THREE.OneFactor,
+      blendDstAlpha: THREE.ZeroFactor,
+    });
+  }
 
   const N = 70;
   const seeds = new Float32Array(N * 2);
@@ -185,6 +246,7 @@ export function createChest(mats) {
         varying float vA;
         varying float vHue;
         ${RAINBOW_GLSL}
+        ${FINISH_GLSL}
         void main() {
           vec2 q = gl_PointCoord - 0.5;
           // a four-pointed twinkle: a soft dot and a thin cross
@@ -192,8 +254,9 @@ export function createChest(mats) {
           float cross = smoothstep(0.06, 0.0, abs(q.x)) * smoothstep(0.5, 0.0, abs(q.y)) + smoothstep(0.06, 0.0, abs(q.y)) * smoothstep(0.5, 0.0, abs(q.x));
           float a = clamp(dot_ + cross, 0.0, 1.0) * vA;
           if (a < 0.01) discard;
-          gl_FragColor = vec4(mix(rainbow(vHue), vec3(1.0), 0.45 + 0.4 * dot_), a);
+          gl_FragColor = finish(mix(rainbow(vHue), vec3(1.0), 0.45 + 0.4 * dot_), a);
         }`,
+      defines,
       transparent: true,
       depthWrite: false,
     }),
@@ -202,7 +265,7 @@ export function createChest(mats) {
   sparks.renderOrder = 4;
   group.add(sparks);
 
-  const ringU = { uStops: { value: STOPS }, uT: { value: 1 }, uTime: uniforms.uTime };
+  const ringU = { uStops: { value: stops }, uToneExp: tone, uDark: uniforms.uNight, uT: { value: 1 }, uTime: uniforms.uTime };
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(0.82, 1, 56).rotateX(-Math.PI / 2),
     new THREE.ShaderMaterial({
@@ -218,9 +281,11 @@ export function createChest(mats) {
         uniform float uTime;
         varying float vAng;
         ${RAINBOW_GLSL}
+        ${FINISH_GLSL}
         void main() {
-          gl_FragColor = vec4(mix(rainbow(vAng + uTime * 0.5), vec3(1.0), 0.3), (1.0 - uT) * 0.95);
+          gl_FragColor = finish(mix(rainbow(vAng + uTime * 0.5), vec3(1.0), 0.3), (1.0 - uT) * 0.95);
         }`,
+      defines,
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -231,7 +296,7 @@ export function createChest(mats) {
   group.add(ring);
 
   // Shut, now and then a glint on its lid catches the eye.
-  const glintU = { uGlint: { value: 0 }, uPx: uniforms.uPx };
+  const glintU = { uGlint: { value: 0 }, uPx: uniforms.uPx, uToneExp: tone, uDark: uniforms.uNight };
   const glint = new THREE.Points(
     new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([0.16, H + R + 0.04, 0.05]), 3)),
     new THREE.ShaderMaterial({
@@ -246,6 +311,7 @@ export function createChest(mats) {
         }`,
       fragmentShader: /* glsl */ `
         uniform float uGlint;
+        ${FINISH_GLSL}
         void main() {
           vec2 q = gl_PointCoord - 0.5;
           float core = smoothstep(0.17, 0.0, length(q));
@@ -253,8 +319,9 @@ export function createChest(mats) {
           float a = clamp(core + rays, 0.0, 1.0) * uGlint;
           if (a < 0.01) discard;
           // (white at its heart, gold along its rays: it shows on the pale paving too)
-          gl_FragColor = vec4(mix(vec3(1.0, 0.78, 0.3), vec3(1.0), core), a);
+          gl_FragColor = finish(mix(vec3(1.0, 0.78, 0.3), vec3(1.0), core), a);
         }`,
+      defines,
       transparent: true,
       depthWrite: false,
     }),

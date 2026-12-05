@@ -785,7 +785,8 @@ export class World {
           site.routes.push({ spot: card.spot, route, t: 0, speed: 0 });
         }
         if (card.spot?.chest === 'maze') {
-          const chest = createChest(mats);
+          // (its light through the site's tone curve, as the site's last pass gives it)
+          const chest = createChest(mats, { toneExp: U.uToneExp });
           // (its wood and iron painted like the rest; the gold and gems keep their glow)
           chest.group.traverse((o) => {
             const mm = o.material;
