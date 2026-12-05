@@ -273,6 +273,8 @@ export class World {
     this.active = 0;
     this.flight = null;
     this.closeUp = null;
+    // a close-up's fitted shadow map (fitShadow): how far in (0 the plaza's … 1 the spot's), its middle, its half-width
+    this.shadowFit = { k: 0, at: new THREE.Vector3(), r: 20 };
     this.baseFov = 56;
     this.sites = [];
     this.lowPower = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 860;
@@ -345,6 +347,8 @@ export class World {
     this._v = new THREE.Vector3();
     this._v2 = new THREE.Vector3();
     this._ride = new THREE.Vector3();
+    this._up = new THREE.Vector3();
+    this._grain = new THREE.Vector3();
     this._q = new THREE.Quaternion();
     this._euler = new THREE.Euler();
     this._size = new THREE.Vector2();
@@ -1042,6 +1046,7 @@ export class World {
     mid.y = to.pos.y + 4;
     const flight = this.fly(from, to, mid, duration);
     this.flight.carry = [0, 0.5, 1];
+    this.flight.into = true; // (fitShadow: the spot's own shadow map comes in over the flight's end)
     return flight;
   }
 
@@ -1343,12 +1348,63 @@ export class World {
     const focus = this._v2.copy(this.basePos).addScaledVector(fwd, 28).setY(0);
     // (riding a cabin, the camera never stops: its centre moves in 2 m steps)
     if (this.closeUp?.ride) focus.set(Math.round(focus.x / 2) * 2, 0, Math.round(focus.z / 2) * 2);
+    const fitted = this.fitShadow(focus);
     this.sun.position.copy(this.sunDir).multiplyScalar(180).add(focus);
     this.sun.target.position.copy(focus);
     this.sun.target.updateMatrixWorld();
-    this.sunMoved = this.lastSun.distanceToSquared(this.sun.position) > 1e-8;
+    this.sunMoved = this.lastSun.distanceToSquared(this.sun.position) > 1e-8 || fitted;
     this.lastSun.copy(this.sun.position);
     U.uSunDir.value.copy(this.sunDir);
+  }
+
+  /**
+   * One shadow map spans the plaza: a texel of it is ~6 cm (13 cm at the
+   * lower qualities). Up close, under a roof, where the sun comes in low
+   * across the faces, its steps show along every shadow's edge as a row of
+   * teeth (双人成行计时器's café). A close-up that says so (spot.shadow:
+   * { at, r }, in its building's frame) has the map drawn over a box r metres
+   * either side of `at` instead, a few times finer; what lies outside it (far
+   * below, far off) goes unshadowed meanwhile. Flying in, the map closes in
+   * over the flight's end; flying off, it opens out again over its start.
+   * Its `grain` (a direction, as `at`) lines the map's rows up with the
+   * edges that run that way: the edge of a shadow they cast then falls along
+   * a row of texels, straight, where across the rows it steps.
+   * The map's four samples (paint.js) close up too: 2.5 texels apart they
+   * leave a gap in the middle, where across an edge the shadow stays at one
+   * half, lightAmount's threshold, and every step of the map showed through
+   * on edges running across the grain (the jamb's face); one texel apart,
+   * they blend into one smooth ramp, and the steps wash out of it.
+   * Moves `focus` (the map's middle); says whether the map changed.
+   */
+  fitShadow(focus) {
+    const fit = this.shadowFit;
+    const sh = this.closeUp?.spot.shadow;
+    const f = this.flight;
+    const up = this.sun.shadow.camera.up;
+    let k;
+    if (sh) {
+      const g = this.sites[this.active].group;
+      g.localToWorld(fit.at.set(...sh.at));
+      fit.r = sh.r;
+      k = f?.into ? THREE.MathUtils.smoothstep(f.t, 0.6, 1) : 1;
+      // (the shadow camera's x = up × its z, the sun's direction: up = sun × grain lays x along the grain)
+      if (sh.grain && k > 0) {
+        const was = this._up.copy(up);
+        up.copy(this.sunDir).cross(this._grain.set(...sh.grain).transformDirection(g.matrixWorld)).normalize();
+        if (was.distanceToSquared(up) > 1e-10) this.shadowDirty = true;
+      }
+    } else k = f ? Math.min(fit.k, 1 - THREE.MathUtils.smoothstep(f.t, 0, 0.3)) : 0;
+    if (!(sh?.grain && k > 0) && up.y !== 1) up.set(0, 1, 0);
+    const changed = k !== fit.k;
+    fit.k = k;
+    if (k > 0) focus.lerp(fit.at, k);
+    if (!changed) return false;
+    const lerp = THREE.MathUtils.lerp;
+    const cam = this.sun.shadow.camera;
+    Object.assign(cam, { left: lerp(-66, -fit.r, k), right: lerp(66, fit.r, k), top: lerp(60, fit.r, k), bottom: lerp(-44, -fit.r, k) });
+    cam.updateProjectionMatrix();
+    this.sun.shadow.radius = lerp(2.5, 1, k);
+    return true;
   }
 
   /** Frames a second to render (World.fpsTarget). */

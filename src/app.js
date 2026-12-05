@@ -383,7 +383,7 @@ function closeSpot() {
  * seal stamped on it; 'led', 大辩题库's: its street bin's lid flies open,
  * the camera dives in, and on the black inside its name lights up in LED
  * dots (ledveil.js); 'crew', 双人成行计时器's: through its café's window into
- * the big screen there, which opens out to the timer's pale cabin wall.
+ * the big screen there, which goes dark and pales to the timer's cabin wall.
  */
 function takeoffKind(c) {
   const kind = c.spot.pass.takeoff || '';
@@ -466,15 +466,15 @@ function board() {
       return;
     }
     if (kind === 'crew') {
-      // (through the café's window into the big screen on its far wall; the
-      // projector screen's own picture comes over it as it fills the view,
-      // then opens out to the cabin wall the timer's page stands on: CSS)
+      // (through the café's window into the big screen on its far wall; as
+      // it fills the view it goes dark, its bare glass, then pales to the
+      // cabin wall the timer's page stands on: CSS)
       world.dive(1.4);
       setTimeout(() => {
         if (spot !== s) return;
         takeoff.classList.add('is-open');
-        leave(1050, 1600);
-      }, 1700);
+        leave(1250, 1850);
+      }, 1650);
       return;
     }
     if (kind === 'led') {
@@ -677,7 +677,7 @@ function frame(now) {
   poemInk.prepare(world.renderer);
   const back = takeBackSpot();
   // (dev only: ?spot=<card> opens that card's close-up on this page at once,
-  // landed, for screenshots: ?spot=1#/debate is 大辩题库's bin)
+  // landed, for screenshots: ?spot=2#/debate is 大辩题库's bin)
   const devSpot = import.meta.env.DEV ? PAGES[ids.indexOf(currentId())]?.cards[new URLSearchParams(location.search).get('spot')] : null;
   if (back) {
     go(currentId(), 'jump');

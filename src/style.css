@@ -2915,30 +2915,21 @@ html[data-theme='night'] .pass-head {
 }
 
 /* 双人成行计时器 (kind 'crew'): the camera has gone through the café's window
-   into the big screen on its far wall; as that fills the view, the timer's
-   own projector screen (the same picture) is laid over it, then it opens out
-   and fades (is-open) to the pale cabin wall its page stands on, the motto
-   engraved there; the motto goes, and the page opens on that wall. */
+   into the big screen on its far wall; as that fills the view the screen goes
+   dark (its bare glass, the clocks gone), then pales (is-open) to the cabin
+   wall the timer's page stands on, the motto engraved there; the motto goes,
+   and the page opens on that wall. Plain colours only, nothing to blur. */
 .takeoff[data-kind='crew'] {
-  background: linear-gradient(180deg, #f2f3f4, #eaedee);
-  transition: opacity 0.4s ease-out;
+  background-color: #121619;
+  transition: opacity 0.4s ease-out, background-color 0.4s ease-out;
 }
 /* (in as the dive ends, 1.4 s, the screen just filling the view) */
 .takeoff[data-kind='crew'].is-on {
-  transition: opacity 0.3s ease-in 1.1s;
+  transition: opacity 0.35s ease-in 1.05s;
 }
-.takeoff[data-kind='crew'] .takeoff-ring {
-  display: block;
-  position: absolute;
-  inset: 0;
-  background: #eef0f1 url('./three/img/srcx-screen.webp') center / cover no-repeat;
-  transform: scale(1.02);
-  transition: transform 0.4s ease, opacity 0.4s ease;
-}
-.takeoff[data-kind='crew'].is-open .takeoff-ring {
-  opacity: 0;
-  transform: scale(1.5);
-  transition: transform 0.8s cubic-bezier(0.5, 0, 0.75, 0), opacity 0.55s ease 0.2s;
+.takeoff[data-kind='crew'].is-open {
+  background-color: #eef0f1;
+  transition: background-color 0.75s ease-in-out;
 }
 .takeoff[data-kind='crew'] .takeoff-motto,
 .takeoff[data-kind='crew'].is-on .takeoff-motto {
@@ -2949,19 +2940,11 @@ html[data-theme='night'] .pass-head {
 }
 .takeoff[data-kind='crew'].is-open .takeoff-motto {
   opacity: 1;
-  transition: opacity 0.5s ease 0.45s;
+  transition: opacity 0.5s ease 0.4s;
 }
 .takeoff[data-kind='crew'].is-open.is-quiet .takeoff-motto {
   opacity: 0;
   transition: opacity 0.6s ease;
-}
-/* (on a tall screen the big screen spans it side to side, a little over, a
-   band across the middle: as the dive leaves it on a phone) */
-@media (max-aspect-ratio: 9 / 10) {
-  .takeoff[data-kind='crew'] .takeoff-ring {
-    background-size: 108vw auto;
-    transform: none;
-  }
 }
 .fold-panel {
   position: absolute;

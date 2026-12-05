@@ -207,6 +207,48 @@ export const PAGES = [
           },
         },
       },
+      // 「双人成行」的投影计时器（srcx/，2026-12-05 公测）. Its close-up: the
+      // camera comes up into the gap between the sky bridge's two arms and
+      // turns to the left arm's cut end, never seen from the plaza; its
+      // grapefruit plate swings up like a serving hatch (spot.hatch: after
+      // that many seconds) and the arm turns out to hold a small café, its
+      // window bar for two facing the other tower, and on its far wall a big
+      // screen with the timer's two clocks on it (cafe.js). 入座 goes through
+      // the window into that screen; it goes dark, then pales to the timer's
+      // cabin wall (takeoff 'crew').
+      {
+        no: '02',
+        title: '双人成行计时器',
+        en: 'Two-Crew Timer',
+        desc: '合作闯关辩论的投影计时器，评委扫码投票',
+        href: 'srcx/',
+        ready: true,
+        tag: 'BETA →',
+        spot: {
+          view: { pos: [2.0, 23.8, -4.25], target: [-5.8, 23.0, -8.1], fov: 62 },
+          portrait: { pos: [1.95, 23.9, -4.55], target: [-5.8, 22.5, -7.7], fov: 56 },
+          dive: [-5.835, 23.27, -7.45], // (the big screen's middle: CAFE_SCREEN in cafe.js)
+          diveAt: [-4.3, 23.27, -7.45], // (in front of it, looking straight at it: on a wide screen it about fills the view, then goes dark)
+          diveVia: [0.9, 23.45, -7.0], // (round in front of the window first, then straight in)
+          hatch: 2.6, // (the camera turns to it at the end of its flight, 3.4 s: it sees it swing up)
+          // (the sun's shadow map drawn over the café alone, ~1.3 cm a texel, its rows along the
+          // café's long edges (z): the hatch's hinge, the ceiling, the slats: WorldB.fitShadow)
+          shadow: { at: [-2.6, 23.0, -7.45], r: 13, grain: [0, 0, 1] },
+          pass: {
+            kind: 'crew',
+            takeoff: 'crew',
+            head: 'TABLE FOR TWO · 双人座',
+            label: '点单小票',
+            to: '双人成行​计时器', // (on a phone it goes on two lines, broken there)
+            flight: 'SR 0002',
+            mark: '双',
+            board: '入座',
+            text: '1 对 1 的合作闯关辩论：正反双方不比胜负，一起在时间用完之前，让辩题一关一关「过关」。这里是它的计时器——大屏投影给全场看，主控台用键盘操作，评委扫码用手机投票。',
+            fields: [['SEATS', '正方 · 反方'], ['SCREENS', '大屏 · 主控 · 评委'], ['STATUS', '公测中']],
+            motto: 'Una salus ambobus erit.', // (Aeneid II. 710, Aeneas to his father as they set out: one safety for us both. Two sides that win or lose together.  : on the stub's two lines, ambobus erit stays together)
+          },
+        },
+      },
       // (大辩题库 hides 大便提裤: a dump of motions, and "motion" as in bowel motion)
       // A page of its own, /dbtk/ (src/dbtk/). Its close-up: the camera comes
       // down to a street bin in front of Tower B's lobby (BIN in buildings.js,
@@ -215,7 +257,7 @@ export const PAGES = [
       // open and the camera dives into it; on the black inside, the page's
       // dot-matrix name lights up (takeoff 'led', ledveil.js).
       {
-        no: '02',
+        no: '03',
         title: '大辩题库',
         en: 'Motion Dump',
         desc: '分享你推荐的大辩题，每月有精品推荐',
@@ -240,45 +282,6 @@ export const PAGES = [
             text: '好辩题人人都想要，可大辩题同样需要疏通交流的空间。欢迎来到人人皆可抛出想法的大辩题库：我们授权（但不推荐）所有比赛的主办方使用这里的养分——',
             fields: [['MARKET', '大辩题库'], ['SIDES', '看正 · 看反'], ['GAIN', '1~99 / 次']],
             motto: 'Pecunia non\u00a0olet.', // (money doesn't stink: Vespasian on his tax on the public urinals; and a market, and a dump, and the 养分 its text ends on. \u00a0: on the stub's two lines it breaks after Pecunia)
-          },
-        },
-      },
-      // 「双人成行」的投影计时器（srcx/，2026-12-05 公测）. Its close-up: the
-      // camera comes up into the gap between the sky bridge's two arms and
-      // turns to the left arm's cut end, never seen from the plaza; its
-      // grapefruit plate swings up like a serving hatch (spot.hatch: after
-      // that many seconds) and the arm turns out to hold a small café, its
-      // window bar for two facing the other tower, and on its far wall a big
-      // screen showing the timer's own (cafe.js). 入座 goes through the
-      // window into that screen, which opens out to the timer's pale cabin
-      // wall (takeoff 'crew').
-      {
-        no: '03',
-        title: '双人成行计时器',
-        en: 'Two-Crew Timer',
-        desc: '合作闯关辩论的投影计时器，评委扫码投票',
-        href: 'srcx/',
-        ready: true,
-        tag: 'BETA →',
-        spot: {
-          view: { pos: [2.0, 23.8, -4.25], target: [-5.8, 23.0, -8.1], fov: 62 },
-          portrait: { pos: [1.95, 23.9, -4.55], target: [-5.8, 22.5, -7.7], fov: 56 },
-          dive: [-5.835, 23.27, -7.45], // (the big screen's middle: CAFE_SCREEN in cafe.js)
-          diveAt: [-4.5, 23.27, -7.45], // (in front of it, looking straight at it: on a wide screen it just fills the view)
-          diveVia: [0.9, 23.45, -7.0], // (round in front of the window first, then straight in)
-          hatch: 2.6, // (the camera turns to it at the end of its flight, 3.4 s: it sees it swing up)
-          pass: {
-            kind: 'crew',
-            takeoff: 'crew',
-            head: 'TABLE FOR TWO · 双人座',
-            label: '点单小票',
-            to: '双人成行​计时器', // (on a phone it goes on two lines, broken there)
-            flight: 'SR 0003',
-            mark: '双',
-            board: '入座',
-            text: '1 对 1 的合作闯关辩论：正反双方不比胜负，一起在时间用完之前，让辩题一关一关「过关」。这里是它的计时器——大屏投影给全场看，主控台用键盘操作，评委扫码用手机投票。',
-            fields: [['SEATS', '正方 · 反方'], ['SCREENS', '大屏 · 主控 · 评委'], ['STATUS', '公测中']],
-            motto: 'Una salus ambobus erit.', // (Aeneid II. 710, Aeneas to his father as they set out: one safety for us both. Two sides that win or lose together.  : on the stub's two lines, ambobus erit stays together)
           },
         },
       },
