@@ -285,7 +285,7 @@ export function build(stage: HTMLElement, L: Layout): UI {
   const scr = { pro: buildScreen('pro', pnl, parts), con: buildScreen('con', pnl, parts) };
   panel(pnl, 892, 16, 136, 348, 13);
   ink(parts, 960, 23, 'C&W', { lat: true, fs: 9, align: 'c', dim: true });
-  const two = (a: string, b: string) => ({ fonts: [`700 13px ${LAT}`, `500 18px ${CN}`], txt: `${a}\n${b}`, ls: '.1em', lens: true, ins: [6, 6] as [number, number] });
+  const two = (a: string, b: string) => ({ fonts: [`700 13px ${LAT}`, `500 18px ${CN}`], txt: `${a}\n${b}`, ls: '.1em', gap: 7, lens: true, ins: [6, 6] as [number, number] });
   const mw = mkLamp(parts, 906, 36, 108, 70, [{ ...two('WARNING', '告警'), col: 'red' }]);
   const mc = mkLamp(parts, 906, 112, 108, 70, [{ ...two('CAUTION', '注意'), col: 'amber' }]);
   const hold = mkLamp(parts, 906, 188, 108, 70, [{ ...two('HOLD', '暂停'), col: 'white' }]);
@@ -485,7 +485,14 @@ export function build(stage: HTMLElement, L: Layout): UI {
     }
   }
   ink(parts, mkX, FY + 17, '过线', { fs: 14, align: 'c', css: 'letter-spacing:.1em;color:#15191C' });
-  const small = L.cw < 26;
+  // 格子里的 FUSE / VOTE：字号按格宽取，左右各留 2px；太窄（小于 6px）就不印。
+  // （原来一律 8px：30 格时 VOTE 比透镜窗还宽，两头被切掉）B612 粗体这四个字母约 2.4 / 2.55 个字号宽
+  const fit = (room: number, per: number) => {
+    const fs = Math.min(8, Math.floor((room / per) * 2) / 2);
+    return fs >= 6 ? fs : 0;
+  };
+  const fuseFs = fit(L.cw - 6 - 4, 2.4); // 键帽内宽
+  const voteFs = fit(L.cw - 6 - 4 - 4, 2.55); // 透镜窗内宽（窗左右各缩 2px）
   const cells: Lamp[] = [];
   for (let i = 0; i < nC; i++) {
     cells.push(
@@ -496,8 +503,8 @@ export function build(stage: HTMLElement, L: Layout): UI {
         L.cw,
         CH,
         [
-          { txt: small ? '' : 'FUSE', font: `700 8px ${LAT}`, col: 'amber', ls: '0', alt: 'red' },
-          { txt: small ? '' : 'VOTE', font: `700 8px ${LAT}`, col: 'blue', ls: '0', lens: true, ins: [3, 4] },
+          { txt: fuseFs ? 'FUSE' : '', font: `700 ${fuseFs}px ${LAT}`, col: 'amber', ls: '0', alt: 'red' },
+          { txt: voteFs ? 'VOTE' : '', font: `700 ${voteFs}px ${LAT}`, col: 'blue', ls: '0', lens: true, ins: [2, 4] },
         ],
         'vc',
       ),
@@ -530,7 +537,7 @@ export function build(stage: HTMLElement, L: Layout): UI {
       const slots = [0, 1, 2]
         .slice(0, L.maxVotes)
         .map((k) => mkLamp(parts, gx + 106, JLY + k * 40, 40, 34, [{ bar: [18, 4], col: 'blue', lens: true, ins: [4, 5] }], 'jl'));
-      const usedL = mkLamp(parts, gx + 100, JLY + 128, 52, 26, [{ txt: '已用', font: `500 13px ${CN}`, col: 'white', lens: true, ins: [4, 4], ls: '.16em' }]);
+      const usedL = mkLamp(parts, gx + 100, JLY + 128, 52, 26, [{ txt: '已用', font: `500 13px ${CN}`, col: 'white', lens: true, ins: [5, 3], ls: '.16em' }]);
       const gd = mkGuard(parts, gx + 102, JLY - 4, 48, 40 * L.maxVotes + 2);
       judges.push({ seat: ji + 1, img, npl, flash, nm, slots, usedL, gd });
     });
@@ -546,7 +553,7 @@ export function build(stage: HTMLElement, L: Layout): UI {
       const gd = mkGuard(parts, gx + 2, ly - 4, 54 * L.maxVotes + 4, 52);
       const tp = el(parts, 'jtp num', `left:${gx + 6}px;top:${ly + 72}px`);
       el(tp, '', '', 'b').textContent = String(ji + 1).padStart(2, '0') + ' 号';
-      const usedL = mkLamp(parts, gx + 6 + 54 * L.maxVotes - 62, ly + 72, 56, 26, [{ txt: '已用', font: `500 13px ${CN}`, col: 'white', lens: true, ins: [4, 4], ls: '.16em' }]);
+      const usedL = mkLamp(parts, gx + 6 + 54 * L.maxVotes - 62, ly + 72, 56, 26, [{ txt: '已用', font: `500 13px ${CN}`, col: 'white', lens: true, ins: [5, 3], ls: '.16em' }]);
       judges.push({ seat: ji + 1, img: null, npl: null, flash: null, nm: null, slots, usedL, gd });
     });
   } else {

@@ -321,7 +321,7 @@ components:
 - **Level**（Martian Mono 500，64px）：「第 [4] /8 关」里的关卡数字，在一扇 58 × 84 的小玻璃窗里。
 - **Side**（Noto Sans SC 500，28px）：计时面板角上的「正方」「反方」。
 - **Engrave**（Noto Sans SC 500，14–25px，字距 0.06–0.2em）：「第 / 关」25px、「票」19px、「评委」「跳题」15px、「倒地 / 复活」「过线」14px。
-- **Legend CN**（Noto Sans SC 500，13–22px，字距 0.14–0.24em）：灯钮上的中文。发言中 / 倒地 / 复活 20px，最后一格 / 奖励时间 16px，过关 22px，告警 / 注意 18px，已用 15px（评委的 13px）。
+- **Legend CN**（Noto Sans SC 500，13–22px，字距 0.14–0.24em）：灯钮上的中文。发言中 / 倒地 / 复活 20px，最后一格 / 奖励时间 16px，过关 22px，告警 / 注意 18px，已用 15px（评委的 13px）。每行行高 1（一行就是一个字高），两行的灯行间空 5px（告警 / 注意 / 暂停这种上英下中的 7px）；字距左右各一份，字在窗口正中。票数格里的 FUSE / VOTE 按格宽取 6–8px，放不下 6px 就不印（2026-12-05 站主嫌「最后一格」「奖励时间」行距太大：原来 font 简写把行高带成了 normal，第二行被窗口切掉）。
 - **Label Latin**（B612 700，9–13px，字距 0.14em，全大写）：PRO / CON 13px，MIN / SEC 11px，JUDGES / LAMP TEST 10px，C&W / X-FEED 9px；票数刻度数字 12px、字距 0；「/8」30px、字距 0.04em。
 - **Legend Latin**（B612 700，8–15px）：FUSE / VOTE 8px，SKIP 13px，WARNING / CAUTION 13px，FAULT / AVAIL 14px，OPEN 15px。
 - **Sticker**（B612 700，10px，字距 0.12em；中文用 Noto Sans SC 500，12px，字距 0.1em）：编号标签。

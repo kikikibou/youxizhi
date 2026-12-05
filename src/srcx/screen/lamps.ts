@@ -110,6 +110,8 @@ export interface SegDef {
   ins?: [number, number];
   alt?: 'red';
   ls?: string;
+  /** 两行字之间的空（像素，默认 .tx + .tx 的 5） */
+  gap?: number;
 }
 
 export interface Seg {
@@ -140,7 +142,13 @@ function legend(box: HTMLElement, sg: SegDef, out: HTMLElement[]) {
     const b = el(box, 'tx', '', 'b');
     b.textContent = line;
     b.style.font = sg.fonts ? sg.fonts[k] : (sg.font ?? '');
-    b.style.letterSpacing = sg.ls ?? '.08em';
+    // （font 简写会把行高一起重设成 normal，约 1.5 倍：两行字的灯会撑出窗口被切掉。行高回到 1，一行就是一个字高）
+    b.style.lineHeight = '1';
+    const ls = sg.ls ?? '.08em';
+    b.style.letterSpacing = ls;
+    // （字距也加在最后一个字后面，整行看起来偏左半个字距：左边补上同样一份，字才在正中）
+    b.style.paddingLeft = ls;
+    if (k && sg.gap !== undefined) b.style.marginTop = `${sg.gap}px`;
     out.push(b);
   });
 }
