@@ -176,5 +176,5 @@ components:
 - **Don't** 用素白方框或纯色平底当面板，看起来很简陋。一个物件如果除了标签什么都没加，就把它缩成按钮上的一个小图标。
 - **Don't** 把立体拟物物件放进平面地图里。
 - **Don't** 照搬 A 版的组件和画法。
-- **Don't** 手改 `art.ts` 和 `globe.svg`，这些地图底图和几何数据是从设计稿生成的。
+- **Don't** 手改 `art.ts` 和 `globe.svg`：`art.ts` 是从设计稿生成的，`globe.svg` 由 `scripts/dgxg-globe.py` 生成。
 - **Don't** 用头像，玩家只用名字标识。

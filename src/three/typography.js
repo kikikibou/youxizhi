@@ -187,6 +187,35 @@ const vert = /* glsl */ `
   }
 `;
 
+/**
+ * The site's last step for a linear colour: its exposure, three's Neutral
+ * tone mapping and the sRGB encoding (as World's final pass does). For style
+ * B, whose picture is drawn in display colours and never tone-mapped: its
+ * lettering (TONE_A) and its sky's clouds come out in the site's colours
+ * with it, the night's brightened letters a deep red and not a pale pink.
+ */
+export const TONE_A_GLSL = /* glsl */ `
+  vec3 toSRGB(vec3 c) {
+    c = max(c, 0.0);
+    return mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
+  }
+  vec3 toneA(vec3 color, float exposure) {
+    color *= exposure;
+    float x = min(color.r, min(color.g, color.b));
+    float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
+    color -= offset;
+    float peak = max(color.r, max(color.g, color.b));
+    if (peak >= 0.76) {
+      float d = 0.24;
+      float newPeak = 1.0 - d * d / (peak + d - 0.76);
+      color *= newPeak / peak;
+      float g = 1.0 - 1.0 / (0.15 * (peak - newPeak) + 1.0);
+      color = mix(color, vec3(newPeak), g);
+    }
+    return toSRGB(color);
+  }
+`;
+
 const frag = /* glsl */ `
   uniform sampler2D map;
   uniform vec3 uIn;
@@ -198,6 +227,10 @@ const frag = /* glsl */ `
   uniform vec3 uTagCol;
   varying vec2 vUv;
   ${MASK_GLSL}
+  #ifdef TONE_A
+  uniform float uToneExp;
+  ${TONE_A_GLSL}
+  #endif
   #ifdef CRISP
   uniform sampler2D tDepth;
   uniform sampler2D tSceneColor;
@@ -221,7 +254,11 @@ const frag = /* glsl */ `
     #endif
     float a = texture2D(map, vUv).a;
     // (premultiplied: the letters cover what is behind them, the halo adds light)
-    vec3 c = mix(uOut, uIn, cov) * a;
+    vec3 own = mix(uOut, uIn, cov);
+    #ifdef TONE_A
+    own = toneA(own, uToneExp);
+    #endif
+    vec3 c = own * a;
     float glow = mix(uHalo.x, uHalo.y, cov);
     if (glow > 0.0) {
       // Blurred copies of the letters (coarse mip levels) make a soft glow
@@ -229,13 +266,21 @@ const frag = /* glsl */ `
       // (kept well below the letters' own brightness: a strong glow filled
       // the gaps between them and the lettering read as smudged)
       float h = textureLod(map, vUv, 4.5).a * 0.5 + textureLod(map, vUv, 6.0).a * 0.5;
-      c += uHaloCol * clamp(h, 0.0, 1.0) * 0.5 * glow * (1.0 - a);
+      vec3 hc = uHaloCol;
+      #ifdef TONE_A
+      hc = toSRGB(hc); // (B lays the halo over its picture as it stands)
+      #endif
+      c += hc * clamp(h, 0.0, 1.0) * 0.5 * glow * (1.0 - a);
     }
     if (uTag.z > uTag.x) {
       // (edges anti-aliased over one pixel)
       vec2 d = min(vUv - uTag.xy, uTag.zw - vUv) / fwidth(vUv);
       float t = clamp(min(d.x, d.y) + 0.5, 0.0, 1.0);
-      c += uTagCol * t * (1.0 - a);
+      vec3 tc = uTagCol;
+      #ifdef TONE_A
+      tc = toneA(tc, uToneExp);
+      #endif
+      c += tc * t * (1.0 - a);
       a += t * (1.0 - a);
     }
     c *= uOpacity;

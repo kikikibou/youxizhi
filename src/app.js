@@ -1,5 +1,5 @@
 import { PAGES } from './pages.js';
-import { World } from './three/World.js';
+import { STYLE } from './three/style.js';
 import { renderNav, renderPages, renderFooter, Drawer, passHtml, foldCoverHtml } from './ui.js';
 import { foldMap } from './foldmap.js';
 import { inkWash } from './inkwash.js';
@@ -8,7 +8,7 @@ import { mountTimer } from './tools/timer.js';
 import { mountDaily } from './tools/daily.js';
 import { PALETTES, paletteById, paletteCss, initialPaletteId } from './palettes.js';
 import { PoemInk } from './poemink.js';
-import { loadQuality, saveQuality } from './three/perf.js';
+import { QUALITY_DEFAULTS, loadQuality, saveQuality } from './three/perf.js';
 
 const TOOLS = { timer: mountTimer, daily: mountDaily };
 const ids = PAGES.map((p) => p.id);
@@ -24,21 +24,23 @@ const drawer = new Drawer($('#drawer'));
 renderNav(PAGES, nav);
 renderPages(PAGES, stage);
 
-const world = new World($('#gl'), PAGES);
+// (the town in the look main.js chose: World.js, or style B's WorldB.js)
+const world = new STYLE.World($('#gl'), PAGES);
 // The poems' letters drawn again over the 3D frame, so they change colour
 // inside the reveal like the 3D titles (poemink.js).
 const poemInk = new PoemInk([...stage.querySelectorAll('.page')]);
 world.overlays.push(poemInk);
 
-// Debug mode ("back office"): open the site once with ?debug (?debug=0 turns
-// it off again); remembered on this device. Shows the performance panel and
-// the colour-scheme switcher.
-let debugOn = false;
-try {
+// Debug mode ("back office"): only with ?debug in the address (this visit
+// only: the plain address always shows the site as visitors see it). Shows
+// the performance panel and the colour-scheme switcher; what is chosen in
+// them is kept on this device but applies only in debug mode.
+const debugOn = (() => {
   const flag = new URLSearchParams(location.search).get('debug');
-  if (flag === '0') localStorage.removeItem('youxizhi-debug');
-  else if (flag !== null) localStorage.setItem('youxizhi-debug', '1');
-  debugOn = !!localStorage.getItem('youxizhi-debug');
+  return flag !== null && flag !== '0';
+})();
+try {
+  localStorage.removeItem('youxizhi-debug'); // (debug mode used to be remembered on the device: no longer)
 } catch {
   /* storage unavailable */
 }
@@ -730,7 +732,9 @@ function openQuality(open) {
 }
 function chooseQuality(i) {
   world.setQuality({ scale: QUALITIES[i].v });
-  saveQuality(world.quality);
+  // (outside debug mode the debug panel's own switches aren't applied: keep
+  // what it saved, change only the 画质)
+  saveQuality(debugOn ? world.quality : { ...QUALITY_DEFAULTS, ...loadQuality(), scale: world.quality.scale });
   syncQuality();
 }
 qBtn.addEventListener('click', (e) => {
@@ -770,11 +774,14 @@ document.addEventListener('click', (e) => {
 });
 for (const ev of ['wheel', 'touchstart', 'touchend']) qEl.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
 
+// (the debug panel's switches apply in debug mode only; visitors' own choice
+// is the 画质 alone)
 const savedQuality = loadQuality();
+if (!debugOn) for (const k of Object.keys(savedQuality)) if (k !== 'scale') delete savedQuality[k];
 if (Object.keys(savedQuality).length) world.setQuality(savedQuality);
 
 /* ------------------------------------------------------------- debug panel */
 // Frame rate, resolution and quality switches (debug mode, see above). What
-// is chosen there is kept on this device (per address) and applies with the
-// panel hidden too.
+// is chosen there is kept on this device (per address) for the next visit
+// in debug mode.
 if (debugOn) import('./debug.js').then((m) => m.mountDebug(world));

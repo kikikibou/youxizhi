@@ -110,6 +110,71 @@ export class Builder {
     return this.push(key, geometry);
   }
 
+  /**
+   * A band of rectangular section wound round a vertical axis at (cx, cz)
+   * while it climbs: radius r0..r1, y0..y1 above its centre line, which
+   * starts at height 0 at angle a0 (x = sin, z = cos, like the rest) and
+   * rises `rise` over `turns` turns. One smooth piece: a ramp of straight
+   * boxes showed every joint, a step a hair high that came and went as the
+   * camera moved, and its shadow came out in teeth.
+   */
+  helix(key, cx, cz, r0, r1, y0, y1, a0, turns, rise, segments = 200) {
+    const pos = [];
+    const uv = [];
+    const idx = [];
+    const sweep = Math.PI * 2 * turns;
+    const at = (t, r, y) => {
+      const a = a0 + t * sweep;
+      return new THREE.Vector3(cx + Math.sin(a) * r, t * rise + y, cz + Math.cos(a) * r);
+    };
+    const len = sweep * (r0 + r1) * 0.5;
+    const tri = (i0, i1, i2, out) => {
+      const [p0, p1, p2] = [i0, i1, i2].map((i) => new THREE.Vector3().fromArray(pos, i * 3));
+      const n = p1.sub(p0).cross(p2.sub(p0));
+      return n.dot(out) >= 0;
+    };
+    // the four sides, each its own strip (sharp at the corners, smooth along)
+    const corners = [[r0, y1], [r1, y1], [r1, y0], [r0, y0]];
+    const rm = (r0 + r1) / 2;
+    const ym = (y0 + y1) / 2;
+    for (let k = 0; k < 4; k++) {
+      const [ra, ya] = corners[k];
+      const [rb, yb] = corners[(k + 1) % 4];
+      const base = pos.length / 3;
+      for (let i = 0; i <= segments; i++) {
+        const t = i / segments;
+        pos.push(...at(t, ra, ya).toArray(), ...at(t, rb, yb).toArray());
+        uv.push(t * len, 0, t * len, Math.hypot(rb - ra, yb - ya));
+      }
+      // facing away from the section's middle
+      const a = a0 + 0.5 * sweep / segments;
+      const out = new THREE.Vector3(Math.sin(a) * ((ra + rb) / 2 - rm), (ya + yb) / 2 - ym, Math.cos(a) * ((ra + rb) / 2 - rm));
+      const flip = !tri(base, base + 1, base + 2, out);
+      for (let i = 0; i < segments; i++) {
+        const q = base + i * 2;
+        if (flip) idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3);
+        else idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
+      }
+    }
+    // the two ends
+    for (const t of [0, 1]) {
+      const base = pos.length / 3;
+      for (const [r, y] of corners) {
+        pos.push(...at(t, r, y).toArray());
+        uv.push(r, y);
+      }
+      const out = at(t + (t ? 1e-3 : -1e-3), rm, ym).sub(at(t, rm, ym));
+      if (tri(base, base + 1, base + 2, out)) idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      else idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return this.push(key, g);
+  }
+
   /** A flat ring lying at height y round (cx, cz). */
   ring(key, cx, cz, y, r0, r1, segments = 64) {
     const g = new THREE.RingGeometry(r0, r1, segments);
@@ -1059,25 +1124,8 @@ function games(mats) {
   const segs = 64;
   const a0 = Math.PI * 0.15; // starts at the front right
   const rampTop = top + 2.2;
-  const segLen = ((Math.PI * 2 * turns) / segs) * rr;
-  const pitch = Math.atan2(rampTop / segs, segLen);
-  for (let i = 0; i < segs; i++) {
-    const a = a0 + ((i + 0.5) / segs) * Math.PI * 2 * turns;
-    const y = ((i + 0.5) / segs) * rampTop;
-    // Box length (local z) along the circle's tangent, (cos a, 0, -sin a),
-    // tilted up: yaw a + 90°, then a negative turn about x.
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, a + Math.PI / 2, 0, 'YXZ'));
-    const place = (key, w, h, len, off, dy) => {
-      const g = new THREE.BoxGeometry(w, h, len);
-      g.applyQuaternion(q);
-      const r = rr + off;
-      g.translate(Math.sin(a) * r, y + dy, cz + Math.cos(a) * r);
-      b.geo(key, g);
-    };
-    // (each piece as long as its own arc: the outer parapet's arc is longer)
-    place('white', 2.6, 0.3, (segLen * (rr + 1.3)) / rr + 0.05, 0, 0);
-    place('orange', 0.18, 0.9, (segLen * (rr + 1.35)) / rr + 0.08, 1.35, 0.45);
-  }
+  b.helix('white', 0, cz, rr - 1.3, rr + 1.3, -0.15, 0.15, a0, turns, rampTop);
+  b.helix('orange', 0, cz, rr + 1.26, rr + 1.44, 0, 0.9, a0, turns, rampTop);
   // Ramp columns every few segments.
   for (let i = 4; i < segs; i += 8) {
     const a = a0 + ((i + 0.5) / segs) * Math.PI * 2 * turns;

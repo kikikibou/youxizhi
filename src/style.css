@@ -2126,8 +2126,14 @@ html[data-theme='night'] .pass-head {
   border: 1px solid color-mix(in srgb, var(--paper-ink) 40%, transparent);
   color: var(--paper-ink);
 }
+/* (the arrow nudges right on hover by a transform, not a margin: a margin
+   widened the button and shoved 返回 along with it) */
+.pass-board span {
+  display: inline-block;
+  transition: transform 0.2s var(--ease);
+}
 .pass-board:hover span {
-  margin-left: 3px;
+  transform: translateX(3px);
 }
 .pass-back:hover {
   border-color: var(--paper-ink);
