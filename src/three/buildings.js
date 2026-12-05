@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createTree } from './props.js';
 import { createBin } from './bin.js';
+import { cafeShell, createCafe } from './cafe.js';
 
 const THIN = new Set(['pane', 'paneLit', 'frosted', 'blind', 'beacon', 'gold', 'bone']);
 
@@ -690,14 +691,17 @@ function debate(mats) {
     { x0: A.x1 - 0.6, x1: gx - half, z: zL, strip0: finOut + 0.05 },
     { x0: gx + half, x1: cx, z: gz, strip0: gx + half },
   ];
-  for (const { x0, x1, z, strip0 } of arms) {
-    b.box('white', [x0, y0, z - 6], [x1, y1, z]);
+  arms.forEach(({ x0, x1, z, strip0 }, i) => {
+    // (the left arm's tip is hollow: 双人成行计时器's café, cafe.js)
+    if (i === 0) cafeShell(b);
+    else b.box('white', [x0, y0, z - 6], [x1, y1, z]);
     b.box('glass', [x0, y0 + 0.75, z - 0.02], [x1, y1 - 0.45, z + 0.04]);
     b.box('strip', [strip0, y0 - 0.08, z - 5.6], [x1, y0, z - 0.4]);
-  }
+  });
   // Orange end plates on the two tips facing each other: the clash point.
   // (Proud of the arm ends and a hair over their edges: coplanar faces flicker.)
-  b.box('orange', [gx - half - 0.1, y0 - 0.03, zL - 6.03], [gx - half + 0.05, y1 + 0.03, zL + 0.05]);
+  // The left one, which faces the other tower and is never seen from the
+  // plaza, is the café's: its upper part a hatch that swings up (cafe.js).
   b.box('orange', [gx + half - 0.05, y0 - 0.03, gz - 6.03], [gx + half + 0.1, y1 + 0.03, gz + 0.05]);
 
   /* --- Grandstand between the towers, rising away from the stage --- */
@@ -765,6 +769,11 @@ function debate(mats) {
   bin.group.position.set(...BIN);
   group.add(bin.group);
   group.userData.bin = bin;
+  // 双人成行计时器's café in the left arm's tip: its hatch swings up at the
+  // card's close-up (World.hatch), its screen shows the timer's (cafe.js).
+  const cafe = createCafe(mats);
+  group.add(cafe.group);
+  group.userData.cafe = cafe;
 
   const turn = 9; // seconds per speech
   // (returns whether a shadow moved: the bin's lid)
@@ -778,7 +787,8 @@ function debate(mats) {
       const left = mine ? 1 - f : Math.min(1, f * 4);
       bar.scale.x = bar.userData.len * Math.max(0.001, left);
     });
-    return bin.update(dt, t, night, here);
+    const lid = bin.update(dt, t, night, here);
+    return cafe.update(dt, t, night, here) || lid;
   };
   return group;
 }

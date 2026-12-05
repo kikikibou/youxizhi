@@ -243,9 +243,46 @@ export const PAGES = [
           },
         },
       },
-      { no: '03', title: '抽卡赛制', en: 'Luck of the Draw', desc: '结合氪金（并没有）抽卡与卡组构筑的新型赛制', ready: false },
-      // 「双人成行」的投影计时器（srcx/，2026-12-05 公测）
-      { no: '04', title: '更酷炫的计时器', en: 'Shinier Timer', desc: '除了动效更多之外没有什么提升点的辩论计时器', href: 'srcx/', ready: true, tag: 'BETA →' },
+      // 「双人成行」的投影计时器（srcx/，2026-12-05 公测）. Its close-up: the
+      // camera comes up into the gap between the sky bridge's two arms and
+      // turns to the left arm's cut end, never seen from the plaza; its
+      // grapefruit plate swings up like a serving hatch (spot.hatch: after
+      // that many seconds) and the arm turns out to hold a small café, its
+      // window bar for two facing the other tower, and on its far wall a big
+      // screen showing the timer's own (cafe.js). 入座 goes through the
+      // window into that screen, which opens out to the timer's pale cabin
+      // wall (takeoff 'crew').
+      {
+        no: '03',
+        title: '双人成行计时器',
+        en: 'Two-Crew Timer',
+        desc: '合作闯关辩论的投影计时器，评委扫码投票',
+        href: 'srcx/',
+        ready: true,
+        tag: 'BETA →',
+        spot: {
+          view: { pos: [2.0, 23.8, -4.25], target: [-5.8, 23.0, -8.1], fov: 62 },
+          portrait: { pos: [1.95, 23.9, -4.55], target: [-5.8, 22.5, -7.7], fov: 56 },
+          dive: [-5.835, 23.27, -7.45], // (the big screen's middle: CAFE_SCREEN in cafe.js)
+          diveAt: [-4.5, 23.27, -7.45], // (in front of it, looking straight at it: on a wide screen it just fills the view)
+          diveVia: [0.9, 23.45, -7.0], // (round in front of the window first, then straight in)
+          hatch: 2.6, // (the camera turns to it at the end of its flight, 3.4 s: it sees it swing up)
+          pass: {
+            kind: 'crew',
+            takeoff: 'crew',
+            head: 'TABLE FOR TWO · 双人座',
+            label: '点单小票',
+            to: '双人成行​计时器', // (on a phone it goes on two lines, broken there)
+            flight: 'SR 0003',
+            mark: '双',
+            board: '入座',
+            text: '1 对 1 的合作闯关辩论：正反双方不比胜负，一起在时间用完之前，让辩题一关一关「过关」。这里是它的计时器——大屏投影给全场看，主控台用键盘操作，评委扫码用手机投票。',
+            fields: [['SEATS', '正方 · 反方'], ['SCREENS', '大屏 · 主控 · 评委'], ['STATUS', '公测中']],
+            motto: 'Una salus ambobus erit.', // (Aeneid II. 710, Aeneas to his father as they set out: one safety for us both. Two sides that win or lose together.  : on the stub's two lines, ambobus erit stays together)
+          },
+        },
+      },
+      { no: '04', title: '抽卡赛制', en: 'Luck of the Draw', desc: '结合氪金（并没有）抽卡与卡组构筑的新型赛制', ready: false },
     ],
     footer: {
       left: { title: 'INGREDIENTS', stars: 4, items: [['Straw', '0 g'], ['Steel', '100%'], ['Red Herring', 'trace']] },

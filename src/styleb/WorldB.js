@@ -1140,6 +1140,11 @@ export class World {
     this.sites[this.active]?.building.userData.bin?.set(open, instant);
   }
 
+  /** 双人成行计时器's café (cafe.js): swing its hatch up or shut, if the page in view has it. */
+  hatch(open, instant = false, delay = 0) {
+    this.sites[this.active]?.building.userData.cafe?.set(open, instant, delay);
+  }
+
   /** Where a close-up's dive point is on the screen now, in CSS pixels. */
   diveOnScreen() {
     if (!this.closeUp) return null;

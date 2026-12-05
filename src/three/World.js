@@ -964,6 +964,14 @@ export class World {
     this.sites[this.active]?.group.userData.bin?.set(open, instant);
   }
 
+  /**
+   * 双人成行计时器's café in the 辩论 plaza's left bridge arm (cafe.js): swing
+   * its hatch up (at the card's close-up, as the camera comes in) or shut.
+   */
+  hatch(open, instant = false, delay = 0) {
+    this.sites[this.active]?.group.userData.cafe?.set(open, instant, delay);
+  }
+
   /** Where a close-up's dive point is on the screen now, in CSS pixels (for the leaving's own effects). */
   diveOnScreen() {
     if (!this.closeUp) return null;

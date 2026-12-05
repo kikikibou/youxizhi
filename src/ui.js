@@ -221,6 +221,19 @@ function ledStubHtml() {
   </div>`;
 }
 
+/**
+ * 双人成行计时器's stub (pass--crew): a piece of its white console panel (its
+ * page's look, src/srcx/DESIGN.md), the SRCX sticker, a timer window in glass
+ * black with its unlit 88:88 under the time, and two lamps, VOTE and FUSE.
+ */
+function crewStubHtml() {
+  return `<div class="pass-emblem pass-console" aria-hidden="true">
+    <span class="pass-console-tag"><b>SRCX</b><span>计时器</span></span>
+    <span class="pass-console-glass"><i>88:88</i><b>03:00</b></span>
+    <span class="pass-console-lamps"><i class="is-vote">VOTE</i><i class="is-fuse">FUSE</i></span>
+  </div>`;
+}
+
 /** The other site's address as its stub prints it (this site's own pages with their path). */
 function hostOf(href) {
   const u = new URL(href, location.href);
@@ -233,9 +246,11 @@ function hostOf(href) {
  * lands at its close-up: the face in this site's paper and ink, the stub in
  * the other site's look (`kind`: 攻错's black and gold by default; 'atlas',
  * 大国小国's map paper and globe; 'seal', 解码与三国知识问答's hanging scroll
- * and seal; 'led', 大辩题库's quote board). `head`, `board` and `mark` (the
+ * and seal; 'led', 大辩题库's quote board; 'crew', 双人成行计时器's white
+ * console panel). `head`, `board` and `mark` (the
  * sign at the end of the route) change its wording for a ride, a pass or a
- * trade slip rather than a flight. The
+ * trade slip rather than a flight; `to`, the title with a ​ where it may
+ * break on a narrow screen (and only there). The
  * board button is a real link (so it can open in a new tab too); app.js
  * plays the leaving first.
  */
@@ -249,7 +264,7 @@ export function passHtml(c) {
         <div class="pass-route">
           <span class="pass-port"><small>FROM</small><b>西柚</b><i>Pamplemousse</i></span>
           <span class="pass-path" data-mark="${esc(p.mark ?? 'H')}" aria-hidden="true"></span>
-          <span class="pass-port"><small>TO</small><b>${esc(c.title)}</b><i>${esc(c.en)}</i></span>
+          <span class="pass-port"><small>TO</small>${p.to ? `<b class="is-split">${esc(p.to).replace(/​/g, '<wbr>')}</b>` : `<b>${esc(c.title)}</b>`}<i>${esc(c.en)}</i></span>
         </div>
         <p class="pass-text">${emph(p.text)}</p>
         <dl class="pass-fields">${p.fields.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
@@ -260,7 +275,7 @@ export function passHtml(c) {
         </div>
       </div>
       <div class="pass-stub">
-        ${p.kind === 'atlas' ? atlasEmblemSvg() : p.kind === 'seal' ? sealStubHtml(c, p) : p.kind === 'led' ? ledStubHtml() : emblemSvg()}
+        ${p.kind === 'atlas' ? atlasEmblemSvg() : p.kind === 'seal' ? sealStubHtml(c, p) : p.kind === 'led' ? ledStubHtml() : p.kind === 'crew' ? crewStubHtml() : emblemSvg()}
         <span class="pass-motto">${esc(p.motto)}</span>
         <small>${esc(hostOf(c.href))}</small>
       </div>

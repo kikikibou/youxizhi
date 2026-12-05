@@ -314,6 +314,9 @@ function openSpot(idx, c, back = false) {
   if (back) world.placeAtDive(c.spot);
   // (大辩题库's bin: the camera rises out of it, its lid open, and it shuts)
   if (back && c.spot.bin) world.lid(true, true);
+  // (双人成行计时器's café: its hatch swings up as the camera comes in; coming
+  // back out of the café, it is up already)
+  if (c.spot.hatch) world.hatch(true, back, back ? 0 : c.spot.hatch);
   const el = pageEls[idx];
   if (el.contains(document.activeElement)) document.activeElement.blur();
   el.classList.remove('is-in', 'is-settled');
@@ -349,6 +352,7 @@ function dropSpot() {
   document.body.classList.remove('is-spot');
   takeoff.classList.remove('is-on', 'is-quiet', 'is-open'); // (if it was on its way out)
   world.lid(false); // (大辩题库's bin, if a boarding into it was called off)
+  world.hatch(false); // (the café's hatch comes down as the camera leaves)
   veil?.remove();
   veil = null;
 }
@@ -378,7 +382,8 @@ function closeSpot() {
  * then its map paper spreading from the door like ink (inkwash.js) and its
  * seal stamped on it; 'led', 大辩题库's: its street bin's lid flies open,
  * the camera dives in, and on the black inside its name lights up in LED
- * dots (ledveil.js).
+ * dots (ledveil.js); 'crew', 双人成行计时器's: through its café's window into
+ * the big screen there, which opens out to the timer's pale cabin wall.
  */
 function takeoffKind(c) {
   const kind = c.spot.pass.takeoff || '';
@@ -458,6 +463,18 @@ function board() {
         world.dive(1.6);
         setTimeout(() => spot === s && play(inkWash(takeoff, { source: () => world.diveOnScreen() }), 850, 1400), 500);
       }, 800);
+      return;
+    }
+    if (kind === 'crew') {
+      // (through the café's window into the big screen on its far wall; the
+      // projector screen's own picture comes over it as it fills the view,
+      // then opens out to the cabin wall the timer's page stands on: CSS)
+      world.dive(1.4);
+      setTimeout(() => {
+        if (spot !== s) return;
+        takeoff.classList.add('is-open');
+        leave(1050, 1600);
+      }, 1700);
       return;
     }
     if (kind === 'led') {
@@ -670,6 +687,7 @@ function frame(now) {
     go(currentId(), 'jump');
     openSpot(current, devSpot);
     world.flyToSpot(devSpot.spot, 0.01);
+    if (devSpot.spot.hatch) world.hatch(true, true);
   } else go(currentId(), 'intro');
   requestAnimationFrame((t) => {
     last = lastRaw = t;
