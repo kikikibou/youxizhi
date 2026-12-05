@@ -3,3 +3,7 @@
 import '../fonts.css';
 import '../control/parts.css';
 import './style.css';
+import { installErrorReport } from '../transport/report.ts';
+
+// 公测：页面报错发给服务器的日志（不带个人信息，见 transport/report.ts）
+installErrorReport();

@@ -7,6 +7,10 @@ import './layout.css';
 
 import { render } from 'preact';
 import { App, type Boot } from './app.tsx';
+import { installErrorReport } from '../transport/report.ts';
+
+// 公测：页面报错发给服务器的日志（不带个人信息，见 transport/report.ts）
+installErrorReport();
 
 const root = document.getElementById('app')!;
 const q = new URLSearchParams(location.search);

@@ -8,6 +8,7 @@
 import type { Emitted } from '../engine/index.ts';
 import type { JudgeView } from '../shared/protocol.ts';
 import { Conn, deviceId } from '../transport/remote.ts';
+import { NetStats } from '../transport/report.ts';
 import type { DispatchResult } from '../transport/host.ts';
 import type { Link } from './view.ts';
 
@@ -81,6 +82,7 @@ export function seatDevice(at: Seat, q: URLSearchParams): string {
 
 export function remoteSource(at: Seat, h: Handlers, device: string): Source {
   const conn = new Conn({
+    stats: new NetStats('judge', at.room),
     // 座位按设备编号绑定（spec §10.2），见 seatDevice
     path: () => {
       const q = new URLSearchParams({ role: 'judge', seat: String(at.seat), token: at.token, device });

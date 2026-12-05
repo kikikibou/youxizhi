@@ -6,5 +6,9 @@ import './judge.css';
 
 import { render } from 'preact';
 import { App } from './app.tsx';
+import { installErrorReport } from '../transport/report.ts';
+
+// 公测：页面报错发给服务器的日志（不带个人信息，见 transport/report.ts）
+installErrorReport();
 
 render(<App />, document.getElementById('app')!);

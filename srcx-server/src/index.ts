@@ -4,6 +4,7 @@
  * POST /api/rooms                 建房（spec §10.1），回房间号、主控口令、大屏口令、每个座位的 token
  * GET  /api/rooms/{id}/ws?role=…  WebSocket，转给这个房间的 Durable Object
  * GET  /api/health                健康检查
+ * POST /api/report                公测期间页面发来的报错和连接质量（src/srcx/transport/report.ts），只写进 Workers 日志
  * 其他路径：静态资源（测试版页面，在不公开的路径下）没有命中的，一律 404。
  */
 
@@ -33,6 +34,35 @@ export function randomId(n: number, alphabet = ALPHA): string {
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
 }
 
+/** 回报里认的字段（别的一概不记）；字符串截短 */
+const REPORT_KEYS = ['k', 'page', 'v', 'msg', 'at', 'stack', 'ua', 'role', 'room', 'why', 'n', 'p50', 'p90', 'max', 'drops', 'downS', 'stuck', 'opens'];
+
+/**
+ * 公测的问题回报：只打日志（Cloudflare 控制台 → Workers → srcx → Logs，或 wrangler tail srcx），不存库。
+ * 带上 Cloudflare 的接入机房和国家：国内的手机走哪条线路，一看就知道。
+ */
+async function report(req: Request, h: Record<string, string>): Promise<Response> {
+  const o = req.headers.get('Origin');
+  if (o && !ORIGINS.some((r) => r.test(o))) return new Response(null, { status: 403 });
+  let r: Record<string, unknown>;
+  try {
+    r = JSON.parse((await req.text()).slice(0, 4000));
+  } catch {
+    return new Response(null, { status: 400, headers: h });
+  }
+  if (!r || typeof r !== 'object') return new Response(null, { status: 400, headers: h });
+  const cf = (req as unknown as { cf?: { colo?: string; country?: string } }).cf;
+  const out: Record<string, unknown> = { report: r.k === 'err' ? 'error' : 'net', colo: cf?.colo, country: cf?.country };
+  for (const k of REPORT_KEYS) {
+    const v = r[k];
+    if (typeof v === 'string') out[k] = v.slice(0, 1200);
+    else if (typeof v === 'number' || typeof v === 'boolean' || v === null) out[k] = v;
+  }
+  if (out.report === 'error') console.error(JSON.stringify(out));
+  else console.log(JSON.stringify(out));
+  return new Response(null, { status: 204, headers: h });
+}
+
 const LOCATIONS = ['wnam', 'enam', 'sam', 'weur', 'eeur', 'apac', 'apac-ne', 'apac-se', 'oc', 'afr', 'me'];
 
 export default {
@@ -42,6 +72,8 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
 
     if (url.pathname === '/api/health') return Response.json({ ok: true }, { headers: h });
+
+    if (url.pathname === '/api/report' && req.method === 'POST') return report(req, h);
 
     if (url.pathname === '/api/rooms' && req.method === 'POST') {
       const body = await req.text();

@@ -244,7 +244,8 @@ export const PAGES = [
         },
       },
       { no: '03', title: '抽卡赛制', en: 'Luck of the Draw', desc: '结合氪金（并没有）抽卡与卡组构筑的新型赛制', ready: false },
-      { no: '04', title: '更酷炫的计时器', en: 'Shinier Timer', desc: '除了动效更多之外没有什么提升点的辩论计时器', ready: false },
+      // 「双人成行」的投影计时器（srcx/，2026-12-05 公测）
+      { no: '04', title: '更酷炫的计时器', en: 'Shinier Timer', desc: '除了动效更多之外没有什么提升点的辩论计时器', href: 'srcx/', ready: true, tag: 'BETA →' },
     ],
     footer: {
       left: { title: 'INGREDIENTS', stars: 4, items: [['Straw', '0 g'], ['Steel', '100%'], ['Red Herring', 'trace']] },

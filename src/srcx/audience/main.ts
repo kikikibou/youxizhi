@@ -19,6 +19,10 @@ import { Conn, deviceId, type LinkState } from '../transport/remote.ts';
 import { demoView } from './demo.ts';
 import { buildTopics, type Res } from './topics.ts';
 import { alignMe, progressText, SCOPE_TEXT, status, type Status } from './view.ts';
+import { installErrorReport } from '../transport/report.ts';
+
+// 公测：页面报错发给服务器的日志（不带个人信息，见 transport/report.ts）
+installErrorReport();
 
 const q = new URLSearchParams(location.search);
 const app = document.getElementById('app')!;

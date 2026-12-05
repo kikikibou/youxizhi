@@ -10,23 +10,15 @@ import { apply, type Emitted, type State } from '../engine/index.ts';
 import type { LogEntry, RoomDoc, Roster, Stances } from '../room/doc.ts';
 import type { AudienceLive, ClientMsg, CreateRoomRequest, CreateRoomResponse, ServerMsg, SeatStatus } from '../shared/protocol.ts';
 import type { DispatchResult, Feed, Host, HostEvent, NetInfo } from './host.ts';
+import { apiBase } from './api.ts';
+import { NetStats } from './report.ts';
 
 /* ================================================================== 服务器地址 */
 
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
 
-/**
- * API 地址：?api= 可以指定；本机开发连 127.0.0.1:18790（wrangler dev）；
- * 页面本身就在房间服务器的域名上时（测试链接）用同源；其他情况（正式站）连 srcx.yxzzxy.com。
- */
-export function apiBase(): string {
-  const q = params.get('api');
-  if (q) return q.replace(/\/$/, '');
-  const h = location.hostname;
-  if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]') return 'http://127.0.0.1:18790';
-  if (h.startsWith('srcx.')) return location.origin;
-  return 'https://srcx.yxzzxy.com';
-}
+/** API 地址（规则见 transport/api.ts） */
+export { apiBase };
 
 const wsBase = () => apiBase().replace(/^http/, 'ws');
 
@@ -84,6 +76,8 @@ export interface ConnOptions {
   reloadWhenStuck?: boolean;
   /** 时钟校准的结果变了（大屏要用新的 offset 算「现在」） */
   onOffset?: (offset: number) => void;
+  /** 公测：这条连接的质量汇总发给服务器的日志（transport/report.ts） */
+  stats?: NetStats;
 }
 
 export class Conn {
@@ -134,6 +128,7 @@ export class Conn {
 
   close() {
     this.closed = true;
+    this.opt.stats?.stop();
     if (this.pingTimer) clearInterval(this.pingTimer);
     if (this.retryTimer) clearTimeout(this.retryTimer);
     document.removeEventListener('visibilitychange', this.onVisible);
@@ -169,6 +164,7 @@ export class Conn {
       this.stuck = 0;
       this.lastPong = Date.now();
       this.setLink('open');
+      this.opt.stats?.up();
       this.ping();
     };
     ws.onmessage = (e) => {
@@ -199,6 +195,7 @@ export class Conn {
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.ws = null;
+      if (!this.closed) this.opt.stats?.down();
       // 已经发出去、还没等到回话就断了：可能生效了，也可能没有
       for (const [, cb] of this.waiting) cb({ ok: false, reason: 'offline', message: '和服务器的连接断了，不确定这次操作有没有生效' });
       this.waiting.clear();
@@ -211,6 +208,7 @@ export class Conn {
     setTimeout(() => {
       if (this.ws !== ws || ws.readyState !== WebSocket.CONNECTING) return;
       this.stuck++;
+      this.opt.stats?.stuckOnce();
       ws.onclose = null;
       try {
         ws.close();
@@ -257,6 +255,7 @@ export class Conn {
     if (this.closed) return;
     const old = this.ws;
     if (old) {
+      if (old.readyState === WebSocket.OPEN) this.opt.stats?.down();
       old.onopen = old.onmessage = old.onclose = old.onerror = null;
       try {
         old.close();
@@ -293,6 +292,8 @@ export class Conn {
     const now = Date.now();
     this.lastPong = now;
     const rtt = now - c;
+    // 页面在后台时计时器被拖慢，那时的往返不准，不算
+    if (!document.hidden) this.opt.stats?.rtt(rtt);
     this.samples.push({ rtt, off: s + rtt / 2 - now });
     if (this.samples.length > 8) this.samples.shift();
     const next = this.samples.reduce((a, b) => (b.rtt < a.rtt ? b : a)).off;
@@ -323,6 +324,7 @@ export class RemoteHost implements Host {
     this.doc = { v: 1, id: roomId, createdAt: Date.now(), state: null as unknown as State, roster: emptyRoster, stances: {}, log: [], seq: 0 };
     this.net = { roomId, link: 'connecting', canControl: false, offset: 0, colo: '', seats: [], restored: false };
     this.conn = new Conn({
+      stats: new NetStats('control', roomId),
       path: () => {
         const q = new URLSearchParams({ role: 'control', key: controlKey, device: deviceId(), take: take ? '1' : '0' });
         return `/api/rooms/${encodeURIComponent(roomId)}/ws?${q}`;
@@ -455,6 +457,7 @@ export function subscribeRemote(
   let aud: AudienceLive | null = null;
   const q = new URLSearchParams({ role: 'screen', key: screenKey });
   const conn: Conn = new Conn({
+    stats: new NetStats('screen', roomId),
     path: `/api/rooms/${encodeURIComponent(roomId)}/ws?${q}`,
     onLink: (l) => onStatus?.(l),
     // 校准结果变了：用同一份状态再发一次（没有新事件），让大屏换上新的 offset

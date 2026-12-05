@@ -22,6 +22,10 @@ import { soundFromQuery } from './sound.ts';
 import { openSource } from './source.ts';
 import { buildTopicVote, renderTopicVote, type TvUI } from './topicvote.ts';
 import { buildEvents, renderEvents, type EvUI } from './events.ts';
+import { installErrorReport } from '../transport/report.ts';
+
+// 公测：页面报错发给服务器的日志（不带个人信息，见 transport/report.ts）
+installErrorReport();
 
 const q = new URLSearchParams(location.search);
 const lite = q.has('lite');

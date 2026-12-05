@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build -c vite.srcx.config.js --logLevel warn",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "npm run bank --prefix game/server --silent && tsc -p game && tsc -p game/server && tsc -p game/client && tsc -p src/srcx/engine && tsc -p src/srcx",

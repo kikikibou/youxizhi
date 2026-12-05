@@ -1,19 +1,21 @@
 import { defineConfig } from 'vite';
 
-// 「双人成行」测试版的单独打包：只打 srcx/ 的四个页面（大屏、主控台、评委端、音效试听），
-// 输出到 srcx-server/public/<不公开的路径>/，由房间服务器（Cloudflare Worker 的静态资源）提供。
-// 用法：node srcx-server/scripts/build-test.mjs（它会读本机的不公开路径，再调用这份配置）。
+// 「双人成行」的单独打包（只打 srcx/ 的页面）。和主站分开，是因为评委用各种手机的微信打开，语法要降到老内核也认得。两种用法：
+// - 正式站：npm run build 的第二步（主站先打进 dist/），不带 SRCX_OUT，打进同一个 dist/（页面在 dist/srcx/），不清空 dist/。
+// - 测试版：node srcx-server/scripts/deploy.mjs 带 SRCX_OUT=srcx-server/public/<不公开的路径>/，清空重打，由房间服务器的静态资源提供。
 export default defineConfig(() => {
-  const outDir = process.env.SRCX_OUT;
-  if (!outDir) throw new Error('缺少 SRCX_OUT：请用 node srcx-server/scripts/build-test.mjs 打包');
+  const test = !!process.env.SRCX_OUT;
+  const outDir = process.env.SRCX_OUT || 'dist';
   return {
     base: './',
+    // 正式站：public/ 主站那一步已经复制过了
+    ...(test ? {} : { publicDir: false }),
     oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
     build: {
       // 评委用各种手机的微信打开：语法降到老一点的 iOS / 安卓内核也认得（运行时 API 另外注意，见 engine.ts 的 clone）
       target: ['es2019', 'safari13', 'chrome80'],
       outDir,
-      emptyOutDir: true,
+      emptyOutDir: test,
       rolldownOptions: {
         input: {
           // 入口页（开设房间、赛制介绍、使用教程）

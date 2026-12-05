@@ -26,9 +26,13 @@ node srcx-server/test/flow.mjs http://127.0.0.1:18790
 
 类型检查：先 `cd game/server && npx wrangler types -c ../../srcx-server/wrangler.jsonc ../../srcx-server/worker-configuration.d.ts`，再 `npx tsc -p srcx-server`。
 
-## 测试版部署
+## 正式站和测试版
 
-还没正式上线：页面不随主站发布，`vite.config.js` 里没有 srcx。测试版用 `vite.srcx.config.js` 单独打包，由这个 Worker 的静态资源提供，挂在一个**不公开的路径**下。
+**正式站（2026-12-05 起公测）**：页面在 `https://yxzzxy.com/srcx/`，跟主站一起发布。`npm run build` 先打主站，第二步用 `vite.srcx.config.js` 把 srcx 打进同一个 `dist/srcx/`（单独打包是为了把语法降到老手机的微信也认得）。推送 `main` 就上线；页面连的房间服务器还是这个 Worker（`srcx.yxzzxy.com`），**服务器要单独部署**（下面的 deploy.mjs）。
+
+公测期间，页面把报错和连接质量发到 `POST /api/report`（`src/srcx/transport/report.ts`），这个 Worker 只把它们写进日志：Cloudflare 控制台 → Workers → srcx → Logs，或者 `wrangler tail srcx`。日志里 `report: "error"` 是页面报错，`report: "net"` 是一条连接每 5 分钟的往返时间分布（p50 / p90 / max，毫秒）、掉线次数和断开总时长，带 Cloudflare 接入机房（`colo`）和国家。
+
+**测试版**：用 `vite.srcx.config.js` 单独打包，由这个 Worker 的静态资源提供，挂在一个**不公开的路径**下（改了还没想好要不要上线的东西，先放这里看）。
 
 ```bash
 node srcx-server/scripts/deploy.mjs          # 打包 + 部署，最后打印测试链接

@@ -19,6 +19,10 @@ import { DEFAULT_PARAMS, threshold } from '../engine/index.ts';
 import { apply, build } from './stage.ts';
 import { CHAPTER_FIRST, CHAPTERS, cuesOf, frameAt, STARTS, STEPS, TOTAL } from './steps.ts';
 import { H, W } from './frame.ts';
+import { installErrorReport } from '../transport/report.ts';
+
+// 公测：页面报错发给服务器的日志（不带个人信息，见 transport/report.ts）
+installErrorReport();
 
 const q = new URLSearchParams(location.search);
 const TH = threshold(DEFAULT_PARAMS);
