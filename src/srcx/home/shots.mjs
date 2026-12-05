@@ -6,21 +6,20 @@
 //   node src/srcx/home/shots.mjs --raw <目录>     不裁，整屏 PNG 存到 <目录>（改了大屏布局、对裁切框时用）
 // 环境变量：BASE=http://127.0.0.1:5199（开发服务器）、CHROME=<chrome.exe 路径>
 //
-// 用无头 Chrome（DevTools 协议，Node 24 自带 WebSocket）。每张图一个干净的浏览器环境（不带 localStorage）。
+// 用无头 Chrome（DevTools 协议，Node 24 自带 WebSocket），接 scripts/chrome.mjs 的共用实例：不每次新开 Chrome、不建临时目录、
+// 默认不用显卡，空闲 5 分钟自己关掉并删掉用户目录。每张图一个干净的浏览器环境（不带 localStorage），连接一断就自动收掉。
 // 大屏的舞台固定 1920 × 1080，所以下面的裁切框都按舞台坐标写；大屏改了布局就改这里的 clip。
 // 主控台的几张按页面元素裁（clipSel），面板挪了位置也跟得上。
 // 截完会把 srcx/*.html 里 <img> 的 width / height 改成新图的尺寸。
 // 图上的编号圈不在图里，是 HTML（srcx/rules.html、srcx/guide.html 里的 <span class="mk" style="--x; --y">，按图的百分比摆），
 // 改了裁切框或者页面布局变了，记得一起对一下：screen-play、ctl-play、judge-play 这三张有编号圈。
 
-import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { useChrome } from '../../../scripts/chrome.mjs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:5199';
-const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const OUT = fileURLToPath(new URL('./img/', import.meta.url));
 const PAGES = ['index.html', 'rules.html', 'guide.html'].map((f) => fileURLToPath(new URL(`../../../srcx/${f}`, import.meta.url)));
 
@@ -83,31 +82,19 @@ const SHOTS = [
   judge('judge-play', 'play'),
   judge('judge-bonus', 'charging'),
   judge('judge-taken', 'bye-seat', { clip: [0, 0, 390, 430] }),
+  /* ---------------- 观众选题（rules.html 第 10 节、guide.html 第 09 节；方案第 12.1 节） ---------------- */
+  scr('screen-pick', 'pick', [384, 476, 1152, 364], 960),
+  { name: 'aud-pick', url: '/srcx/audience.html?demo=picked', vp: [390, 880, 2], mobile: true, clip: [0, 0, 390, 680], w: 540, wait: 1500 },
+  ctl('ctl-picks', 'play&net&tp', { click: '投稿 · 待审 2', clipSel: '.dlg', pad: -1, w: 1000 }),
+  /* ---------------- 随机事件（rules.html 第 11 节、guide.html 第 10 节；方案第 12.2 节） ---------------- */
+  scr('screen-ev-alarm', 'ev-alarm', FULL, 1200),
+  scr('screen-ev-card', 'ev-challenge', [16, 396, 1888, 276], 1200),
+  ctl('ctl-ev', 'play&ev=challenge&evAgo=14000', { vp: [1440, 900, 2], clipSel: '.pn.cs', w: 1000 }),
+  judge('judge-ev-alarm', 'ev-alarm'),
+  judge('judge-ev-plat', 'ev-platinum'),
 ];
 
 /* ------------------------------------------------------------------ DevTools 协议 */
-
-function launch() {
-  const dir = mkdtempSync(join(tmpdir(), 'srcx-shots-'));
-  const proc = spawn(
-    CHROME,
-    ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio', '--autoplay-policy=no-user-gesture-required', 'about:blank'],
-    { stdio: 'ignore' },
-  );
-  return { dir, proc };
-}
-
-async function portOf(dir) {
-  const f = join(dir, 'DevToolsActivePort');
-  for (let i = 0; i < 100; i++) {
-    if (existsSync(f)) {
-      const port = readFileSync(f, 'utf8').split('\n')[0].trim();
-      if (port) return port;
-    }
-    await sleep(100);
-  }
-  throw new Error('Chrome 没有起来（找不到 DevToolsActivePort）');
-}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -174,8 +161,8 @@ class CDP {
 const KEYS = { KeyH: ['h', 72], KeyB: ['b', 66], Enter: ['Enter', 13], Escape: ['Escape', 27] };
 
 async function shoot(cdp, s, rawDir) {
-  const { browserContextId } = await cdp.send('Target.createBrowserContext');
-  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId });
+  const { browserContextId } = await cdp.send('Target.createBrowserContext', { disposeOnDetach: true });
+  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId, newWindow: true });
   const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
   const errors = [];
   cdp.watch(sessionId, errors);
@@ -267,13 +254,11 @@ async function main() {
     throw new Error(`开发服务器 ${BASE} 打不开（${e.message}）：先启动 launch 配置 site-127`);
   }
   mkdirSync(OUT, { recursive: true });
-  const { dir, proc } = launch();
+  const chrome = await useChrome();
   let total = 0;
   let bad = 0;
   try {
-    const port = await portOf(dir);
-    const ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-    const cdp = await CDP.open(ver.webSocketDebuggerUrl);
+    const cdp = await CDP.open(chrome.wsUrl);
     for (const s of pick) {
       const { errors, bytes } = await shoot(cdp, s, rawDir).catch((e) => ({ errors: [`没截成：${e.message}`], bytes: 0 }));
       total += bytes;
@@ -282,13 +267,7 @@ async function main() {
     }
     cdp.ws.close();
   } finally {
-    proc.kill();
-    await sleep(300);
-    try {
-      rmSync(dir, { recursive: true, force: true });
-    } catch {
-      /* Chrome 还没完全退出，留着临时目录 */
-    }
+    chrome.release();
   }
   if (!rawDir) {
     // 全部图片的总重（不只是这次截的）

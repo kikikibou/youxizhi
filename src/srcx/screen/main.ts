@@ -20,6 +20,8 @@ import { Model } from './model.ts';
 import { Renderer } from './render.ts';
 import { soundFromQuery } from './sound.ts';
 import { openSource } from './source.ts';
+import { buildTopicVote, renderTopicVote, type TvUI } from './topicvote.ts';
+import { buildEvents, renderEvents, type EvUI } from './events.ts';
 
 const q = new URLSearchParams(location.search);
 const lite = q.has('lite');
@@ -47,6 +49,8 @@ let ui: UI | null = null;
 let R: Renderer | null = null;
 let fx: FxUI | null = null;
 let aud: AudUI | null = null;
+let tv: TvUI | null = null;
+let evx: EvUI | null = null;
 let key = '';
 
 function frame() {
@@ -60,11 +64,16 @@ function frame() {
     ui = build(stage, L);
     R = new Renderer(ui);
     aud = buildAudience(stage, L);
+    tv = buildTopicVote(stage);
     fx = buildFx(stage);
+    evx = buildEvents(stage, L); // 随机事件（方案第 12.2 节）
   }
   R.render({ now, v, idx: model.idx, m: model, lite, mode: src.mode });
-  renderAudience(aud, v, model.aud, model.roomId, lite);
+  // 观众三选一（方案第 12.1 节）：备选卡片盖着票数板的时候，观众模块的二维码牌先收起来
+  const picking = renderTopicVote(tv, { now, v, m: model, idx: model.idx });
+  renderAudience(aud, v, model.aud, model.roomId, lite, picking);
   if (fx) renderFx(fx, { now, v, idx: model.idx, lite });
+  if (evx) renderEvents(evx, { now, v, m: model, lite });
   sound?.frame(now, v, model.timeline);
 }
 

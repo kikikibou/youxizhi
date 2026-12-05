@@ -1428,3 +1428,283 @@
 .au-m-foot {
   justify-content: flex-start;
 }
+
+/* ------------------------------------------------------------------ 观众选题（方案第 12.1 节） */
+
+/* 参数表里的观众选题：和观众投票同一种框。点赞、投稿不属于哪一种灯色，开了以后按「白光」的做法：框亮一圈冷白 */
+.pf-tp.is-on {
+  background: linear-gradient(180deg, #fff, rgba(255, 255, 255, 0.6));
+  box-shadow: inset 0 0 0 1px rgba(150, 186, 216, 0.75), 0 0 8px 1px rgba(140, 182, 220, 0.35);
+}
+.pf-tp-tag {
+  font-size: 12px;
+  color: var(--lbl);
+}
+.pf-tp-sub .pf-l {
+  padding-left: 14px;
+  position: relative;
+}
+.pf-tp-sub .pf-l::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 7px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.4;
+}
+
+/* 辩题区：有「投稿 / 赞榜」键时四个键一排 */
+/* 辩题区右上角的「投稿 · 待审」小键 */
+.tp-h .pk-key {
+  margin-left: auto;
+}
+
+/* 三选一进行中：辩题屏换成三道备选（每行：编号牌、题目、票数条、票数）。票是蓝，领先的那道亮一点 */
+.pk-glass .gls {
+  min-height: 74px;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+}
+.pk-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+}
+.pk-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 82px 26px;
+  align-items: center;
+  gap: 8px;
+  height: 20px;
+}
+.pk-k {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  background: #2a3237;
+  color: #c9d1d6;
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 11px;
+}
+.pk-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--sys);
+  font-weight: 600;
+  font-size: 13.5px;
+  letter-spacing: 0.02em;
+  color: #d4dbe0;
+}
+.pk-aud {
+  margin-left: 6px;
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: #f3f6f8;
+  color: var(--ink);
+  font-style: normal;
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  vertical-align: 1px;
+}
+.pk-bar {
+  position: relative;
+  height: 8px;
+  border-radius: 1px;
+  background: #1c2327;
+  box-shadow: inset 0 0 0 1px #2c353a;
+  overflow: hidden;
+}
+.pk-bar i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #a9cbff, #4d8cfa);
+  transform-origin: 0 50%;
+  transition: transform 0.3s ease-out;
+}
+.pk-n {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 14px;
+  color: #8a949b;
+  text-align: right;
+}
+.pk-row.is-lead .pk-t {
+  color: #f3f6f8;
+}
+.pk-row.is-lead .pk-k {
+  background: var(--blue);
+  color: var(--blue-ink);
+}
+.pk-row.is-lead .pk-n {
+  color: #a9cbff;
+}
+.pk-line {
+  gap: 8px;
+  align-items: center;
+}
+.pk-line .lamp {
+  margin: 2px 4px;
+  height: 18px;
+  font-size: 11px;
+}
+.pk-clock {
+  margin: 2px;
+  padding: 2px;
+  border-radius: 4px;
+}
+.pk-clock .gls {
+  padding: 1px 5px;
+  display: flex;
+}
+.pk-clock .dgs {
+  font-size: 14px;
+}
+
+/* 观众选题卡：待审的投稿、点赞榜 */
+.sp-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* 放在对话框里：不要面板的底和边，直接用对话框的 */
+.sp-picks.is-bare {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.pq-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pq-h .note {
+  margin: 0;
+}
+.pq-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 320px;
+  overflow: auto;
+}
+.pq-i {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #fff, #f4f6f7);
+  box-shadow: inset 0 0 0 1px rgba(24, 32, 38, 0.12);
+}
+.pq-t {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pq-t b {
+  font-family: var(--sys);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+.pq-t small {
+  font-size: 11.5px;
+  color: var(--lbl);
+}
+.pq-k {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.pq-i.is-rejected .pq-t b {
+  color: #98a1a7;
+  text-decoration: line-through;
+}
+.pq-i.is-rejected .pq-t {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.pq-done summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--engrave);
+  letter-spacing: 0.06em;
+}
+.pq-empty {
+  margin: 6px 0 0;
+}
+.pl-t {
+  font-family: var(--cn);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  color: var(--engrave);
+  flex: none;
+}
+.pl-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pl-i {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 40px 52px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 3px;
+}
+.pl-i:nth-child(odd) {
+  background: rgba(24, 32, 38, 0.035);
+}
+.pl-r {
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--lbl);
+  text-align: center;
+}
+.pl-tx {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--sys);
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.pl-n {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 13px;
+  text-align: right;
+}
+.pl-p {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--lbl);
+  text-align: right;
+}
+.pl-foot {
+  margin: 0;
+}

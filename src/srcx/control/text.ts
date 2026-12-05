@@ -1,6 +1,6 @@
 /** 主控台上的中文：状态名、事件日志的说明、撤销说明。纯函数。 */
 
-import { clockText, type Phase, type Side, type Speaker, type State, type UndoEntry } from '../engine/index.ts';
+import { CARD_INFO, clockText, type EventCard, type Phase, type Side, type Speaker, type State, type UndoEntry } from '../engine/index.ts';
 import type { LogEntry } from '../room/doc.ts';
 
 export const PHASE_NAME: Record<Phase, string> = {
@@ -22,7 +22,7 @@ export function primaryLabel(s: State): string {
     case 'LOBBY':
       return '开始比赛';
     case 'DRAW':
-      return '开始本题';
+      return s.pick && !s.pick.winner ? '截止选题' : '开始本题';
     case 'CLEARED':
       return s.clearedCount >= s.params.targetLevels ? '确认通关' : '下一题';
     default:
@@ -41,7 +41,11 @@ const UNDO_KIND: Record<string, string> = {
   setRemaining: '改时间',
   redraw: '重抽',
   setTopic: '手动输题',
+  event: '随机事件',
 };
+
+/** 随机事件卡的名字（方案第 12.2 节） */
+const cardName = (c: unknown) => (typeof c === 'string' && c in CARD_INFO ? CARD_INFO[c as EventCard].name : '事件');
 
 /** 「撤销会撤掉什么」的说明 */
 export function undoText(u: UndoEntry | null): string | null {
@@ -65,6 +69,8 @@ export function undoText(u: UndoEntry | null): string | null {
       return '重抽（换回上一题）';
     case 'setTopic':
       return '手动输题（换回上一题）';
+    case 'event':
+      return '随机事件（恢复它改过的）';
   }
 }
 
@@ -122,8 +128,27 @@ export function describe(e: LogEntry, topicText: (id: string) => string | undefi
     case 'draw': {
       const id = String(p.topicId ?? '');
       const t = topicText(id);
-      return `${manual ? '手动输题' : '抽题'}：${t ? clip(t, 22) : id}`;
+      // 观众选题（方案第 12.1 节）：三选一定下来的、「下一题用它」的、观众题
+      const how = manual ? '手动输题' : p.pick ? '三选一' : p.forced ? '下一题用它' : '抽题';
+      return `${how}：${t ? clip(t, 22) : id}${p.audience ? '（观众题）' : ''}`;
     }
+    case 'pickStart':
+      return `三选一第 ${p.round} 轮：${Array.isArray(p.ids) ? p.ids.length : 3} 道备选，${p.seconds} 秒`;
+    case 'pickClosed':
+      return '三选一截止';
+    case 'pickResult': {
+      const tally = (p.tally ?? {}) as Record<string, number>;
+      const id = String(p.topicId ?? '');
+      const t = topicText(id);
+      const how = p.how === 'tie' ? '平票，抽签' : p.how === 'random' ? '没人投，随机' : `${tally[id] ?? 0} 票最多`;
+      return `三选一结果（${how}）：${t ? clip(t, 18) : id} · ${Object.values(tally).join(' / ') || '0'} 票`;
+    }
+    case 'topicAdded': {
+      const t = topicText(String(p.topicId ?? ''));
+      return `观众投稿进题库${p.next ? '，下一题用它' : ''}：${t ? clip(t, 20) : String(p.topicId)}`;
+    }
+    case 'subReject':
+      return `投稿没通过：${clip(String(p.text ?? ''), 20)}`;
     case 'poolEmpty':
       return '题库已抽空';
     case 'topicStart':
@@ -141,7 +166,40 @@ export function describe(e: LogEntry, topicText: (id: string) => string | undefi
     case 'setRemaining':
       return `改时间：${side} → ${clockText(Number(p.ms))}`;
     case 'undo':
-      return `撤销：${UNDO_KIND[String(p.kind)] ?? String(p.kind)}`;
+      return p.kind === 'event' ? `撤销随机事件「${cardName(p.card)}」` : `撤销：${UNDO_KIND[String(p.kind)] ?? String(p.kind)}`;
+    // 随机事件（方案第 12.2 节）
+    case 'evAlarm':
+      return p.host ? '随机事件警报（主持人按 E）' : '随机事件警报';
+    case 'evReveal': {
+      const more =
+        p.card === 'lock' || p.card === 'aid'
+          ? `：${side}`
+          : p.card === 'raise' || p.card === 'lower'
+            ? `：过线 ${p.from} → ${p.thr} 票`
+            : p.card === 'platinum'
+              ? `：窗口里 ${p.need} 票过线`
+              : p.card === 'refill'
+                ? `：回了 ${p.votes} 票`
+                : '';
+      return `事件揭晓「${cardName(p.card)}」${more}`;
+    }
+    case 'evLive':
+      return null;
+    case 'evCancel':
+      return p.why === 'crossed' ? '随机事件作废（警报时过线了）' : p.why === 'none' ? '随机事件作废（揭晓时没有满足条件的卡）' : '取消随机事件';
+    case 'evFast':
+      return `短兵相接：${side}这一次发言过了正常计时，钟走双倍`;
+    case 'evEnd': {
+      const why: Record<string, string> = {
+        expired: '时间到，解除',
+        unlocked: '拿够票，解锁',
+        down: '被锁的一方倒地，解锁',
+        success: `挑战成功${typeof p.thr === 'number' ? `，过线 ${p.thr} 票` : ''}`,
+        fail: `挑战失败${typeof p.thr === 'number' ? `，过线 ${p.thr} 票` : ''}`,
+        crossed: '过线，解除',
+      };
+      return `「${cardName(p.card)}」${why[String(p.why)] ?? '解除'}`;
+    }
     case 'judgeCount':
       return `评委改为 ${p.judgeCount} 位，过线 ${p.threshold} 票`;
     case 'params':
@@ -170,7 +228,14 @@ export function eventTone(type: string, manual: boolean): 'blue' | 'amber' | 'gr
     case 'down':
     case 'lastCell':
     case 'lost':
+    case 'evAlarm':
       return 'red';
+    case 'evReveal':
+    case 'evEnd':
+    case 'evFast':
+      return 'amber';
+    case 'evCancel':
+      return 'white';
     case 'cleared':
     case 'won':
       return 'orange';
@@ -180,6 +245,10 @@ export function eventTone(type: string, manual: boolean): 'blue' | 'amber' | 'gr
     case 'topicStart':
     case 'matchStart':
     case 'draw':
+    case 'pickStart':
+    case 'pickClosed':
+    case 'pickResult':
+    case 'topicAdded':
     case 'skip':
     case 'undo':
     case 'setRemaining':

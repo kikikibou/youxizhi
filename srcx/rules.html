@@ -37,7 +37,8 @@
             <li><a href="#skip"><span class="n">08</span>跳题</a></li>
             <li><a href="#result"><span class="n">09</span>挑战成功和失败</a></li>
             <li><a href="#audience"><span class="n">10</span>观众投票（可选）</a></li>
-            <li><a href="#params"><span class="n">11</span>默认数值</a></li>
+            <li><a href="#events"><span class="n">11</span>随机事件（可选）</a></li>
+            <li><a href="#params"><span class="n">12</span>默认数值</a></li>
           </ol>
         </nav>
         <p class="note doc-hint">文中的数字都是默认值，开房间时可以改。每一节的小动画由真的规则引擎按剧本演，时间缩短了，可以暂停、重放；截图是大屏的演示画面，点开能看大图。</p>
@@ -368,8 +369,10 @@
       <!-- ============================================================ 10 -->
       <section class="pn doc-sec" id="audience">
         <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
-        <h2 class="doc-h2"><span class="n">10</span>观众投票（可选）<span class="eng-en">Audience</span></h2>
-        <p>主办方建房时可以打开「观众投票」：台下的观众用手机扫大屏上的二维码，也能投票。观众的票不是一人一票直接算进去，而是<b>按比例换成几张「观众票」</b>。</p>
+        <h2 class="doc-h2"><span class="n">10</span>观众参与（可选）<span class="eng-en">Audience</span></h2>
+        <p>主办方建房时可以打开几项观众功能，台下的观众用手机扫大屏上的二维码参与：<b>判决</b>（观众投票）、<b>选题</b>（点赞、限时三选一）、<b>投稿</b>。都只在联网房间里有，默认都不开，可以只开其中几项。</p>
+        <h3>判决：观众投票</h3>
+        <p>打开「观众投票」以后，观众也能给辩手投票。观众的票不是一人一票直接算进去，而是<b>按比例换成几张「观众票」</b>。</p>
         <ul>
           <li><b>每道题开始前，先按「准备投票」。</b>没按的人不算进这道题的比例，这道题也不能投。下一道题要重新按。</li>
           <li><b>每人每道题投 1 次。</b>题目开始后，听到好内容就按「投一票」。</li>
@@ -399,12 +402,90 @@
             <figcaption>本题进行中：20 人准备、9 人投了，第 1、2 张观众票亮着，第 3 张还差 3 人。观众票的光和评委的票一样跑到票数条。</figcaption>
           </figure>
         </div>
+        <h3>选题：点赞和限时三选一</h3>
+        <ul>
+          <li><b>题库点赞：</b>观众手机上列出剩下的整个题库（开了就等于题库公开，辩手也看得到）。每人同时最多给 <b>3 道</b>点赞，可以取消了换别的。</li>
+          <li><b>赞多的题更容易抽到：</b>赞最多的那道，抽中的机会是没人赞的 <b>3 倍</b>，别的按赞数排在中间；没人点赞时每道一样。跳题以后的抽题、重抽也这样算。抽中的题离开题库，它的赞跟着作废。</li>
+          <li><b>限时三选一（试验）：</b>每次抽题先抽 3 道备选（开了点赞就按赞抽），大屏和观众手机上同时投票，倒计时 <b>20 秒</b>。每人每轮 1 票，截止前可以改。</li>
+          <li><b>谁当选：</b>票最多的那道。平票就在平票的几道里抽签；没人投就在 3 道里随机。主持人可以提前截止，也可以换一组备选。跳题以后的那一轮只有一半时间（10 秒）。</li>
+          <li>同时开了观众投票的话，投了三选一就算这道题已经「准备投票」。</li>
+        </ul>
+        <figure class="shot">
+          <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-pick.webp" width="960" height="303" alt="大屏上的限时三选一：三道备选、每道几票、倒计时和二维码" /></div>
+          <figcaption>限时三选一：票数板上盖着三张备选卡，蓝色的槽是票数，上面琥珀色的条是倒计时（最后 5 秒变红）。定下来以后当选的那张亮白，辩题屏滚到这道题上。</figcaption>
+        </figure>
+        <h3>投稿</h3>
+        <ul>
+          <li>观众可以写一道想辩的题（最多 <b>40 字</b>），可以顺便写正反方的立场（各 10 字以内）。每人每场最多 <b>2 条</b>。</li>
+          <li>投稿先到主持人那里审：通过了才进题库，抽到时大屏上标「观众题」；主持人也可以让它直接当下一道题。<b>没审过的投稿不会上大屏。</b></li>
+          <li>投稿的人在手机上能看到自己的稿审到哪一步了。</li>
+        </ul>
       </section>
 
       <!-- ============================================================ 11 -->
+      <section class="pn doc-sec" id="events">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">11</span>随机事件（可选）<span class="eng-en">Random events</span></h2>
+        <p>主办方建房时可以打开「随机事件」：闯关途中会突然响起警报，翻开一张事件卡，改一改这道题的规则，给比赛加一点戏剧性。默认不开，单机和联网房间都能开。</p>
+        <h3>什么时候来</h3>
+        <ul>
+          <li><b>只在闯关阶段（过线以前）自动来。</b>每道题先抽一次来不来，默认 <b>30%</b>；来的话，在这道题累计发言 <b>45 到 150 秒</b>之间的某个时刻。</li>
+          <li>第 1 关不来；一道题最多一张；来过事件的下一道题不来；读秒中、有人倒地时不来。</li>
+          <li>主持人也可以随时手动出一张（第 1 关也行）。奖励时间里只能手动出，而且只会是评委回满、双倍票、引信冻结这三张。</li>
+          <li>卡从当时满足条件的卡里随机抽，一张都不满足就不来。</li>
+        </ul>
+        <h3>警报和揭晓</h3>
+        <ul>
+          <li><b>先响 2 秒警报：</b>大屏上红色警示灯转起来、警报声响。主持人可以在这 2 秒里取消。</li>
+          <li><b>再翻开事件卡：</b>类别（危机红、机遇金、挑战紫）、名字、一句话规则、持续多久。</li>
+          <li><b>警报和揭晓的 8 秒里，所有计时都停住</b>，评委照常能投票。8 秒过后接着走。</li>
+          <li>生效期间，大屏票数板右上角一直有一块事件牌（还剩几秒、拿到几票），结束时显示「解除」。评委手机上也有同样一块。</li>
+          <li>主持人判断出错时可以撤销一张已经生效的卡：恢复它改过的数（过线票数、评委手里的票、加的时间），时间不倒流。</li>
+        </ul>
+        <div class="pair">
+          <figure class="shot">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-ev-alarm.webp" width="1200" height="675" alt="大屏上的随机事件警报：红色警示灯、警示带「随机事件 · 全场停表」" /></div>
+            <figcaption>警报：全场暗下一层红，两盏警示灯转着扫出光柱，正中一条警示带。</figcaption>
+          </figure>
+          <figure class="shot">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/screen-ev-card.webp" width="1200" height="175" alt="大屏上翻开的事件卡：挑战 · 限时挑战" /></div>
+            <figcaption>揭晓：事件卡翻过来，左边是类别，右边是名字、规则、持续多久和「全场停表 · 几秒后继续」。</figcaption>
+          </figure>
+        </div>
+        <h3>事件卡</h3>
+        <p>★ 是默认启用的 6 张。每张卡都能单独开关，卡上的票数、秒数都能改（下面是默认值）。「总票数」= 评委人数 × 每人票数，默认 21；观众票能帮过线时加上观众票。</p>
+        <table class="tbl">
+          <thead>
+            <tr><th>卡</th><th>效果</th><th>什么时候抽得到</th></tr>
+          </thead>
+          <tbody>
+            <tr><td colspan="3"><b>危机</b></td></tr>
+            <tr><td>★ 立场互换</td><td>正反双方立刻交换立场，辩到本题结束。钟和票不变，大屏的立场牌翻面</td><td>闯关中随时</td></tr>
+            <tr><td>★ 发言锁定</td><td>正在说的一方不能换人，要再拿到 <b>2 票</b>或者过线才能坐下。时间照扣，扣完倒地也解锁</td><td>有人在说，而且这一方剩 90 秒以上</td></tr>
+            <tr><td>★ 门槛上调</td><td>本题过线改成超过总票数的 2/3（21 票 → <b>15</b>）</td><td>票数到了过线的一半以后</td></tr>
+            <tr><td>短兵相接</td><td>本题剩下的闯关阶段，每次发言只有前 <b>15 秒</b>正常计时，之后发言方的钟走双倍。换成对方开口才重新给 15 秒</td><td>闯关中随时</td></tr>
+            <tr><td>白金时刻</td><td>不再按总票数过线：任意连续 <b>60 秒</b>发言里拿到超过总票数 1/3 的票（21 → <b>8</b>）就过线。评委的票不限量、不扣，同一位评委两票之间隔 3 秒</td><td>离过线还差 3 票以上</td></tr>
+            <tr><td colspan="3"><b>机遇</b></td></tr>
+            <tr><td>★ 评委回满</td><td>所有评委手里的票立刻回满</td><td>有评委用过票（奖励时间里也有）</td></tr>
+            <tr><td>★ 双倍票</td><td>接下来 <b>30 秒</b>发言里，每张票算两张（闯关时 +2 票，奖励时间里续 2 格）</td><td>随时（奖励时间里也有）</td></tr>
+            <tr><td>急救包</td><td>剩余时间少的一方 +<b>60 秒</b></td><td>少的一方不到 3 分钟</td></tr>
+            <tr><td>门槛下调</td><td>本题过线 −2（最少 1 票）</td><td>离过线还差 3 票以上</td></tr>
+            <tr><td colspan="3"><b>挑战</b></td></tr>
+            <tr><td>★ 限时挑战</td><td>接下来 <b>45 秒</b>发言里拿到 4 票：本题过线 −2；拿不到：过线 +2。期间过线算成功</td><td>闯关中随时</td></tr>
+            <tr><td colspan="3"><b>奖励时间（只在主持人手动出时）</b></td></tr>
+            <tr><td>引信冻结</td><td>接下来 <b>10 秒</b>发言里引信不烧，剩余时间回复照常走</td><td>奖励时间</td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li>「发言里」「发言时间」都只算有人在说话的时间：没人发言、暂停时不算。</li>
+          <li>过线以后，闯关阶段的卡（发言锁定、门槛上调、短兵相接、白金时刻、门槛下调、限时挑战）就结束了；立场互换到本题结束，双倍票、引信冻结按时间走完。</li>
+        </ul>
+      </section>
+
+      <!-- ============================================================ 12 -->
       <section class="pn doc-sec" id="params">
         <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
-        <h2 class="doc-h2"><span class="n">11</span>默认数值<span class="eng-en">Parameters</span></h2>
+        <h2 class="doc-h2"><span class="n">12</span>默认数值<span class="eng-en">Parameters</span></h2>
         <p>下面每一项都是房间参数，开房间时在主控台上改。名字和主控台上的一样。</p>
         <table class="tbl">
           <thead>
@@ -429,6 +510,17 @@
             <tr><td>每张的比例</td><td class="num">20 / 40 / 60</td><td>%，准备好的观众里投了多少，一张比一张高（或一样）</td></tr>
             <tr><td>最少人数</td><td class="num">5</td><td>准备的人少于这个数，这道题不开观众票</td></tr>
             <tr><td>观众票算在</td><td>和评委票一样</td><td>和评委票一样、只续引信、只帮过线。能帮过线时，过线 = (评委票 + 观众票) 过半，默认 13</td></tr>
+            <tr><td>题库点赞</td><td>不开</td><td>只有联网房间能开。开了题库就在观众手机上公开</td></tr>
+            <tr><td>每人最多点赞</td><td class="num">3</td><td>道（同时），1 到 10</td></tr>
+            <tr><td>热门加成</td><td class="num">3</td><td>倍：赞最多的那道的抽中机会（没人赞的是 1）</td></tr>
+            <tr><td>限时三选一</td><td>不开</td><td>试验。只有联网房间能开</td></tr>
+            <tr><td>三选一倒计时</td><td class="num">20</td><td>秒，5 到 60；跳题以后减半</td></tr>
+            <tr><td>观众投稿</td><td>不开</td><td>只有联网房间能开。主持人审过才进题库</td></tr>
+            <tr><td>每人投稿</td><td class="num">2</td><td>条（每场）</td></tr>
+            <tr><td>随机事件</td><td>不开</td><td>单机、联网房间都能开。下面三项是开了以后的</td></tr>
+            <tr><td>每题机会</td><td class="num">30</td><td>%：每道题来不来抽一次；第 1 关不来</td></tr>
+            <tr><td>出现时刻</td><td class="num">45–150</td><td>秒：本题累计发言到这个范围里的随机时刻</td></tr>
+            <tr><td>事件卡</td><td>★ 6 张</td><td>每张单独开关；卡上的票数、秒数也能改，见第 11 节</td></tr>
           </tbody>
         </table>
         <div class="tip">

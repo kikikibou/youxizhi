@@ -1,7 +1,10 @@
 /**
  * 只在开发服务器里用：?demo=<场景> 直接摆出一个比赛中的主控台，给无头浏览器截图（它没有 localStorage 里的房间）。
  * 用的是一个只在内存里的房间：不存盘、不广播给大屏，所以不会盖掉本机真正的单机房间。
- * 场景：lobby draw play bonus last grace cleared won lost；加 &net 摆成联网（座位有在线 / 离线 / 未绑定）；&judges=3..9。
+ * 场景：lobby draw play bonus last grace cleared won lost；加 &net 摆成联网（座位有在线 / 离线 / 未绑定）；&judges=3..9；
+ * &ev=<卡>&evAgo=<毫秒> 出一张随机事件（&ev=on 只打开随机事件）。
+ * &tp 打开观众选题（方案第 12.1 节：点赞、三选一、投稿），配合 &net 摆好待审的投稿、赞数、三选一的票数；
+ * draw 场景停在三选一投票中，别的场景里每轮三选一直接定掉。
  */
 
 import { nextDeadline, type Emitted, type Event, type State } from '../engine/index.ts';
@@ -9,7 +12,7 @@ import { dispatch, newDoc, setRoster, type RoomDoc, type Roster } from '../room/
 import type { DispatchResult, Host, HostEvent, NetInfo } from '../transport/host.ts';
 import type { Boot } from './app.tsx';
 import type { RemoteCreds } from './util.ts';
-import { apply } from '../engine/index.ts';
+import { apply, DEFAULT_EVENTS, EVENT_CARDS, type EventCard } from '../engine/index.ts';
 
 class MemoryHost implements Host {
   readonly mode: 'local' | 'remote';
@@ -95,13 +98,22 @@ const NAMES = ['周屿', '陈默', '苏青', '高远', '沈溪', '方舟', '何�
 export function demoBoot(scene: string, q: URLSearchParams): Boot {
   const judges = Math.min(9, Math.max(3, Number(q.get('judges')) || 7));
   const t0 = Date.now() - 10 * 60_000;
-  const made = newDoc({ params: { judgeCount: judges }, topicsText: TOPICS, seed: 20261129, now: t0, id: 'demo' });
+  const tp = q.has('tp');
+  const made = newDoc({
+    params: { judgeCount: judges, ...(tp ? { topicLikes: true, topicPick: true, topicSubmit: true } : {}) },
+    topicsText: TOPICS,
+    seed: 20261129,
+    now: t0,
+    id: 'demo',
+  });
   if (!made.ok) throw new Error(made.message);
   let doc = made.doc;
   let t = t0;
   const go = (ev: Event, dt = 0) => {
     t += dt;
     doc = dispatch(doc, ev, t).doc;
+    // 观众选题：除了 draw 场景，三选一一开就定掉（不然开不了题）
+    if (tp && scene !== 'draw' && doc.state.pick && !doc.state.pick.winner) doc = dispatch(doc, { type: 'pickTopic', tally: {} }, t).doc;
   };
   let vid = 0;
   const vote = (seat: number, dt = 0) => go({ type: 'proxyVote', seat, voteId: `d${++vid}` }, dt);
@@ -146,6 +158,16 @@ export function demoBoot(scene: string, q: URLSearchParams): Boot {
       }
     }
   }
+  // 随机事件（方案第 12.2 节）：&ev=<卡>（或 &ev=on 只开不出）&evAgo=<毫秒>：这张卡在 evAgo 毫秒以前出的
+  const ev = q.get('ev');
+  if (ev) {
+    const st = doc.state;
+    doc = { ...doc, state: { ...st, params: { ...st.params, events: { ...DEFAULT_EVENTS, on: true, cards: [...EVENT_CARDS] } } } };
+    if (ev !== 'on') {
+      go({ type: 'triggerEvent', card: ev as EventCard });
+      go({ type: 'tick' }, Number(q.get('evAgo')) || 0);
+    }
+  }
   // 把整份时间轴平移到「现在」，计时从现在接着走
   const shift = now - t;
   doc = {
@@ -171,6 +193,7 @@ export function demoBoot(scene: string, q: URLSearchParams): Boot {
       colo: 'HKG',
       seats: Array.from({ length: judges }, (_, i) => ({ seat: i + 1, bound: i < judges - 1, online: i < judges - 2 })),
       restored: false,
+      ...(tp ? tpNet(doc.state, now) : {}),
     };
     creds = {
       roomId: 'K7Q2',
@@ -182,4 +205,39 @@ export function demoBoot(scene: string, q: URLSearchParams): Boot {
   }
   const host = new MemoryHost(doc, net);
   return { host, creds, view: { k: 'room' }, notice: q.has('restored') ? '已从存盘恢复，处于暂停（spec §11）。确认双方时间和票数无误后按 P 继续。' : null };
+}
+
+/** &tp：观众选题的服务器实况（投稿、赞数、三选一的票数），截图用 */
+function tpNet(s: State, now: number): Pick<NetInfo, 'aud' | 'likes' | 'subs'> {
+  const pk = s.pick && !s.pick.winner ? s.pick : null;
+  const votes = [11, 6, 9];
+  const likes: Record<string, number> = {};
+  [17, 12, 9, 5, 3, 1].forEach((n, i) => {
+    const t = s.pool[i * 2];
+    if (t) likes[t.id] = n;
+  });
+  return {
+    aud: {
+      key: 'Q7M2XK',
+      win: 'ready',
+      seq: s.topicSeq ?? 0,
+      ready: 0,
+      voters: 0,
+      awarded: 0,
+      counted: 0,
+      on: null,
+      needs: [],
+      online: 38,
+      feat: { judge: false, likes: true, pick: true, submit: true },
+      pick: pk ? { round: pk.round, counts: Object.fromEntries(pk.cands.map((t, i) => [t.id, votes[i] ?? 0])), voters: 26 } : null,
+      pending: 2,
+    },
+    likes,
+    subs: [
+      { sid: 7, text: '食堂该不该取消辣菜窗口', pro: '该', con: '不该', status: 'pending', t: now - 95_000 },
+      { sid: 9, text: '班级群该不该禁止发表情包', pro: '', con: '', status: 'pending', t: now - 31_000 },
+      { sid: 5, text: '宿舍该不该统一熄灯', pro: '该', con: '不该', status: 'approved', t: now - 300_000, topic: 'u1' },
+      { sid: 3, text: '这题不好好好好', pro: '', con: '', status: 'rejected', t: now - 420_000 },
+    ],
+  };
 }

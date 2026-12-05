@@ -13,6 +13,7 @@ import {
   isDown,
   isLowTime,
   other,
+  stanceSwapped,
   type Side,
   type State,
 } from '../engine/index.ts';
@@ -445,7 +446,9 @@ export class Renderer {
     const voting = v.phase === 'PLAY' || v.phase === 'BONUS';
     const grace = inGrace(v);
     const stance = v.topic ? f.m.stances[v.topic.id] : undefined;
-    const sText = stance ? stance[side === 'pro' ? 0 : 1] : '';
+    // 随机事件「立场互换」：立场牌对调；这道题没有立场字时写「反方立场 / 正方立场」
+    const swapped = stanceSwapped(v);
+    const sText = stance ? stance[(side === 'pro') !== swapped ? 0 : 1] : swapped ? (side === 'pro' ? '反方立场' : '正方立场') : '';
     const showStance = !!sText && (v.phase === 'DRAW' || voting || v.phase === 'CLEARED');
     const key = grace ? 'grace' : showStance ? 'stance:' + sText : 'photo';
 
@@ -477,6 +480,8 @@ export class Renderer {
         const n = Math.max(1, [...t].length);
         I.pOff.textContent = t;
         I.pOff.style.fontSize = Math.min(92, Math.floor(208 / n) - 6) + 'px';
+        const crew = I.plq.querySelector('.crew');
+        if (crew) crew.textContent = swapped ? '立场互换 · SWAPPED' : side === 'pro' ? 'CREW A' : 'CREW B';
       }
     }
 

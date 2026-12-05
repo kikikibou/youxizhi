@@ -461,13 +461,560 @@ body {
   opacity: 0.6;
 }
 
+/* ================================================================ 观众选题（方案第 12.1 节）：分页、三选一、题库点赞、投稿 */
+
+/* 「观众题」小贴纸：白底黑字（和大屏的观众题标签一样） */
+.au-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: #f3f6f8;
+  box-shadow: 0 0 0 1px rgba(24, 32, 38, 0.28);
+  color: var(--ink);
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  line-height: 1;
+}
+.au-tag[hidden] {
+  display: none;
+}
+.au-topic .gls {
+  position: relative;
+}
+.au-topic-tag {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  box-shadow: none;
+}
+
+/* 分页键：一排坐在凹槽里的键帽，选中的那一页键帽按下去、亮白光 */
+.au-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #c9cfd3, #dadfe2);
+  box-shadow: var(--well);
+}
+.au-tabs[hidden] {
+  display: none;
+}
+.au-tab {
+  flex: 1;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.au-tab[hidden] {
+  display: none;
+}
+.au-tab .cap {
+  min-height: 44px;
+  gap: 8px;
+}
+.au-tab .lg {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+.au-tab .lg small {
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 9.5px;
+  letter-spacing: 0.2em;
+}
+.au-tab .dot:not([class*='dot-']) {
+  visibility: hidden;
+}
+.au-tab.is-sel .cap {
+  transform: translateY(2px);
+  background: linear-gradient(180deg, #fff, #f2f6f8);
+  box-shadow: inset 0 1px 0 #fff, 0 0.5px 1px rgba(24, 32, 38, 0.3), 0 0 0 1px rgba(150, 186, 216, 0.75), 0 0 9px 1px rgba(140, 182, 220, 0.6);
+}
+
+/* 每一页只露自己的几块 */
+.au[data-tab='judge'] .au-sec-topics,
+.au[data-tab='judge'] .au-sec-submit,
+.au[data-tab='topics'] .au-sec-judge,
+.au[data-tab='topics'] .au-sec-submit,
+.au[data-tab='submit'] .au-sec-judge,
+.au[data-tab='submit'] .au-sec-topics {
+  display: none;
+}
+.au [hidden] {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------------- 三选一 */
+
+.au-pk {
+  padding: 14px 14px 20px;
+}
+.au-pk-hd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.au-pk-hd .eng {
+  flex: 1;
+}
+.au-pk-lamp {
+  margin: 4px 2px;
+}
+.au-pk-clock {
+  margin: 4px 4px 4px 6px;
+  padding: 3px;
+  border-radius: 5px;
+}
+.au-pk-clock .gls {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 3px 8px;
+}
+.au-pk-sec {
+  min-width: 2ch;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 24px;
+  line-height: 1;
+  text-align: right;
+  color: var(--digit);
+  font-variant-numeric: tabular-nums;
+}
+.au-pk-u {
+  font-size: 11px;
+  color: var(--standby);
+}
+.au-pk-clock.is-low .au-pk-sec {
+  color: #ff5446;
+}
+/* 倒计时条：琥珀（「注意」），最后 5 秒转红；只缩 transform */
+.au-pk-g {
+  position: relative;
+  height: 8px;
+  margin: 10px 2px 2px;
+  border-radius: 2px;
+  background: #121619;
+  box-shadow: 0 0 0 1px #9aa3a9, 0 0 0 3px #e2e6e8, 0 0 0 4px #bcc3c8;
+  overflow: hidden;
+}
+.au-pk-g-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #ffd28e, #ffaa2e);
+  transform-origin: 0 50%;
+  transition: transform 0.25s linear;
+}
+.au-pk-g.is-low .au-pk-g-fill {
+  background: linear-gradient(180deg, #ff9184, #ff4a3d);
+}
+.au-pk:not(.is-open) .au-pk-g {
+  opacity: 0.45;
+}
+.au-pk-sub {
+  margin: 12px 0 10px;
+  min-height: 2.9em;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--engrave);
+}
+.au-pk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* 一张备选卡 = 一个大键帽：左边编号牌，中间题目和票数条，右边票数和灯 */
+.au-pk-c {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 10px 11px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fff 0, #f8f9fa 42%, #ebeef0 100%);
+  box-shadow: var(--capshadow), 0 0 0 4px #d3d8db;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.08s, box-shadow 0.15s, opacity 0.3s;
+}
+.au-pk-c:active:not(:disabled) {
+  transform: translateY(2px);
+}
+.au-pk-c:disabled {
+  cursor: default;
+}
+.au-pk-c-k {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--pnl);
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 15px;
+}
+.au-pk-c-b {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.au-pk-c-t {
+  font-family: var(--sys);
+  font-weight: 600;
+  font-size: 15.5px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+.au-pk-c-m {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+}
+.au-pk-c-m:has(.au-pk-c-st:empty):has(.au-tag[hidden]) {
+  display: none;
+}
+.au-pk-c-st {
+  font-size: 12px;
+  color: var(--lbl);
+}
+.au-pk-c-bar {
+  position: relative;
+  height: 7px;
+  border-radius: 2px;
+  background: #dfe3e6;
+  box-shadow: inset 0 1px 1px rgba(24, 32, 38, 0.2);
+  overflow: hidden;
+}
+.au-pk-c-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #a9cbff, #4d8cfa);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  transition: transform 0.35s ease-out;
+}
+.au-pk-c-sd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 46px;
+}
+.au-pk-c-n {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ink);
+}
+.au-pk-c-lamp {
+  margin: 4px 0 0;
+  height: 18px;
+  padding: 0 6px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+}
+/* 自己投的那张：键帽透出蓝光（投票 = 蓝） */
+.au-pk-c.is-mine {
+  background: linear-gradient(180deg, #e3eeff 0, #d2e3ff 100%);
+  box-shadow: var(--capshadow), 0 0 0 2px var(--blue), 0 0 0 4px #d3d8db, 0 0 14px 2px rgba(77, 140, 250, 0.45);
+}
+.au-pk-c.is-mine .au-pk-c-k {
+  background: var(--blue);
+  color: var(--blue-ink);
+}
+/* 当选：白光；没选上的暗下去 */
+.au-pk-c.is-win {
+  box-shadow: var(--capshadow), 0 0 0 2px rgba(150, 186, 216, 0.9), 0 0 0 4px #d3d8db, 0 0 16px 3px rgba(140, 182, 220, 0.8);
+}
+.au-pk-c.is-lose {
+  opacity: 0.45;
+}
+.au-pk.pop {
+  animation: au-pk-pop 0.45s ease-out;
+}
+@keyframes au-pk-pop {
+  0% {
+    box-shadow: 0 0 0 0 rgba(77, 140, 250, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 18px rgba(77, 140, 250, 0);
+  }
+}
+
+/* ---------------------------------------------------------------- 题库点赞 */
+
+.au-lk {
+  padding: 14px 12px 10px;
+}
+.au-lk-left {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--lbl);
+  white-space: nowrap;
+}
+.au-lk-left b {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 20px;
+  color: var(--ink);
+  margin-right: 2px;
+}
+.au-lk-note {
+  margin: 4px 2px 8px;
+}
+.au-lk .au-msg {
+  margin: 0 2px 8px;
+}
+.au-lk-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.au-lk-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  border-top: 1px solid rgba(24, 32, 38, 0.1);
+}
+.au-lk-row:first-child {
+  border-top: 0;
+}
+.au-lk-tx {
+  flex: 1;
+  min-width: 0;
+}
+.au-lk-t {
+  margin: 0;
+  font-family: var(--sys);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+.au-lk-m {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 4px 0 0;
+}
+.au-lk-m:has(.au-lk-st:empty):has(.au-tag[hidden]):has(.au-top[hidden]) {
+  display: none;
+}
+.au-lk-st {
+  font-size: 12px;
+  color: var(--lbl);
+}
+/* 前三名：黑底编号标签（和面板上的编号标签同一种） */
+.au-top {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--pnl);
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  line-height: 1;
+}
+.au-lk-b {
+  flex: none;
+}
+.au-lk-b .cap {
+  min-width: 82px;
+  min-height: 40px;
+  gap: 6px;
+  padding: 4px 10px;
+}
+.au-lk-bt {
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+}
+.au-lk-n {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 15px;
+  min-width: 1.6ch;
+  text-align: right;
+}
+/* 点满了：别的「赞」键灰着（还能按，按了提示先取消一道） */
+.au-lk-b.is-full .cap {
+  color: #98a1a7;
+}
+.au-lk-row.is-on .au-lk-t {
+  color: #0d1013;
+}
+.au-lk-b.pop .cap {
+  animation: au-lk-pop 0.4s ease-out;
+}
+@keyframes au-lk-pop {
+  0% {
+    box-shadow: var(--capshadow), 0 0 0 0 rgba(140, 182, 220, 0.8);
+  }
+  100% {
+    box-shadow: var(--capshadow), 0 0 0 12px rgba(140, 182, 220, 0);
+  }
+}
+.au-lk-empty {
+  margin: 6px 2px;
+  font-size: 13px;
+  color: var(--lbl);
+}
+
+/* ---------------------------------------------------------------- 投稿 */
+
+.au-sb {
+  padding: 14px 14px 12px;
+}
+.au-sb-note {
+  margin: 4px 0 10px;
+}
+.au-sb-f {
+  position: relative;
+  display: block;
+}
+.au-sb-t.inp {
+  height: auto;
+  min-height: 64px;
+  padding: 8px 10px 20px;
+  font-size: 15px;
+  line-height: 1.5;
+  resize: none;
+}
+.au-sb-cnt {
+  position: absolute;
+  right: 8px;
+  bottom: 5px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--lbl);
+}
+.au-sb-cnt.is-over {
+  color: #d23b2c;
+}
+.au-sb-st {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.au-sb-s {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.au-sb-sl {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--engrave);
+}
+.au-sb-s .inp {
+  height: 36px;
+  font-size: 14px;
+}
+.au-sb-go .cap {
+  min-height: 48px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+}
+.au-sb .au-msg.is-ok {
+  color: #13814d;
+}
+.au-sb-mh {
+  margin: 14px 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--lbl);
+}
+.au-sb-mine {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.au-sb-i {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 6px 6px 2px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(24, 32, 38, 0.1);
+}
+.au-sb-i .lamp {
+  flex: none;
+  min-width: 78px;
+  height: 20px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.au-sb-it {
+  min-width: 0;
+  padding-top: 3px;
+}
+.au-sb-itt {
+  margin: 0;
+  font-family: var(--sys);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.au-sb-its {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--lbl);
+}
+.au-sb-i.is-rejected .au-sb-itt {
+  color: #98a1a7;
+}
+.au-sb.pop {
+  animation: au-pk-pop 0.45s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .au-cv,
   .au-cap,
   .au-g-fill {
     transition: none;
   }
-  .au.pop .au-sw {
+  .au.pop .au-sw,
+  .au-pk.pop,
+  .au-sb.pop,
+  .au-lk-b.pop .cap {
     animation: none;
+  }
+  .au-pk-g-fill,
+  .au-pk-c,
+  .au-pk-c-fill {
+    transition: none;
   }
 }

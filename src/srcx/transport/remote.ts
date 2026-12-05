@@ -16,14 +16,14 @@ import type { DispatchResult, Feed, Host, HostEvent, NetInfo } from './host.ts';
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
 
 /**
- * API 地址：?api= 可以指定；本机开发连 127.0.0.1:8790（wrangler dev）；
+ * API 地址：?api= 可以指定；本机开发连 127.0.0.1:18790（wrangler dev）；
  * 页面本身就在房间服务器的域名上时（测试链接）用同源；其他情况（正式站）连 srcx.yxzzxy.com。
  */
 export function apiBase(): string {
   const q = params.get('api');
   if (q) return q.replace(/\/$/, '');
   const h = location.hostname;
-  if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]') return 'http://127.0.0.1:8790';
+  if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]') return 'http://127.0.0.1:18790';
   if (h.startsWith('srcx.')) return location.origin;
   return 'https://srcx.yxzzxy.com';
 }
@@ -374,6 +374,11 @@ export class RemoteHost implements Host {
     return this.conn.request((id) => ({ t: 'resetSeat', id, seat }));
   }
 
+  /** 审一条观众投稿（方案第 12.1 节）：approve 进题库；next 进题库并且下一题用它；reject 不通过 */
+  moderate(sid: number, act: 'approve' | 'next' | 'reject'): Promise<DispatchResult> {
+    return this.conn.request((id) => ({ t: 'sub', id, sid, act }));
+  }
+
   dispose() {
     this.conn.close();
     this.listeners.clear();
@@ -416,6 +421,14 @@ export class RemoteHost implements Host {
         break;
       case 'aud':
         this.net = { ...this.net, aud: m.live };
+        this.emit([]);
+        break;
+      case 'likes':
+        this.net = { ...this.net, likes: m.likes };
+        this.emit([]);
+        break;
+      case 'subs':
+        this.net = { ...this.net, subs: m.items };
         this.emit([]);
         break;
       case 'bye':

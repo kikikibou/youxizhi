@@ -47,6 +47,120 @@ export interface Params {
   audienceMinReady: number;
   /** 观众票算在哪里：both = 和评委票一样；fuse = 只续引信（奖励时间）；cross = 只帮过线（闯关阶段，含读秒） */
   audienceScope: AudienceScope;
+  /** 观众选题（站主 2026-12-03，方案第 12.1 节）：题库点赞，抽题按赞加权。只在联网房间里能开 */
+  topicLikes: boolean;
+  /** 每位观众同时最多点几道题（1–10） */
+  likesPerPerson: number;
+  /** 热门加成上限 k：权重 = 1 + (k − 1) × 这道的赞 ÷ 最多的赞 */
+  likeBoost: number;
+  /** 限时三选一（试验）：每次抽题先抽几道备选，观众限时投票 */
+  topicPick: boolean;
+  /** 三选一的倒计时（秒，5–60；跳题以后减半） */
+  pickSeconds: number;
+  /** 观众投稿：观众写题目，主持人审过才进题库 */
+  topicSubmit: boolean;
+  /** 每位观众每场最多投几条稿 */
+  submitsPerPerson: number;
+  /** 随机事件（站主 2026-12-03，方案第 12.2 节）。旧房间的参数里可能没有，按「没开」处理 */
+  events: EventParams;
+}
+
+/* ------------------------------------------------------------------ 随机事件（方案第 12.2 节） */
+
+/**
+ * 事件卡。危机：swap 立场互换、lock 发言锁定、raise 门槛上调、melee 短兵相接、platinum 白金时刻；
+ * 机遇：refill 评委回满、double 双倍票、aid 急救包、lower 门槛下调、freeze 引信冻结（奖励时间，只在主持人按 E 时）；挑战：challenge 限时挑战。
+ */
+export type EventCard = 'swap' | 'lock' | 'raise' | 'melee' | 'platinum' | 'refill' | 'double' | 'aid' | 'lower' | 'challenge' | 'freeze';
+
+/** 随机事件的参数（秒数、票数都是默认值，建房时可改） */
+export interface EventParams {
+  /** 总开关 */
+  on: boolean;
+  /** 每道题来不来的概率（0–1） */
+  chance: number;
+  /** 自动事件在本题累计发言 after–before 秒之间的随机时刻来 */
+  after: number;
+  before: number;
+  /** 启用的卡 */
+  cards: EventCard[];
+  /** 发言锁定：事件之后再拿几票解锁；被锁的一方至少还剩几秒才抽得到 */
+  lockVotes: number;
+  lockMinSeconds: number;
+  /** 短兵相接：每次发言前几秒正常计时 */
+  meleeSeconds: number;
+  /** 白金时刻：窗口几秒；同一位评委两票至少隔几秒 */
+  platWindow: number;
+  platGap: number;
+  /** 双倍票：持续几秒发言 */
+  doubleSeconds: number;
+  /** 限时挑战：几秒发言里拿几票；成功过线 −delta，失败 +delta */
+  challengeSeconds: number;
+  challengeVotes: number;
+  challengeDelta: number;
+  /** 急救包：加几秒；少的一方低于几秒才抽得到 */
+  aidSeconds: number;
+  aidBelow: number;
+  /** 门槛下调：过线减几票 */
+  lowerDelta: number;
+  /** 引信冻结：持续几秒发言 */
+  freezeSeconds: number;
+}
+
+/** 一张事件结束的原因 */
+export type EventEnd = 'expired' | 'unlocked' | 'down' | 'success' | 'fail' | 'crossed' | 'applied' | 'undone' | 'cancelled' | 'over';
+
+/** 本题的事件状态（开了随机事件的房间，开始本题时建） */
+export interface TopicEvents {
+  /** 第几道开始的题（State.topicSeq） */
+  seq: number;
+  /** 本题累计发言时间（毫秒；暂停和事件停表时不算） */
+  spoken: number;
+  /** 自动事件到点的发言时间；null = 本题不来（没抽中、已经来过、或者过线了） */
+  due: number | null;
+  /** 本题被事件改过的过线票数；null = 没改 */
+  thr: number | null;
+  /** 最近一张事件 */
+  cur: LiveEvent | null;
+}
+
+export interface LiveEvent {
+  /** 揭晓时抽到的卡；警报还在响时是 null */
+  card: EventCard | null;
+  /** 主持人按 E 来的 */
+  manual: boolean;
+  /** 指定的卡（演示、测试用；主控台不发） */
+  want?: EventCard;
+  /** 警报开始时抽好的随机数（0–1），揭晓时用它抽卡：各端本机推进时抽出同一张 */
+  roll: number;
+  /** 警报 + 揭晓的停表还剩多少毫秒（8 秒；> 6 秒 = 警报中） */
+  hold: number;
+  /** 正在停表（警报 + 揭晓）。取消、撤销、本题结束时立刻停 */
+  frozen: boolean;
+  /** 效果已经生效（揭晓了） */
+  applied: boolean;
+  /** 揭晓时的累计发言时间：「接下来 x 秒发言」从这里算 */
+  from: number;
+  /** 持续到累计发言多少毫秒（双倍票、限时挑战、引信冻结）；null = 不按时间结束 */
+  until: number | null;
+  /** 结束了（解除）；还在生效是 null */
+  end: EventEnd | null;
+  /** 发言锁定：被锁的一方；急救包：加时间的一方 */
+  side?: Side;
+  /** 发言锁定、限时挑战：事件之后拿到几票 / 要几票 */
+  got?: number;
+  need?: number;
+  /** 改过线的卡：改之前的 TopicEvents.thr（撤销用） */
+  prevThr?: number | null;
+  /** 短兵相接：这一次发言是哪一方、已经说了多久（毫秒）、是不是已经双倍 */
+  turn?: { side: Side | null; ms: number; fast: boolean };
+  /** 白金时刻：窗口里的票（发言时间、座位）、每位评委上一票的时刻、每位评委没扣票的票数（减票时不退）、过线要几票 */
+  plat?: { votes: { t: number; seat: number | null }[]; last: Record<string, number>; free: Record<string, number>; need: number };
+  /** 双倍票：多算的那一张记在谁名下、在哪个阶段（减票、撤销用） */
+  extra?: { seat: number | null; phase: 'PLAY' | 'BONUS' }[];
+  /** 评委回满：每个座位回了几票（下标 = 座位号 − 1）；急救包：加了多少毫秒 */
+  adds?: number[];
+  add?: number;
 }
 
 export type AudienceScope = 'both' | 'fuse' | 'cross';
@@ -76,6 +190,33 @@ export interface Topic {
   speechForm: 'alternate' | 'duel';
   /** 主控手动输入的题 */
   manual?: boolean;
+  /** 观众投稿、主持人审过加进来的题（大屏标「观众题」） */
+  audience?: boolean;
+}
+
+/** 观众点赞：题号 → 赞数（服务器数，抽题时填进事件） */
+export type Likes = Record<string, number>;
+
+/** 限时三选一的一轮（方案第 12.1 节）。备选还留在题库里，选中的那道才算用过 */
+export interface TopicPick {
+  /** 第几轮（State.pickSeq）：服务器按它记观众这一轮投给了哪道 */
+  round: number;
+  /** 备选（2–3 道） */
+  cands: Topic[];
+  /** 这一轮一共几秒（跳题以后减半） */
+  secs: number;
+  /** 还剩多少毫秒（暂停时不走） */
+  left: number;
+  /** 投票截止了（到点或主持人提前截止） */
+  closed: boolean;
+  /** 选出来的题号；还没定是 null */
+  winner: string | null;
+  /** 每道备选的票数，和 cands 同序；定了以后才有 */
+  tally: number[] | null;
+  /** 怎么定的：votes 票最多；tie 平票的几道里抽；random 没人投，在备选里按权重抽 */
+  how: 'votes' | 'tie' | 'random' | null;
+  /** 滚轮在哪几道里转（votes：只有当选的那道；tie：平票的几道；random：全部备选） */
+  among: string[] | null;
 }
 
 export interface SideState {
@@ -105,7 +246,9 @@ export type UndoEntry =
   /** cast：减票之后那位评委累计投出的票数。撤销时多了，说明退回的票又投出去了 → 拒绝（方案第 6 节第 6 条） */
   | { kind: 'reduceVote'; seat: number | null; cast?: number }
   | { kind: 'setRemaining'; side: Side; delta: number }
-  | { kind: 'redraw' | 'setTopic'; previous: Topic | null };
+  | { kind: 'redraw' | 'setTopic'; previous: Topic | null; pick?: TopicPick | null }
+  /** 随机事件揭晓（方案第 12.2 节）：撤销恢复它改过的字段，不倒流时间。seq = 哪一道题 */
+  | { kind: 'event'; seq: number };
 
 /** 跳题和强制过关撤销时要恢复的字段。时间（双方 remaining）不在里面：撤销不倒流时间。 */
 export interface TopicSnapshot {
@@ -120,6 +263,7 @@ export interface TopicSnapshot {
   judges: JudgeState[];
   skipsLeft: { pro: number; con: number };
   aud?: AudienceTopic | null;
+  ev?: TopicEvents | null;
 }
 
 export interface ClearInfo {
@@ -174,6 +318,21 @@ export interface State {
   /** 这道题的观众票；没开观众模式、或者还没开始本题时是 null */
   aud: AudienceTopic | null;
 
+  /** 观众选题（方案第 12.1 节）。旧房间的状态里可能没有这几项 */
+  /** 限时三选一：这一轮的备选（只在 DRAW 里有） */
+  pick?: TopicPick | null;
+  /** 开过几轮三选一（只增不减） */
+  pickSeq?: number;
+  /** 「下一题用它」：下一次抽题直接用这道（题号） */
+  forceNext?: string | null;
+  /** 观众投稿进题库的编号 */
+  addSeq?: number;
+
+  /** 随机事件（方案第 12.2 节）：本题的事件；没开随机事件、或者不在题里时是 null。旧房间的状态里可能没有 */
+  ev?: TopicEvents | null;
+  /** 最近一道来过事件的题（topicSeq）：下一道题不自动来 */
+  evLastSeq?: number;
+
   /** 见过的 voteId（§6.1：同一个 voteId 只计一次） */
   seenVotes: Record<string, true>;
   undo: UndoEntry | null;
@@ -183,10 +342,11 @@ export interface State {
 
 export type Event =
   | { type: 'tick' }
-  | { type: 'startMatch' }
+  /** likes：观众点赞（开了题库点赞时由服务器填，主控台发来的不算；抽题按赞加权，方案第 12.1 节） */
+  | { type: 'startMatch'; likes?: Likes }
   /** audienceReady：准备投票的观众人数（联网房间由服务器填，主控台发来的值不算） */
   | { type: 'startTopic'; audienceReady?: number }
-  | { type: 'next' }
+  | { type: 'next'; likes?: Likes }
   | { type: 'setSpeaker'; speaker: Speaker }
   | { type: 'pause' }
   | { type: 'resume' }
@@ -198,14 +358,21 @@ export type Event =
   | { type: 'reduceVote'; seat: number | null }
   | { type: 'setRemaining'; side: Side; ms: number }
   | { type: 'forceClear' }
-  | { type: 'skip'; side: Side }
-  | { type: 'redraw' }
+  | { type: 'skip'; side: Side; likes?: Likes }
+  | { type: 'redraw'; likes?: Likes }
+  /** 三选一截止并定题：tally = 每道备选的票数（服务器数，主控台发来的不算） */
+  | { type: 'pickTopic'; tally?: Record<string, number>; likes?: Likes }
+  /** 观众投稿审过了：进题库（任何阶段都行）；next = 下一题用它（抽题阶段就直接换上）。stance 由房间文档记，引擎不管 */
+  | { type: 'addTopic'; text: string; audience?: boolean; next?: boolean; stance?: [string, string] }
   | { type: 'setTopic'; text: string }
   | { type: 'setJudgeCount'; judgeCount: number }
   | { type: 'setParams'; params: Partial<Params> }
   | { type: 'setPool'; topics: string[] }
   | { type: 'setOnline'; seat: number; online: boolean }
-  | { type: 'undo' };
+  | { type: 'undo' }
+  /** 随机事件（方案第 12.2 节）：主持人按 E 立刻来一张（card 只给演示和测试用）；警报响着时 Esc 取消 */
+  | { type: 'triggerEvent'; card?: EventCard }
+  | { type: 'cancelEvent' };
 
 /* ------------------------------------------------------------------ 引擎发出的事件（写日志、驱动动效） */
 

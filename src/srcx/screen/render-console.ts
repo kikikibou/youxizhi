@@ -2,7 +2,8 @@
  * 每帧画操作台的其余部分：告警板、中控条、票数条 / 引信、一票的光路、交输光导、评委、辩题屏、关卡窗。
  */
 
-import { inGrace, lastCellWarning, other, type Side } from '../engine/index.ts';
+import { ALARM_MS, holding, inGrace, lastCellWarning, other, type Side } from '../engine/index.ts';
+import { evAlarmAt } from './events.ts';
 import { votePath } from './build.ts';
 import {
   AFT,
@@ -79,6 +80,9 @@ export function renderConsole(R: Renderer, f: Frame) {
     mwL = mx2(mwL, a < 0.3 ? [ignite(a, first ? 1.4 : 1.15, first ? 0.05 : 0), igWarm(a)] : aftArr(a - 0.3));
   }
   mwL = mx2(mwL, R.sw2('lost').set(phase === 'LOST', now, hintOf(idx.lostAt)).lv(now, 1.45, 0.1));
+  // 随机事件的警报（方案第 12.2 节）：跟着警灯一秒闪四下
+  const evAl = evAlarmAt(v, now);
+  if (evAl !== null) mwL = mx2(mwL, flash(evAl, evAl + ALARM_MS, now, 0.25, 0.14));
   setSeg(ui.mw.s[0], mwL);
 
   // CAUTION：最后一格时和那一格同步闪（用已烧时间当时钟，暂停时定住）
@@ -94,7 +98,9 @@ export function renderConsole(R: Renderer, f: Frame) {
   setSeg(ui.mc.s[0], mcL);
 
   // HOLD 暂停：亮着，不闪
-  setSeg(ui.hold.s[0], R.sw2('hold').set(v.paused, now, hintOf(v.paused ? idx.pauseAt : idx.resumeAt)).lv(now));
+  // 随机事件的警报 + 揭晓（8 秒全场停表）也亮
+  const evHold = holding(v);
+  setSeg(ui.hold.s[0], R.sw2('hold').set(v.paused || evHold, now, v.paused ? hintOf(idx.pauseAt) : evHold ? undefined : hintOf(idx.resumeAt)).lv(now));
 
   // LAMP TEST 拨杆
   let dir = 0;
@@ -497,6 +503,8 @@ function topicTarget(f: Frame): [string, string, number] {
       if (fin(idx.skipAt) && idx.skipAt >= idx.drawAt - 1 && now < idx.skipAt + 1500) {
         return [`${idx.skipSide === 'con' ? '反方' : '正方'}跳题`, '换一道题', idx.skipAt];
       }
+      // 观众三选一进行中（方案第 12.1 节）：备选在票数板上（topicvote.ts），这里说一声；定了以后照常滚到新题
+      if (v.pick && !v.pick.winner) return ['观众正在选题', v.paused ? '暂停中' : v.pick.closed ? '统计中' : '三选一 · 扫码投票', NaN];
       if (!v.topic) return ['题库已抽空', '等主控台输入一道题', idx.drawAt];
       return [t, v.paused ? '暂停中' : `第 ${v.clearedCount + 1} 关 · 准备开始`, fin(idx.skipAt) && idx.skipAt >= idx.drawAt - 1 ? idx.skipAt + 1500 : idx.drawAt];
     case 'PLAY':

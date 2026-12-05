@@ -112,6 +112,11 @@ export function dispatch(doc: RoomDoc, event: Event | { type: 'setPoolText'; tex
     ev = event;
   }
   const result = apply(doc.state, ev, now);
+  // 观众投稿带的立场字（方案第 12.1 节）：引擎给新题编了号，立场字按这个号记
+  if (result.ok && ev.type === 'addTopic' && ev.stance && (ev.stance[0] || ev.stance[1])) {
+    const added = result.emitted.find((x) => x.type === 'topicAdded');
+    if (added) stances = { ...stances, [String(added.topicId)]: [ev.stance[0] ?? '', ev.stance[1] ?? ''] };
+  }
   const next: RoomDoc = { ...doc, state: result.state, log: doc.log.slice(), stances: result.ok ? stances : doc.stances };
   if (ev.type !== 'tick') {
     appendLog(next, now, 'intent', { event: ev, ok: result.ok, ...(result.ok ? {} : { reason: result.reason }) });

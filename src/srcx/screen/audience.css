@@ -225,6 +225,10 @@
 .aq-box.is-off .aq-num {
   color: #98a1a7;
 }
+/* 只开了观众选题：没有观众票，不要刻度槽 */
+.aq-box.aq-tp .aq-g {
+  visibility: hidden;
+}
 
 /* ---- 票数板上的二维码牌（入场、抽题） ---- */
 .aq-card {

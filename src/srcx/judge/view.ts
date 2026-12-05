@@ -7,10 +7,17 @@
 import {
   clockText,
   currentThreshold,
+  doubleOn,
+  eventParams,
+  eventView,
   fuseRemaining,
   graceRemaining,
   inGrace,
   lastCellWarning,
+  platinumOn,
+  platinumWait,
+  stanceSwapped,
+  type EventView,
   type JudgeState,
   type Phase,
   type Speaker,
@@ -78,6 +85,16 @@ export interface Model {
   hint: string | null;
   /** 大按键上的字 */
   legend: string;
+  /** 随机事件（方案第 12.2 节）：警报 / 揭晓 / 生效中的那一张；解除了是 null */
+  event: EventView | null;
+  /** 白金时刻：票不限量；wait = 自己下一票还要等多少毫秒（两票之间隔 gap 毫秒） */
+  platinum: boolean;
+  wait: number;
+  gap: number;
+  /** 双倍票生效中 */
+  double: boolean;
+  /** 立场互换中：正方说反方的立场 */
+  swapped: boolean;
 }
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -174,18 +191,29 @@ export function model(live: State, seat: number, link: Link): Model {
   else if (s.phase === 'WON') why = '挑战成功，比赛结束。辛苦了';
   else if (s.phase === 'LOST') why = '挑战失败，比赛结束。辛苦了';
   else if (full) why = `引信已满（${p.maxCells} 格），这一题不能再投了`;
-  else if (me.votes <= 0) {
+  else if (me.votes <= 0 && !platinumOn(s)) {
     if (s.phase === 'PLAY') why = `${p.maxVotes} 票都投出了。闯关阶段不回票，过线进入奖励时间以后才开始回票`;
     else if (s.paused) why = '票用完了。现在暂停着，回票也停着';
     else if (s.speaker === 'none') why = '票用完了。回票随发言时间走，现在没人发言，回票停着';
     else why = `票用完了。有人发言时每 ${p.rechargeSeconds} 秒回 1 票`;
   }
 
+  // 随机事件：白金时刻票不扣、两票隔几秒；双倍票一张算两张
+  const ev = eventView(s);
+  const evLive = ev && ev.stage !== 'ended' ? ev : null;
+  const plat = platinumOn(s); // 揭晓那一刻就生效（停表的 6 秒里也不扣票）
+  const gap = eventParams(p).platGap * 1000;
+  const wait = plat && me ? platinumWait(s, seat) : 0;
+  const dbl = doubleOn(s);
+
   let hint: string | null = null;
   if (!why) {
     if (grace !== null) hint = `读秒 ${grace} 秒：还差 ${Math.max(0, currentThreshold(s) - s.voteCount)} 票过线`;
     else if (lastCell) hint = `最后一格！投一票给引信续 ${p.cellSeconds} 秒`;
     else if (s.paused) hint = '已暂停：计时停着，仍然可以投票';
+    else if (evLive && evLive.stage !== 'on') hint = '随机事件揭晓中：全场停表，仍然可以投票';
+    else if (plat) hint = `白金时刻：票不限量，同一位评委两票之间隔 ${gap / 1000} 秒`;
+    else if (dbl) hint = s.phase === 'BONUS' ? `双倍票：每一票给引信续 ${p.cellSeconds * 2} 秒` : '双倍票：每一票算两张';
     else if (s.phase === 'BONUS') hint = `奖励时间：每一票给引信续 ${p.cellSeconds} 秒`;
     else hint = '听到好内容就投';
   }
@@ -207,13 +235,19 @@ export function model(live: State, seat: number, link: Link): Model {
     me,
     maxVotes: p.maxVotes,
     slots: slots(s, me),
-    allUsed: !!me && s.phase === 'PLAY' && me.votes <= 0,
+    allUsed: !!me && s.phase === 'PLAY' && me.votes <= 0 && !plat,
     bar: bar(s),
     lastCell,
     full,
-    can: !why,
+    can: !why && wait <= 0,
     why,
     hint,
     legend: full ? '已满' : '投票',
+    event: evLive,
+    platinum: plat,
+    wait,
+    gap,
+    double: dbl,
+    swapped: stanceSwapped(s),
   };
 }

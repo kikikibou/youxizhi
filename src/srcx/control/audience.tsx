@@ -42,6 +42,8 @@ export function AudienceCard({ ctl, s }: { ctl: Ctl; s: State }) {
   if (!net || !live) return null;
   const p = s.params;
   const link = audienceLink(net.roomId, live);
+  // 只开了观众选题、没开观众判决（方案第 12.1 节）：同一张卡，只讲选题
+  if (live.feat && !live.feat.judge) return <AudienceTopicsCard ctl={ctl} s={s} live={live} link={link} />;
   const copy = async () => {
     const ok = await copyText(link);
     ctl.msg(ok ? 'ok' : 'reject', ok ? '已复制观众链接：可以发到观众群里' : '复制失败：浏览器不允许，请手动选中复制');
@@ -78,6 +80,39 @@ export function AudienceCard({ ctl, s }: { ctl: Ctl; s: State }) {
   );
 }
 
+/** 只开了观众选题的观众卡：二维码、能做什么、连着几台 */
+function AudienceTopicsCard({ ctl, s, live, link }: { ctl: Ctl; s: State; live: AudienceLive; link: string }) {
+  const p = s.params;
+  const copy = async () => {
+    const ok = await copyText(link);
+    ctl.msg(ok ? 'ok' : 'reject', ok ? '已复制观众链接：可以发到观众群里' : '复制失败：浏览器不允许，请手动选中复制');
+  };
+  const can = [p.topicLikes ? `给题库里的题点赞（每人 ${p.likesPerPerson} 道）` : '', p.topicPick ? `抽题时三选一（${p.pickSeconds} 秒）` : '', p.topicSubmit ? `投稿（每人 ${p.submitsPerPerson} 条，审过才进题库）` : '']
+    .filter(Boolean)
+    .join('、');
+  return (
+    <Panel class="sp sp-aud" label={<Eng cn="观众选题" en="AUDIENCE" />}>
+      <div class="au-c">
+        <button type="button" class="st-qr au-c-qr" title="放大二维码" onClick={() => ctl.open({ k: 'audqr' })}>
+          <Qr text={link} />
+        </button>
+        <div class="au-c-b">
+          <p class="note">观众扫码进来（大屏在入场、抽题时也会显示这个二维码）：{can}。这场没开观众判决，观众不投闯关的票。</p>
+          <div class="au-c-k">
+            <Key size="s" onPress={copy}>
+              复制观众链接
+            </Key>
+            <span class="au-c-on">
+              <Dot tone={live.online ? 'green' : 'off'} />
+              连着的观众手机 <b>{live.online}</b>
+            </span>
+          </div>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
 /** 放大的观众二维码 */
 export function AudienceQr({ ctl }: { ctl: Ctl }) {
   const net = ctl.host.net;
@@ -96,7 +131,8 @@ export function AudienceQr({ ctl }: { ctl: Ctl }) {
 /** 比赛中评委那一排最右边：几张观众票亮了几张、准备 / 投了 */
 export function AudienceModule({ ctl, s }: { ctl: Ctl; s: State }) {
   const live = ctl.host.net?.aud;
-  if (!live) return null;
+  // 只开了观众选题（没开观众判决）：评委那一排不放观众模块
+  if (!live || (live.feat && !live.feat.judge)) return null;
   const p = s.params;
   const a = s.aud;
   const topic = s.phase === 'PLAY' || s.phase === 'BONUS';

@@ -12,6 +12,7 @@ import { apply, type State } from '../engine/index.ts';
 import type { JudgeView } from '../shared/protocol.ts';
 import { demoSource } from './demo.ts';
 import { buzz, copyText, keepAwake, newVoteId } from './device.ts';
+import { CoolRing, EventPlate } from './events.tsx';
 import { Bar, Digits, Fasteners, Guard, Lamp, SlotKey, Sticker } from './parts.tsx';
 import { remoteSource, seatDevice, seatFromUrl, type ByeCode, type Handlers, type Source } from './source.ts';
 import { model, type Link, type Model } from './view.ts';
@@ -203,19 +204,21 @@ function InfoPanel({ m, view, seat }: { m: Model | null; view: JudgeView | null;
           <span class="refl" />
           <p class={topic ? 'topic' : 'topic is-empty'}>{topic ?? (m ? '等待抽题' : '正在读取房间')}</p>
           {topic && stance && (
-            <div class="stances">
+            <div class={m?.swapped ? 'stances is-swapped' : 'stances'}>
               <span class={m?.speaker === 'pro' ? 'st is-on' : 'st'}>
                 <i>正方</i>
-                <b>{stance[0]}</b>
+                <b>{stance[m?.swapped ? 1 : 0]}</b>
               </span>
               <span class={m?.speaker === 'con' ? 'st is-on' : 'st'}>
                 <i>反方</i>
-                <b>{stance[1]}</b>
+                <b>{stance[m?.swapped ? 0 : 1]}</b>
               </span>
+              {m?.swapped && <em class="st-sw">⇄ 立场互换</em>}
             </div>
           )}
         </div>
       </div>
+      <EventPlate e={m?.event ?? null} />
 
       <div class="row row-status">
         <Lamp class="lamp-phase" tone={m?.paused ? 'white' : m?.phaseTone ?? 'off'} lit={!!m && (m.paused || m.phase === 'WON' || (m.phaseTone !== 'off' && m.phaseTone !== 'white'))} blink={!!m && m.grace !== null}>
@@ -287,6 +290,16 @@ function VotePanel(props: {
         </span>
         <span class="mine-read">
           <span class="sr">手里 {ready} 票</span>
+          {m?.double && (
+            <Lamp class="lamp-sm" tone="blue" lit>
+              ×2 双倍票
+            </Lamp>
+          )}
+          {m?.platinum && (
+            <Lamp class="lamp-sm" tone="white" lit>
+              不限量
+            </Lamp>
+          )}
           <Lamp class="lamp-sm" tone="white" lit={!!m?.allUsed}>
             已用
           </Lamp>
@@ -317,12 +330,13 @@ function VotePanel(props: {
               <span key={props.pulse} class={props.pulse ? 'flash' : ''} />
               <span class="legend">
                 <span class="key-cn">{sending ? '发送中' : m?.legend ?? '投票'}</span>
-                <span class="key-lat">{m?.full ? 'FULL' : 'VOTE'}</span>
+                <span class="key-lat">{m?.full ? 'FULL' : m?.wait ? `WAIT ${(m.wait / 1000).toFixed(1)}` : m?.double ? 'VOTE ×2' : 'VOTE'}</span>
               </span>
             </span>
           </span>
         </button>
-        <Guard closed={!m?.can} />
+        <CoolRing on={!!m?.platinum} wait={m?.wait ?? 0} gap={m?.gap ?? 0} />
+        <Guard closed={!m?.can && !m?.wait} />
       </div>
 
       <Note m={m} link={props.link} outcome={outcome} onRetry={props.onRetry} />

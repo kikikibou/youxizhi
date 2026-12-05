@@ -14,7 +14,7 @@ import '../fonts.css';
 import '../control/parts.css';
 import './style.css';
 import type { RemoteCreds } from '../control/util.ts';
-import type { AudienceMe, AudienceView, ServerMsg } from '../shared/protocol.ts';
+import type { AudienceMe, AudienceView, PoolItem, ServerMsg } from '../shared/protocol.ts';
 import { apiBase } from '../transport/remote.ts';
 
 type Kind = 'home' | 'control' | 'control2' | 'screen' | 'judge' | 'audience';
@@ -396,6 +396,21 @@ const crowdReady = key('全部准备', '', '所有模拟观众按「准备投票
 const crowdVote = key('再投', '', '准备了、还没投的模拟观众里，再挑这么多比例（按准备人数算）的人投一票');
 const crowdDrop = key('断开', '', '关掉所有模拟观众的连接');
 const crowdStat = h('p', { class: 'note sm-crowd-st' });
+// 观众选题（方案第 12.1 节）：点赞、三选一投票、投稿
+const crowdLike = key('点赞', '', '每位模拟观众给题库里的题点赞，点到每人的上限（偏向前面几道，好看出点赞榜）');
+const crowdPick = key('选题票', '', '三选一进行中：还没投这一轮的模拟观众里，按上面的比例（按连着的人数算）投一票，偏向 A');
+const crowdSub = key('投 3 条稿', '', '挑 3 位模拟观众各投一条稿（有的带立场字），去主控台审');
+/** 模拟观众看到的题库（服务器发的 pool） */
+let crowdPool: PoolItem[] = [];
+let subN = 0;
+const SAMPLE_SUBS: [string, string, string][] = [
+  ['食堂该不该取消辣菜窗口', '该', '不该'],
+  ['班级群该不该禁止发表情包', '', ''],
+  ['宿舍该不该统一熄灯', '该', '不该'],
+  ['期末考试该不该开卷', '该开卷', '不该'],
+  ['社团招新该不该面试', '', ''],
+  ['大学该不该取消点名', '该', '不该'],
+];
 
 function crowdShow() {
   const open = crowd.filter((f) => f.ws.readyState === WebSocket.OPEN);
@@ -403,12 +418,20 @@ function crowdShow() {
   const ready = open.filter((f) => f.me?.ready && f.me.seq === v?.live.seq).length;
   const voted = open.filter((f) => f.me?.voted && f.me.seq === v?.live.seq).length;
   const phase = v ? (v.live.win === 'ready' ? '题与题之间：可以准备' : v.live.win === 'topic' ? `本题进行中，观众票 ${v.live.awarded} / ${v.votes} 张` : '比赛结束') : '';
+  const feat = v?.feat;
+  const pick = v?.pick && !v.pick.winner ? `三选一第 ${v.pick.round} 轮：投了 ${v.pick.voters} 人` : '';
   crowdStat.textContent = !room.audKey
-    ? '这个房间没开观众投票（建联网房间时在参数里打开「观众投票」）。'
+    ? '这个房间没开观众功能（建联网房间时在参数里打开「观众判决」或「观众选题」）。'
     : crowd.length
-      ? `连着 ${open.length} 人 · 这一轮准备了 ${ready} 人 · 投了 ${voted} 人${phase ? ' · ' + phase : ''}`
-      : '还没连。连上以后：题与题之间按「全部准备」，开始本题以后按「再投」。';
+      ? feat && !feat.judge
+        ? `连着 ${open.length} 人 · 只开了观众选题${pick ? ' · ' + pick : ''}`
+        : `连着 ${open.length} 人 · 这一轮准备了 ${ready} 人 · 投了 ${voted} 人${phase ? ' · ' + phase : ''}${pick ? ' · ' + pick : ''}`
+      : '还没连。连上以后：题与题之间按「全部准备」，开始本题以后按「再投」；开了观众选题还能点赞、投选题票、投稿。';
   for (const b of [crowdConnect, crowdReady, crowdVote, crowdDrop]) b.disabled = !room.audKey;
+  crowdReady.disabled = crowdVote.disabled = !room.audKey || feat?.judge === false;
+  crowdLike.disabled = !room.audKey || !feat?.likes;
+  crowdPick.disabled = !room.audKey || !feat?.pick;
+  crowdSub.disabled = !room.audKey || !feat?.submit;
 }
 let crowdTimer: ReturnType<typeof setTimeout> | null = null;
 const crowdLater = () => {
@@ -448,7 +471,7 @@ crowdConnect.addEventListener('click', () => {
         if (m.me) f.me = m.me;
         else if (f.me && f.me.seq !== m.view.live.seq) f.me = { seq: m.view.live.seq, ready: false, voted: false };
         crowdLater();
-      }
+      } else if (m.t === 'pool') crowdPool = m.topics;
     };
     ws.onclose = crowdLater;
     crowd.push(f);
@@ -467,9 +490,52 @@ crowdVote.addEventListener('click', () => {
   for (const f of pool.slice(0, want)) f.ws.send(JSON.stringify({ t: 'avote', id: ++f.seq }));
 });
 crowdDrop.addEventListener('click', crowdClose);
+const openFakes = () => crowd.filter((f) => f.ws.readyState === WebSocket.OPEN);
+crowdLike.addEventListener('click', () => {
+  const v = crowd.find((f) => f.view)?.view;
+  if (!v || !crowdPool.length) return;
+  for (const f of openFakes()) {
+    const mine = new Set(f.me?.likes ?? []);
+    let guard = 0;
+    while (mine.size < v.likesPer && mine.size < crowdPool.length && guard++ < 50) {
+      // 偏向前面几道：平方分布
+      const t = crowdPool[Math.floor(Math.random() * Math.random() * crowdPool.length)];
+      if (mine.has(t.id)) continue;
+      mine.add(t.id);
+      f.ws.send(JSON.stringify({ t: 'like', topic: t.id, on: true, id: ++f.seq }));
+    }
+  }
+});
+crowdPick.addEventListener('click', () => {
+  const v = crowd.find((f) => f.view)?.view;
+  const pk = v?.pick;
+  if (!pk || pk.winner || pk.closed) return;
+  const free = openFakes().filter((f) => f.me?.pick?.round !== pk.round);
+  const want = Math.round(((Number(crowdPct.value) || 0) / 100) * openFakes().length);
+  free.sort(() => Math.random() - 0.5);
+  // 偏向 A：权重 3 / 2 / 1
+  const w = pk.cands.map((_, i) => pk.cands.length - i);
+  const W = w.reduce((a, b) => a + b, 0);
+  for (const f of free.slice(0, want)) {
+    let x = Math.random() * W;
+    let i = 0;
+    while (i < w.length - 1 && (x -= w[i]) >= 0) i++;
+    f.ws.send(JSON.stringify({ t: 'pick', topic: pk.cands[i].id, id: ++f.seq }));
+  }
+});
+crowdSub.addEventListener('click', () => {
+  const free = openFakes();
+  for (let k = 0; k < 3 && free.length; k++) {
+    const f = free[(subN * 7 + k * 5) % free.length];
+    const [text, pro, con] = SAMPLE_SUBS[subN % SAMPLE_SUBS.length];
+    subN++;
+    f.ws.send(JSON.stringify({ t: 'submit', text: subN > SAMPLE_SUBS.length ? `${text}（${Math.ceil(subN / SAMPLE_SUBS.length)}）` : text, pro, con, id: ++f.seq }));
+  }
+});
 crowdBox.append(
   h('div', { class: 'sm-row sm-crowd-r' }, crowdN, h('span', { class: 'note' }, '人'), crowdConnect, crowdReady),
   h('div', { class: 'sm-row sm-crowd-r' }, crowdPct, h('span', { class: 'note' }, '%'), crowdVote, crowdDrop),
+  h('div', { class: 'sm-row sm-crowd-r' }, crowdLike, crowdPick, crowdSub),
   crowdStat,
 );
 crowdShow();
@@ -504,7 +570,7 @@ function showRoom() {
     roomBox.append(row('房间号', c.roomId), row('主控口令', c.controlKey));
     if (c.colo) roomBox.append(h('p', { class: 'note' }, `机房 ${c.colo}。`));
     roomBox.append(h('p', { class: 'note' }, '「＋ 评委手机」按座位顺序开；「＋ 另一台主控台」用上面两样凭口令加入。'));
-    if (room.audKey) roomBox.append(h('p', { class: 'note' }, `开了观众投票（观众口令 ${room.audKey}）：「＋ 观众手机」开一台能点的，侧栏「模拟观众」开一群。`));
+    if (room.audKey) roomBox.append(h('p', { class: 'note' }, `开了观众功能（观众口令 ${room.audKey}）：「＋ 观众手机」开一台能点的，侧栏「模拟观众」开一群。`));
   }
   addJudgeKey.disabled = room.mode !== 'remote' || !room.creds;
   addAudKey.disabled = room.mode !== 'remote' || !room.creds || !room.audKey;

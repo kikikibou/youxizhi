@@ -25,6 +25,8 @@ export type DialogState =
   | { k: 'qr'; seat: number }
   /** 观众二维码（放大） */
   | { k: 'audqr' }
+  /** 观众选题：待审的投稿、点赞榜（方案第 12.1 节） */
+  | { k: 'picks' }
   | { k: 'confirm'; title: string; body: string; ok: string; run: () => void };
 
 /** 入场阶段表单里还没应用的改动：开始比赛前先应用；确认框里按改动后的数显示 */

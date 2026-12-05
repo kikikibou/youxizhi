@@ -5,7 +5,22 @@
  * 按键一律认 e.code（物理键位），所以中文输入法开着时也能用（那时 e.key 是 "Process"）。
  */
 
-import { fuseRemaining, inGrace, isDown, type Event, type Side, type Speaker, type State } from '../engine/index.ts';
+import {
+  alarming,
+  curEvent,
+  eligibleCards,
+  eventsOn,
+  fuseRemaining,
+  inGrace,
+  isDown,
+  lastEvent,
+  lockedSide,
+  platinumOn,
+  type Event,
+  type Side,
+  type Speaker,
+  type State,
+} from '../engine/index.ts';
 
 export type Action =
   | { kind: 'primary' }
@@ -25,6 +40,8 @@ export type Action =
   | { kind: 'undo' }
   | { kind: 'screen' }
   | { kind: 'legend' }
+  /** 随机事件：立刻来一张（方案第 12.2 节）；警报响着时 Esc 取消 */
+  | { kind: 'event' }
   | { kind: 'escape' };
 
 export interface KeyLike {
@@ -82,6 +99,8 @@ export function keyToAction(e: KeyLike): Action | null {
       return sh ? null : { kind: 'screen' };
     case 'KeyH':
       return sh ? null : { kind: 'legend' };
+    case 'KeyE':
+      return sh ? null : { kind: 'event' };
     case 'Slash':
       return sh ? { kind: 'legend' } : null;
     case 'Escape':
@@ -125,6 +144,8 @@ export function hotkeyLabel(a: Action): string {
       return 'B';
     case 'legend':
       return 'H';
+    case 'event':
+      return 'E';
     case 'escape':
       return 'Esc';
   }
@@ -185,6 +206,8 @@ export function intentFor(a: Action, s: State, voteId: string, last: Side | null
   switch (a.kind) {
     case 'primary':
       if (s.phase === 'LOBBY') return { to: 'dialog', dialog: 'start' };
+      // 限时三选一还在投：Enter 提前截止（服务器报票数定题）；选出来以后再按 Enter 开始本题（方案第 12.1 节）
+      if (s.phase === 'DRAW' && s.pick && !s.pick.winner) return engine({ type: 'pickTopic' });
       if (s.phase === 'DRAW') return engine({ type: 'startTopic' });
       if (s.phase === 'CLEARED') return engine({ type: 'next' });
       if (s.phase === 'WON' || s.phase === 'LOST') return { to: 'hint', message: '比赛已经结束：可以导出日志，或者新建房间' };
@@ -227,7 +250,12 @@ export function intentFor(a: Action, s: State, voteId: string, last: Side | null
       return { to: 'screen' };
     case 'legend':
       return { to: 'legend' };
+    case 'event':
+      if (!eventsOn(s)) return { to: 'hint', message: '这场没有开随机事件（建房时在「随机事件」里打开）' };
+      return engine({ type: 'triggerEvent' });
     case 'escape':
+      // 随机事件的警报正在响：Esc 取消这张（方案第 12.2 节）
+      if (alarming(s)) return engine({ type: 'cancelEvent' });
       return { to: 'escape' };
   }
 }
@@ -238,21 +266,26 @@ export function available(a: Action, s: State, last: Side | null = null): boolea
   const full = s.phase === 'BONUS' && s.totalCells >= s.params.maxCells;
   switch (a.kind) {
     case 'primary':
-      return s.phase === 'LOBBY' || (s.phase === 'DRAW' && !!s.topic) || s.phase === 'CLEARED';
-    case 'speaker':
+      return s.phase === 'LOBBY' || (s.phase === 'DRAW' && (!!s.topic || (!!s.pick && !s.pick.winner))) || s.phase === 'CLEARED';
+    case 'speaker': {
       if (!live) return false;
       if (a.speaker === 'none') return s.speaker !== 'none';
+      const lk = lockedSide(s); // 随机事件「发言锁定」：只能是被锁的这一方
+      if (lk && a.speaker !== lk) return false;
       return s.phase === 'BONUS' || !isDown(s, a.speaker);
+    }
     case 'swap': {
       if (!live) return false;
       const to = swapTarget(s, last);
+      const lk = lockedSide(s);
+      if (lk && to !== lk) return false;
       return !!to && (s.phase === 'BONUS' || !isDown(s, to));
     }
     case 'pause':
       return s.phase !== 'LOBBY' && s.phase !== 'WON' && s.phase !== 'LOST';
     case 'proxy': {
       const j = s.judges.find((x) => x.seat === a.seat);
-      return live && !full && !!j && j.votes > 0;
+      return live && !full && !!j && (j.votes > 0 || platinumOn(s));
     }
     case 'manualVote':
       return live && !full;
@@ -274,8 +307,15 @@ export function available(a: Action, s: State, last: Side | null = null): boolea
       return s.phase === 'DRAW';
     case 'judgeCount':
       return s.phase === 'LOBBY' || s.phase === 'DRAW';
+    case 'event': {
+      if (!live || !eventsOn(s)) return false;
+      const c = lastEvent(s);
+      if (c?.frozen || curEvent(s)) return false;
+      return eligibleCards(s, true).length > 0;
+    }
     case 'undo': {
-      // 和引擎的撤销条件对齐：撤销代投 / 手动票 = 减票，撤销减票 = 再投一票
+      // 和引擎的撤销条件对齐：撤销代投 / 手动票 = 减票，撤销减票 = 再投一票；随机事件警报响着时 = 取消
+      if (alarming(s)) return true;
       const u = s.undo;
       if (!u) return false;
       switch (u.kind) {
@@ -293,6 +333,10 @@ export function available(a: Action, s: State, last: Side | null = null): boolea
           return available(u.seat === null ? { kind: 'manualVote' } : { kind: 'proxy', seat: u.seat }, s);
         case 'setRemaining':
           return s.phase !== 'WON' && s.phase !== 'LOST';
+        case 'event': {
+          const c = lastEvent(s);
+          return !!c && c.applied && s.ev?.seq === u.seq && c.end !== 'undone' && c.end !== 'over';
+        }
       }
       return true;
     }

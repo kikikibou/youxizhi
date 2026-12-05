@@ -56,7 +56,15 @@ export type Cue =
   | 'graceLast'
   | 'lowTime'
   | 'countdown'
-  | 'countdownLast';
+  | 'countdownLast'
+  /** 随机事件（方案第 12.2 节）：警报、揭晓（按类别：危机 / 机遇 / 挑战）、限时挑战成功 / 失败、解除（锁解开、时间到） */
+  | 'evAlarm'
+  | 'evCrisis'
+  | 'evChance'
+  | 'evChallenge'
+  | 'evSuccess'
+  | 'evFail'
+  | 'evUnlock';
 
 /** 音效的参数。来票：k = 这是第几票，n = 过线票数；续引信：k = 现在几格，n = 格数上限；倒数：k = 还剩几秒，n = 从几秒开始倒数。别的音效不用 */
 export interface CueArg {
@@ -526,6 +534,72 @@ function trimmed(bank: Bank, trim: Partial<Record<Cue, number>>): Bank {
 }
 
 /**
+ * 随机事件（方案第 12.2 节）的音效，a 套：同样是软槌 + 铺底，最高 B5（不比来票尖）。
+ * - 警报：B5 / F#5 两个音来回敲 2 秒（正好是警报的长度），每下都干、不带回声，底下 E5 / B4 垫着，铺底一抖一抖——像舱里的告警，但不刺耳；
+ * - 揭晓：危机往下走（e 小调 B5 → G5 → E5，底下 E4、B3），机遇往上走（D 大调 D5 → F#5 → A5 → B5），挑战停在一个悬着的挂留和弦上（A4 → D5 → E5 → A5）；
+ * - 挑战成功是一小句 D 大调落定，失败是 d 小调往下一沉；解除（锁开了、时间到）是两下很轻的 A5 → D5，像松开一个卡扣。
+ */
+const F5 = 77;
+const EV_A: Pick<Bank, 'evAlarm' | 'evCrisis' | 'evChance' | 'evChallenge' | 'evSuccess' | 'evFail' | 'evUnlock'> = {
+  evAlarm: (o, t) => {
+    for (let i = 0; i < 8; i++) {
+      const at = t + i * 0.25;
+      const hi = i % 2 === 0;
+      mallet(o, at, hi ? B5 : Fs5, hi ? 0.2 : 0.16, 0.32, 0.8, false);
+      mallet(o, at, hi ? E5 : B4, 0.08, 0.3, 0.6, false);
+    }
+    swell(o, t, B4, 0.03, 2.1, 0.04, 0.7);
+    swell(o, t + 0.02, E4, 0.026, 2.1, 0.06, 0.7);
+  },
+  evCrisis: (o, t) => {
+    swish(o, t, 1800, 480, 0.24, 0.045);
+    arp(o, t + 0.05, [B5, G5, E5], [0.2, 0.2, 0.24], 1.4, 0.13, 0.6);
+    mallet(o, t + 0.31, E4, 0.2, 1.8, 0.5);
+    mallet(o, t + 0.31, B3, 0.15, 1.8, 0.5);
+    swell(o, t + 0.31, E5, 0.04, 2.0, 0.06);
+    swell(o, t + 0.35, B4, 0.035, 2.0, 0.1);
+  },
+  evChance: (o, t) => {
+    swish(o, t, 500, 1900, 0.2, 0.04);
+    arp(o, t + 0.05, [D5, Fs5, A5, B5], [0.17, 0.18, 0.19, 0.2], 1.5, 0.09, 0.55);
+    mallet(o, t + 0.05, D4, 0.14, 1.6, 0.45);
+    swell(o, t + 0.1, D5, 0.04, 2.0, 0.1);
+    swell(o, t + 0.16, A4, 0.032, 2.0, 0.16);
+    glint(o, t + 0.5, [B5, A5], 0.035, 0.1);
+  },
+  evChallenge: (o, t) => {
+    swish(o, t, 700, 1600, 0.18, 0.04);
+    arp(o, t + 0.05, [A4, D5, E5, A5], [0.15, 0.16, 0.18, 0.2], 1.6, 0.1, 0.6);
+    mallet(o, t + 0.05, D4, 0.13, 1.8, 0.45);
+    swell(o, t + 0.1, E5, 0.04, 2.2, 0.08, 0.45);
+    swell(o, t + 0.15, A4, 0.03, 2.2, 0.12);
+  },
+  evSuccess: (o, t) => {
+    arp(o, t, [D5, Fs5, A5], [0.18, 0.19, 0.2], 1.4, 0.08, 0.6);
+    mallet(o, t + 0.26, B5, 0.19, 1.4, 0.5);
+    mallet(o, t + 0.26, D4, 0.15, 1.8, 0.5);
+    swell(o, t + 0.26, D5, 0.045, 2.2, 0.08);
+    swell(o, t + 0.3, A4, 0.035, 2.2, 0.12);
+    glint(o, t + 0.6, [B5, A5], 0.035, 0.1);
+  },
+  evFail: (o, t) => {
+    swish(o, t, 1600, 450, 0.26, 0.04);
+    mallet(o, t, A5, 0.2, 0.9, 0.5);
+    mallet(o, t + 0.2, F5, 0.2, 1.0, 0.5);
+    mallet(o, t + 0.4, D5, 0.22, 1.6, 0.5);
+    mallet(o, t + 0.42, A4, 0.12, 1.5, 0.4);
+    mallet(o, t + 0.42, D4, 0.15, 1.7, 0.5);
+    swell(o, t + 0.4, D5, 0.04, 1.9, 0.05);
+    swell(o, t + 0.45, A4, 0.025, 1.8, 0.1);
+  },
+  evUnlock: (o, t) => {
+    mallet(o, t, A5, 0.12, 0.45, 0.6);
+    mallet(o, t + 0.11, D5, 0.13, 0.8, 0.5);
+    swell(o, t + 0.11, D5, 0.02, 0.9, 0.04);
+  },
+};
+
+/**
  * a 舱内提示。声音是软槌敲的木琴（mallet）+ 铺底的持续音（swell）+ 尾巴上的软亮音（glint），放在一个暖一点、长一点的空间里，
  * 再加一点左右来回的回声（makeChain）：克制、流动，不像游戏机，也不像干巴巴的电子音。
  * 来票、续引信最高到 B5（约 990 Hz）；大事件可以短短地、轻轻地到 D6、F#6，A6 只在完美过关、通关的尾巴上闪一下。
@@ -699,6 +773,7 @@ const BANK_A_RAW: Bank = {
     mallet(o, t, Fs5, 0.09, 0.4, 0.4);
     mallet(o, t + 0.09, B5, 0.09, 0.5, 0.4);
   },
+  ...EV_A,
 };
 
 /** a 的响度微调（renderCue 离线量过）：大事件比最后一票高 3 dB 左右，倒数、告急、轻提示听得清但不抢 */
@@ -721,6 +796,13 @@ const BANK_A = trimmed(BANK_A_RAW, {
   skip: 1.2,
   pause: 1.2,
   resume: 1.2,
+  evAlarm: 1.2,
+  evCrisis: 1.2,
+  evChance: 1.2,
+  evChallenge: 1.2,
+  evSuccess: 1.2,
+  evFail: 1.15,
+  evUnlock: 1.25,
 });
 
 /** b 仪表蜂鸣：音高都在 1 kHz 的整比上（750 / 1000 / 1250 / 1500 / 2000） */
@@ -794,6 +876,27 @@ const BANK_B: Bank = {
     beep(o, t, 750, 0.06, 0.06);
     beep(o, t + 0.1, 1000, 0.1, 0.06);
   },
+  evAlarm: (o, t) => {
+    for (let i = 0; i < 8; i++) beep(o, t + i * 0.25, i % 2 ? 1000 : 1250, 0.18, 0.15);
+  },
+  evCrisis: (o, t) => [1500, 1250, 1000].forEach((f, i) => beep(o, t + i * 0.12, f, 0.1, 0.17)),
+  evChance: (o, t) => [1000, 1250, 1500].forEach((f, i) => beep(o, t + i * 0.1, f, 0.08, 0.17)),
+  evChallenge: (o, t) => {
+    beep(o, t, 1000, 0.1, 0.16);
+    beep(o, t + 0.14, 1500, 0.24, 0.16);
+  },
+  evSuccess: (o, t) => {
+    beep(o, t, 1250, 0.08, 0.18);
+    beep(o, t + 0.12, 2000, 0.22, 0.17);
+  },
+  evFail: (o, t) => {
+    beep(o, t, 1000, 0.18, 0.18);
+    beep(o, t + 0.24, 750, 0.4, 0.18);
+  },
+  evUnlock: (o, t) => {
+    beep(o, t, 1500, 0.04, 0.08);
+    beep(o, t + 0.08, 1000, 0.06, 0.08);
+  },
 };
 
 /** c 和弦 */
@@ -857,6 +960,18 @@ const BANK_C: Bank = {
   resume: (o, t) => {
     pluck(o, t, D5, 0.065, 0.4);
     pluck(o, t + 0.1, Fs5, 0.065, 0.5);
+  },
+  evAlarm: (o, t) => {
+    for (let i = 0; i < 4; i++) chord(o, t + i * 0.5, [Fs5, B5], 0.09, 0.4, 0, 0.005);
+  },
+  evCrisis: (o, t) => chord(o, t, [E5, G5, B5], 0.11, 1.6, 0.05),
+  evChance: (o, t) => chord(o, t, [D5, Fs5, A5], 0.11, 1.6, 0.04),
+  evChallenge: (o, t) => chord(o, t, [D5, E5, A5], 0.11, 1.6, 0.04),
+  evSuccess: (o, t) => chord(o, t, [A4, D5, Fs5, A5], 0.12, 2.0, 0.03),
+  evFail: (o, t) => chord(o, t, [D5, F5, A5], 0.11, 1.8, 0.06, 0.04),
+  evUnlock: (o, t) => {
+    pluck(o, t, A5, 0.06, 0.35);
+    pluck(o, t + 0.1, D5, 0.06, 0.5);
   },
 };
 
@@ -1064,6 +1179,17 @@ function cueOf(e: Emitted, near: readonly Emitted[], votes: boolean, lim: { thr:
       return ['pause', 0];
     case 'resume':
       return ['resume', 0];
+    // 随机事件（方案第 12.2 节）：主控撤销、取消的不出声，跟画面一致
+    case 'evAlarm':
+      return ['evAlarm', 0];
+    case 'evReveal':
+      return [e.cat === 'chance' ? 'evChance' : e.cat === 'challenge' ? 'evChallenge' : 'evCrisis', 0];
+    case 'evFast':
+      return ['lowTime', 0];
+    case 'evEnd':
+      if (e.why === 'success') return ['evSuccess', 0];
+      if (e.why === 'fail') return ['evFail', 0];
+      return e.why === 'unlocked' || e.why === 'expired' || e.why === 'down' ? ['evUnlock', along('down') ? 0.5 : 0] : null;
     default:
       return null;
   }

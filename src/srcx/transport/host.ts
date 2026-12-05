@@ -5,7 +5,7 @@
 
 import type { Emitted, Event, State } from '../engine/index.ts';
 import type { RoomDoc, Roster, Stances } from '../room/doc.ts';
-import type { AudienceLive } from '../shared/protocol.ts';
+import type { AudienceLive, Submission } from '../shared/protocol.ts';
 
 /** 处理一个意图的结果。联网时要等服务器回话，所以一律是 Promise。 */
 export interface DispatchResult {
@@ -36,6 +36,9 @@ export interface NetInfo {
   screenKey?: string;
   /** 观众投票实况（开了观众投票的房间才有） */
   aud?: AudienceLive | null;
+  /** 观众选题（方案第 12.1 节）：每道题的赞（开了题库点赞的房间）、投稿列表（开了投稿的房间） */
+  likes?: Record<string, number>;
+  subs?: Submission[];
 }
 
 export interface Host {

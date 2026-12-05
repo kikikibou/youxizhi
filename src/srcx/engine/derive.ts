@@ -18,7 +18,7 @@ export const inGrace = (s: State) => s.phase === 'PLAY' && isDown(s, 'pro') && i
  * 当前这道题的过线票数。开了观众票的题在开始本题时定好（State.aud.threshold）；
  * 其他时候按当前参数只算评委（judgeCount 只能在题与题之间改）。大屏、评委端、主控台的过线标记都用它
  */
-export const currentThreshold = (s: State) => s.aud?.threshold ?? threshold(s.params);
+export const currentThreshold = (s: State) => s.ev?.thr ?? s.aud?.threshold ?? threshold(s.params);
 
 /** 引信总时长（毫秒） */
 export const fuseTotal = (s: State) => s.totalCells * ms(s.params.cellSeconds);

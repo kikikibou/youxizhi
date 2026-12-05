@@ -1,6 +1,11 @@
 /**
- * 观众投票页（方案第 11 节）。观众扫大屏上的二维码进来：每道题开始前按「准备投票」，题目开始以后按「投一票」，每人每题 1 次。
- * 网址：audience.html?room=房间号&a=观众口令。?demo=arm|armed|vote|voted|late|off|full|wait|closed|done|ended|bye 是演示（截图、导览用，不连服务器）。
+ * 观众页。观众扫大屏上的二维码进来，按这场开了的功能分成几页（开了两项以上时顶上有切换键）：
+ * - 判决（方案第 11 节）：每道题开始前按「准备投票」，题目开始以后按「投一票」，每人每题 1 次；
+ * - 选题（第 12.1 节）：三选一进行中时投备选，平时给题库里的题点赞（topics.ts）；
+ * - 投稿（第 12.1 节）：写题目给主持人审（topics.ts）。
+ * 三选一开始时自动切到「选题」，题目开始时自动切回「判决」。
+ * 网址：audience.html?room=房间号&a=观众口令。?demo=arm|armed|vote|voted|late|off|full|wait|closed|done|ended|bye 是演示（截图、导览用，不连服务器）；
+ * 观众选题的演示：?demo=likes|pick|picked|pickdone|picktie|submit|submitted（加 &only=1 = 没开观众判决）。
  * 不用框架：手机上（尤其微信里）越快打开越好。连接用 transport/remote.ts 的 Conn（会自己重连、回前台立刻检查）。
  */
 
@@ -9,9 +14,10 @@ import '../fonts-aud.css';
 import '@fontsource-variable/noto-sans-sc';
 import '../control/parts.css';
 import './style.css';
-import type { AudienceMe, AudienceView, ServerMsg } from '../shared/protocol.ts';
+import type { AudienceMe, AudienceView, ClientMsg, ServerMsg } from '../shared/protocol.ts';
 import { Conn, deviceId, type LinkState } from '../transport/remote.ts';
 import { demoView } from './demo.ts';
+import { buildTopics, type Res } from './topics.ts';
 import { alignMe, progressText, SCOPE_TEXT, status, type Status } from './view.ts';
 
 const q = new URLSearchParams(location.search);
@@ -47,7 +53,9 @@ headRow.append(tag, title, lvl);
 const topicBz = h('div', 'bz au-topic');
 const topicGls = h('div', 'gls');
 const topicT = h('p', 'au-topic-t');
-topicGls.append(topicT, h('span', 'refl'));
+// 观众投稿审过、被抽中的题：辩题屏角上贴一张「观众题」标签
+const topicTag = h('span', 'au-tag au-topic-tag', '观众题');
+topicGls.append(topicT, topicTag, h('span', 'refl'));
 topicBz.appendChild(topicGls);
 const phaseRow = h('div', 'au-phase');
 const PHASES: [string, string][] = [
@@ -64,8 +72,34 @@ const phaseLamps = PHASES.map(([k, t]) => {
 });
 head.append(headRow, topicBz, phaseRow);
 
+// 分页键：开了两项以上的观众功能才出现（判决 / 选题 / 投稿）
+type Tab = 'judge' | 'topics' | 'submit';
+const TAB_NAME: [Tab, string, string][] = [
+  ['judge', '判决', 'VOTE'],
+  ['topics', '选题', 'PICK'],
+  ['submit', '投稿', 'SUBMIT'],
+];
+const tabsBar = h('nav', 'au-tabs');
+const tabKeys = new Map<Tab, { btn: HTMLButtonElement; dot: HTMLElement }>();
+for (const [k, cn, en] of TAB_NAME) {
+  const btn = h('button', 'key au-tab');
+  btn.type = 'button';
+  const cap = h('span', 'cap');
+  const dot = h('span', 'dot');
+  const lg = h('span', 'lg');
+  lg.append(cn, h('small', '', en));
+  cap.append(dot, lg);
+  btn.appendChild(cap);
+  btn.onclick = () => {
+    tab = k;
+    draw();
+  };
+  tabsBar.appendChild(btn);
+  tabKeys.set(k, { btn, dot });
+}
+
 // 中间：状态 + 带保护罩的大键
-const main = h('section', 'pn au-main');
+const main = h('section', 'pn au-main au-sec-judge');
 screws(main);
 const stLamp = h('span', 'lamp au-st-lamp');
 const stTitle = h('h1', 'au-st-t');
@@ -89,7 +123,7 @@ const msg = h('p', 'au-msg');
 main.append(stHead, stSub, sw, msg);
 
 // 下面：观众票进度
-const meter = h('section', 'pn au-meter');
+const meter = h('section', 'pn au-meter au-sec-judge');
 screws(meter);
 const mHead = h('div', 'pn-h');
 const mEng = h('span', 'eng');
@@ -128,7 +162,24 @@ byeK.appendChild(h('span', 'cap', '重新连接'));
 byeK.onclick = () => location.reload();
 byeBox.append(byeT, byeP, byeK);
 
-root.append(head, main, meter, foot, byeBox);
+// 选题、投稿（topics.ts）：按下去发给服务器，成功了震一下、闪一下
+const T = buildTopics(h, screws, {
+  like: (topic, on) => sendMsg({ t: 'like', topic, on }),
+  pick: (topic) => sendMsg({ t: 'pick', topic }),
+  submit: (text, pro, con) => sendMsg({ t: 'submit', text, pro, con }),
+  pop: (el) => {
+    try {
+      navigator.vibrate?.(12);
+    } catch {
+      /* 不支持震动 */
+    }
+    el.classList.remove('pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
+  },
+});
+
+root.append(head, tabsBar, main, meter, ...T.sections, foot, byeBox);
 
 /* ================================================================== 状态 → 画面 */
 
@@ -138,6 +189,10 @@ let link: LinkState = 'connecting';
 let busy = false;
 let lastKind = '';
 let flash = '';
+/** 现在看的是哪一页；null = 还没定（第一次收到状态时按情况挑）。?tab= 指定一页（截图用） */
+let tab: Tab | null = (['judge', 'topics', 'submit'] as const).find((t) => t === q.get('tab')) ?? null;
+/** 上一次自动切页时的情况（三选一第几轮、第几道题开始），变了才再自动切；null = 第一次不自动切（指定了 ?tab=） */
+let autoKey: string | null = tab ? null : '';
 
 function setLampTone(el: HTMLElement, tone: string, on: boolean) {
   el.className = el.className.replace(/\s?on(-\w+)?/g, '');
@@ -154,6 +209,34 @@ function draw() {
   const v = view;
   const m = alignMe(me, v.live.seq);
   const st: Status = status(v, m);
+
+  T.setView(v, me);
+  // 分页：开了哪几项就有哪几页；三选一开始时切到「选题」，题目开始时切回「判决」
+  const f = v.feat ?? { judge: true, likes: false, pick: false, submit: false };
+  const tabs: Tab[] = [];
+  if (f.judge) tabs.push('judge');
+  if (f.likes || f.pick) tabs.push('topics');
+  if (f.submit) tabs.push('submit');
+  const playing = v.phase === 'PLAY' || v.phase === 'BONUS';
+  const key = T.pickOpen() ? `pick:${v.pick?.round}` : playing ? `play:${v.live.seq}` : '';
+  if (autoKey === null) autoKey = key;
+  else if (key !== autoKey) {
+    autoKey = key;
+    if (T.pickOpen() && tabs.includes('topics')) tab = 'topics';
+    else if (playing && tabs.includes('judge')) tab = 'judge';
+  }
+  if (!tab || !tabs.includes(tab)) tab = tabs[0] ?? 'judge';
+  root.dataset.tab = tab;
+  tabsBar.hidden = tabs.length < 2;
+  for (const [k, { btn, dot }] of tabKeys) {
+    btn.hidden = !tabs.includes(k);
+    btn.classList.toggle('is-sel', k === tab);
+    btn.setAttribute('aria-pressed', k === tab ? 'true' : 'false');
+    // 灯：这一页有事要做（判决：能准备 / 能投；选题：三选一还没投）
+    const want = k === 'judge' ? st.live : k === 'topics' ? T.attention() : false;
+    dot.className = `dot ${want && k !== tab ? (k === 'judge' && !st.cover ? 'dot-blue' : 'dot-amber') : ''}`;
+  }
+
   root.dataset.k = st.kind;
   root.classList.toggle('is-cover', st.cover);
   root.classList.toggle('is-live', st.live && !busy);
@@ -162,8 +245,9 @@ function draw() {
   title.textContent = v.title || '双人成行';
   lvlN.textContent = String(v.level || 1);
   lvlOf.textContent = `/${v.targetLevels}`;
-  topicT.textContent = v.topic ?? (v.phase === 'LOBBY' ? '比赛还没开始' : '正在抽题…');
+  topicT.textContent = v.topic ?? (v.phase === 'LOBBY' ? '比赛还没开始' : v.pick && !v.pick.winner ? '正在三选一…' : '正在抽题…');
   topicT.classList.toggle('is-none', !v.topic);
+  topicTag.hidden = !v.topic || !v.topicAud;
   const ph = v.live.win === 'ready' ? 'ready' : v.phase;
   for (const l of phaseLamps) {
     const k = l.dataset.k!;
@@ -240,8 +324,11 @@ function bye(titleText: string, body: string, retry = true) {
 
 /* ================================================================== 数据 */
 
-type Send = (t: 'ready' | 'avote') => Promise<{ ok: boolean; reason?: string; message?: string }>;
+type Send = (t: 'ready' | 'avote') => Promise<Res>;
 let send: Send = async () => ({ ok: false, message: '没有连接' });
+/** 选题、投稿的消息（like / pick / submit），id 由连接补上 */
+type TopicMsg = { t: 'like'; topic: string; on: boolean } | { t: 'pick'; topic: string } | { t: 'submit'; text: string; pro: string; con: string };
+let sendMsg: (m: TopicMsg) => Promise<Res> = async () => ({ ok: false, message: '没有连接' });
 
 btn.onclick = async () => {
   if (!view || busy) return;
@@ -293,12 +380,31 @@ const room = q.get('room');
 const key = q.get('a');
 
 if (demo !== null) {
-  const d = demoView(demo || 'vote');
+  const only = q.get('only') === '1';
+  const d = demoView(demo || 'vote', only);
   if (d.bye) bye(d.bye.title, d.bye.body);
   else {
     view = d.view;
     me = d.me;
     link = 'open';
+    if (d.pool) T.setPool(d.pool);
+    if (d.likes) T.setLikes(d.likes);
+    // 演示：选题、投稿按了就在本机改
+    sendMsg = async (m) => {
+      await new Promise((r) => setTimeout(r, 250));
+      const cur: AudienceMe = { ...me!, likes: [...(me?.likes ?? [])], subs: [...(me?.subs ?? [])] };
+      if (m.t === 'like') cur.likes = m.on ? [...cur.likes!, m.topic] : cur.likes!.filter((x) => x !== m.topic);
+      if (m.t === 'pick' && view?.pick) {
+        const prev = cur.pick?.round === view.pick.round ? cur.pick.topic : null;
+        const counts = view.pick.cands.map((c, i) => view!.pick!.counts[i] + (c.id === m.topic ? 1 : 0) - (c.id === prev ? 1 : 0));
+        view = { ...view, pick: { ...view.pick, counts, voters: view.pick.voters + (prev ? 0 : 1) } };
+        cur.pick = { round: view.pick!.round, topic: m.topic };
+      }
+      if (m.t === 'submit') cur.subs = [...cur.subs!, { sid: 99, text: m.text, pro: m.pro, con: m.con, status: 'pending', t: Date.now() }];
+      me = cur;
+      draw();
+      return { ok: true };
+    };
     send = async (t) => {
       // 演示：按了就往下一个状态走
       await new Promise((r) => setTimeout(r, 350));
@@ -328,11 +434,15 @@ if (demo !== null) {
         view = m.view;
         if (m.me) me = m.me;
         draw();
+      } else if (m.t === 'pool') {
+        T.setPool(m.topics);
+      } else if (m.t === 'likes') {
+        T.setLikes(m.likes);
       } else if (m.t === 'bye') {
         const T: Record<string, [string, string]> = {
           'no-room': ['房间不存在', '房间号不对，或者比赛已经结束、房间关了。'],
           'bad-key': ['观众链接不对', '请重新扫大屏上的二维码。'],
-          'no-audience': ['这场没有观众投票', '这场比赛没有开观众投票，安心看比赛就好。'],
+          'no-audience': ['这场没有观众环节', '这场比赛没有开观众投票，也没有开观众选题，安心看比赛就好。'],
           busy: ['人太多了', '现在连进来的观众太多，过一会儿再试。'],
         };
         const [t, b] = T[m.code] ?? ['连接断开了', m.message];
@@ -341,6 +451,7 @@ if (demo !== null) {
     },
   });
   send = (t) => conn.request((id) => ({ t, id }));
+  sendMsg = (m) => conn.request((id) => ({ ...m, id }) as ClientMsg);
   drawLink();
   draw();
 }

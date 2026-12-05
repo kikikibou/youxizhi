@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { topicThreshold, type Emitted, type Side, type State } from '../engine/index.ts';
+import { alarming, topicThreshold, type Emitted, type Side, type State } from '../engine/index.ts';
 import { parseTopics, type RoomDoc } from '../room/doc.ts';
 import { logCsv, logJson, snapshotJson } from '../room/export.ts';
 import type { Host, HostEvent } from '../transport/host.ts';
@@ -17,6 +17,7 @@ import { LINK_NAME, RoomCard, SeatQr, SeatsCard, screenLink, TakeoverKey } from 
 import { RosterPanel } from './roster.tsx';
 import { fromDraft, ParamsPanel, poolText, sameParams, toDraft, TopicsPanel, type Draft } from './setup.tsx';
 import { AudienceCard, AudienceQr } from './audience.tsx';
+import { PicksCard } from './topics.tsx';
 import { describe, eventTone, PHASE_NAME, primaryLabel, sideName, wallTime } from './text.ts';
 import { Dot, Eng, Key, Lamp, Modal, Panel, Stk } from './ui.tsx';
 import { download, toSim, type RemoteCreds, SANDBOX, stamp, useTicker, useWakeLock, voteId } from './util.ts';
@@ -119,7 +120,7 @@ export function RoomView({ host, creds, notice, onNotice, cb }: { host: Host; cr
       if (liveArmed) {
         setArmed(null);
         msg('info', '已取消');
-      }
+      } else if (st && alarming(st) && !locked) void send({ type: 'cancelEvent' }, 'event'); // 随机事件警报响着：Esc 取消
       return;
     }
     if (a.kind === 'legend') return setDialog({ k: 'legend' });
@@ -265,6 +266,12 @@ function renderDialog(d: DialogState, s: State, doc: RoomDoc, ctl: Ctl, close: (
       return (
         <Modal title="观众二维码" en="AUDIENCE QR" onClose={close}>
           <AudienceQr ctl={ctl} />
+        </Modal>
+      );
+    case 'picks':
+      return (
+        <Modal title="观众选题" en="TOPIC PICKS" onClose={close} wide>
+          <PicksCard ctl={ctl} s={s} bare />
         </Modal>
       );
     case 'confirm':
@@ -449,7 +456,10 @@ function LobbyView({ s, doc, ctl, applyRef, last }: { s: State; doc: RoomDoc; ct
             <RoomCard ctl={ctl} doc={doc} />
             <AudienceCard ctl={ctl} s={s} />
           </div>
-          <SeatsCard ctl={ctl} doc={doc} judgeCount={n} />
+          <div class="lb-net-l">
+            <SeatsCard ctl={ctl} doc={doc} judgeCount={n} />
+            <PicksCard ctl={ctl} s={s} />
+          </div>
         </div>
       ) : null}
       <div class="lb-cols">

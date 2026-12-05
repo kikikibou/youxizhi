@@ -3,7 +3,7 @@
  * 会随参数变的部分（票数条格数、过线标记、评委人数和面板模式）在这里算好，参数变了就整台重建。
  */
 
-import { audienceMode, threshold, type Params } from '../engine/index.ts';
+import { audienceAny, audienceMode, threshold, type Params } from '../engine/index.ts';
 
 export const W = 1920;
 export const H = 1080;
@@ -50,10 +50,12 @@ export interface JudgeGeo {
   rx: number;
 }
 
-/** 观众投票模块（评委板最右边；方案第 11 节） */
+/** 观众投票模块（评委板最右边；方案第 11 节）。只开了观众选题（方案第 12.1 节）时也有，只放二维码 */
 export interface AudGeo {
-  /** 观众票张数 */
+  /** 观众票张数（没开观众判决时是 0） */
   n: number;
+  /** 开没开观众判决（没开就没有观众票，模块不接评委总线） */
+  judge: boolean;
   /** 模块左沿、宽 */
   gx: number;
   w: number;
@@ -84,9 +86,10 @@ export interface Layout {
 /** th：这道题的过线票数（开了观众票的题会比只算评委的高，见 currentThreshold），不给就按参数只算评委 */
 export function makeLayout(p: Params, remote: boolean, th = threshold(p)): Layout {
   const n = p.judgeCount;
-  // 开了观众投票的联网房间：评委板最右边留一块给观众，评委往左挤一挤
+  // 开了观众投票（或观众选题）的联网房间：评委板最右边留一块给观众，评委往左挤一挤
   // 竖光导落在模块左半边（灯 / 二维码那一列）的正上方，模块的名字刻在它右边，不和总线叠在一起
-  const aud: AudGeo | null = remote && audienceMode(p) ? { n: p.audienceVotes, gx: 1880 - AUD_W, w: AUD_W, rx: 1880 - AUD_W + 75 } : null;
+  const judge = audienceMode(p);
+  const aud: AudGeo | null = remote && audienceAny(p) ? { n: judge ? p.audienceVotes : 0, judge, gx: 1880 - AUD_W, w: AUD_W, rx: 1880 - AUD_W + 75 } : null;
   const jspan = aud ? 1808 - AUD_W - AUD_GAP : 1808;
   const maxCells = p.maxCells;
   const span = 30 * 36; // 样张：30 格 × 36
@@ -122,7 +125,7 @@ export function makeLayout(p: Params, remote: boolean, th = threshold(p)): Layou
     cw,
     judges,
   };
-  return { ...l, key: [n, l.maxVotes, maxCells, l.threshold, p.targetLevels, p.judgePanel, remote ? 1 : 0, aud ? aud.n : 0].join('|') };
+  return { ...l, key: [n, l.maxVotes, maxCells, l.threshold, p.targetLevels, p.judgePanel, remote ? 1 : 0, aud ? `${aud.n}${aud.judge ? '' : 't'}` : 0].join('|') };
 }
 
 export const cellX = (L: Layout, i: number) => CX0 + i * L.cp;

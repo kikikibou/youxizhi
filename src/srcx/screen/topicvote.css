@@ -1,0 +1,425 @@
+/*
+ * 大屏的观众三选一（topicvote.ts，方案第 12.1 节）：票数板上盖一块白色子面板，三张备选卡片 + 倒计时 + 二维码。
+ * 一种颜色一件事：票是蓝（票数槽），倒计时是琥珀（最后 5 秒红），当选是白光（玻璃整块亮白）。
+ * 只动 opacity / transform。不用 .on 这个类名。
+ */
+
+.tv {
+  z-index: 0;
+}
+
+/* ---- 面板：和票数板同样大，盖在上面 ---- */
+.tv-pnl {
+  position: absolute;
+  left: 412px;
+  top: 612px;
+  width: 1112px;
+  height: 214px;
+  display: flex;
+  gap: 18px;
+  padding: 12px 16px 14px 18px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fefefe, #f1f3f4);
+  box-shadow: 0 0 0 1px #bcc3c8, 0 3px 6px rgba(24, 32, 38, 0.2), 0 12px 26px rgba(24, 32, 38, 0.12), inset 0 1px 0 #fff;
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.4s, transform 0.4s cubic-bezier(0.2, 1.2, 0.4, 1);
+  will-change: opacity, transform;
+}
+.tv-pnl.tv-show {
+  opacity: 1;
+  transform: none;
+}
+.tv-scr {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #fff 0, #eff2f3 38%, #d3d9dd 76%, #bac2c7 100%);
+  box-shadow: 0 0 0 0.75px #a9b2b8, 0 0 0 2px #e7eaec;
+}
+.tv-scr.tl {
+  left: 6px;
+  top: 6px;
+}
+.tv-scr.tr {
+  right: 6px;
+  top: 6px;
+}
+.tv-scr.bl {
+  left: 6px;
+  bottom: 6px;
+}
+.tv-scr.br {
+  right: 6px;
+  bottom: 6px;
+}
+
+.tv-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* ---- 头一行：名字、第几轮 …… 几人投了、倒计时 ---- */
+.tv-h {
+  flex: none;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+.tv-t {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.tv-t b {
+  font-family: var(--cn);
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: 0.16em;
+  color: #15191c;
+}
+.tv-t span {
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: #6b747b;
+}
+.tv-r {
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  color: #6b747b;
+}
+.tv-sp {
+  flex: 1;
+}
+.tv-st {
+  font-family: var(--cn);
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: 0.12em;
+  color: #15191c;
+}
+.tv-v {
+  display: flex;
+  align-items: baseline;
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 15px;
+  color: #6b747b;
+}
+.tv-v b {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 26px;
+  line-height: 1;
+  color: #15191c;
+}
+/* 倒计时：一小块深色玻璃，白色数字；最后 5 秒数字变红 */
+.tv-clk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 9px 0 11px;
+  border-radius: 5px;
+  background: radial-gradient(ellipse 115% 95% at 50% 32%, #181d21 0, #121619 55%, #0d1013 100%);
+  box-shadow: 0 0 0 1px #9aa3a9, 0 0 0 3px #e2e6e8, 0 0 0 4px #bcc3c8;
+  transition: opacity 0.25s;
+}
+.tv-clk-d {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 26px;
+  line-height: 1;
+  color: #f3f6f8;
+}
+.tv-clk-u {
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 13px;
+  color: #8c969c;
+}
+.tv-pnl.is-low .tv-clk-d {
+  color: #ff5a4e;
+}
+.tv-pnl.is-done .tv-clk {
+  opacity: 0;
+}
+
+/* 倒计时条：深色细槽，琥珀色光条往回缩 */
+.tv-bar {
+  flex: none;
+  position: relative;
+  height: 8px;
+  margin: 0 2px;
+  border-radius: 2px;
+  background: radial-gradient(ellipse 115% 95% at 50% 32%, #181d21 0, #121619 55%, #0d1013 100%);
+  box-shadow: 0 0 0 1px #9aa3a9, 0 0 0 2.5px #e2e6e8, 0 0 0 3.5px #bcc3c8;
+}
+.tv-bar-f {
+  position: absolute;
+  left: 1.5px;
+  right: 1.5px;
+  top: 1.5px;
+  bottom: 1.5px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, #ffd27a 0, #ffb020 55%, #f29a00 100%);
+  box-shadow: 0 0 6px rgba(255, 176, 32, 0.8);
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+.tv-pnl.is-low .tv-bar-f {
+  background: linear-gradient(180deg, #ff9a8c 0, #ff5a4e 55%, #e8382c 100%);
+  box-shadow: 0 0 6px rgba(255, 90, 78, 0.85);
+}
+
+/* ---- 三张备选卡片 ---- */
+.tv-cards {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 14px;
+}
+.tv-c {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  will-change: opacity;
+}
+.tv-c.is-none {
+  display: none;
+}
+.tv-c-in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  will-change: opacity, transform;
+}
+/* 题目在一块深色玻璃里（和辩题屏一样的玻璃） */
+.tv-c-g {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: radial-gradient(ellipse 110% 120% at 50% 30%, #181d21 0, #121619 60%, #0e1114 100%);
+  box-shadow: 0 0 0 1.5px #9aa3a9, 0 0 0 3.5px #e2e6e8, 0 0 0 4.5px #bcc3c8, inset 0 0 0 1px #262c30;
+}
+.tv-c-tx {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--sys);
+  font-weight: 600;
+  font-size: 25px;
+  line-height: 1.24;
+  letter-spacing: 0.03em;
+  color: #eef2f4;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.tv-c-s {
+  display: block;
+}
+.tv-c-tag {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  height: 17px;
+  padding: 0 5px;
+  display: flex;
+  align-items: center;
+  border-radius: 2px;
+  background: #f3f6f8;
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #15191c;
+}
+.tv-c-tag.is-none {
+  display: none;
+}
+/* 当选：整块玻璃亮白（和告示灯亮白一样），字换成深色 */
+.tv-c-lit {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(180deg, #ffffff 0, #f4f7f9 60%, #e6ecf0 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 22px rgba(255, 255, 255, 0.85);
+  will-change: opacity;
+}
+.tv-c-lit .tv-c-tx {
+  top: 14px;
+  color: #15191c;
+}
+.tv-c-lw {
+  position: absolute;
+  left: 7px;
+  top: 5px;
+  height: 18px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  border-radius: 2px;
+  background: #15191c;
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.tv-c.is-won .tv-c-lw {
+  opacity: 1;
+}
+
+/* 卡片下沿：字母键帽、票数槽（蓝）、票数 */
+.tv-c-f {
+  flex: none;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px;
+}
+.tv-c-k {
+  flex: none;
+  width: 28px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fdfdfd, #e9ecee);
+  box-shadow: 0 0 0 1px #aab2b8, 0 1.5px 0 #9aa3a9, inset 0 1px 0 #fff;
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 15px;
+  color: #15191c;
+}
+.tv-c-gg {
+  position: relative;
+  flex: 1;
+  height: 14px;
+  border-radius: 3px;
+  background: radial-gradient(ellipse 115% 95% at 50% 32%, #181d21 0, #121619 55%, #0d1013 100%);
+  box-shadow: 0 0 0 1px #9aa3a9, 0 0 0 3px #e2e6e8, 0 0 0 4px #bcc3c8;
+}
+.tv-c-gf {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #a9cbff 0, #6fa4ff 55%, #4d8cfa 100%);
+  box-shadow: 0 0 6px rgba(77, 140, 250, 0.7);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  transition: transform 0.3s ease-out;
+  will-change: transform;
+}
+.tv-c-n {
+  flex: none;
+  min-width: 40px;
+  text-align: right;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 24px;
+  line-height: 1;
+  color: #15191c;
+}
+
+/* ---- 右边：二维码（联网才有） ---- */
+.tv-qr {
+  flex: none;
+  width: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.tv-pnl.no-qr .tv-qr {
+  display: none;
+}
+.tv-qr-c {
+  width: 160px;
+  height: 160px;
+  padding: 6px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #c9cfd3;
+}
+.tv-qr-c svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tv-qr-t {
+  font-family: var(--cn);
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.2em;
+  color: #15191c;
+}
+
+/* ---- 辩题屏右上角的「观众题」标签：贴在屏框上的小牌子 ---- */
+.tv-tag {
+  position: absolute;
+  left: 1396px;
+  top: 480px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  border-radius: 3px;
+  background: #fdfdfd;
+  box-shadow: 0 0 0 1px #b4bcc1, 0 2px 5px rgba(40, 52, 60, 0.2);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.3s, transform 0.3s;
+  will-change: opacity, transform;
+}
+.tv-tag.tv-show {
+  opacity: 1;
+  transform: none;
+}
+.tv-tag b {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 3px 0 0 3px;
+  background: #15191c;
+  color: #fff;
+  font-family: var(--lat);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
+.tv-tag span {
+  padding: 0 9px 0 7px;
+  font-family: var(--cn);
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  color: #15191c;
+}

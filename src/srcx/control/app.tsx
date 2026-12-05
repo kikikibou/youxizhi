@@ -13,7 +13,7 @@ import { loadDoc, LocalHost } from '../transport/local.ts';
 import { apiBase, createRemoteRoom, RemoteHost } from '../transport/remote.ts';
 import { ConfirmDialog } from './dialogs.tsx';
 import { RoomView } from './room.tsx';
-import { defaultDraft, draftError, fromDraft, ParamsPanel, TopicsPanel, type Draft } from './setup.tsx';
+import { defaultDraft, draftError, fromDraft, localDraft, ParamsPanel, TopicsPanel, type Draft } from './setup.tsx';
 import { PHASE_NAME } from './text.ts';
 import { Eng, Key, Lamp, Modal, Panel, Stk } from './ui.tsx';
 import { embedCreds, pickText, randomSeed, SANDBOX, saveCreds, savedCreds, savedMode, saveMode, toSim, useFitZoom, type Mode, type RemoteCreds } from './util.ts';
@@ -352,8 +352,8 @@ function CreateView({
   onCancel: () => void;
 }) {
   const [rawDraft, setDraft] = useState<Draft>(defaultDraft);
-  // 单机房间不能开观众投票（观众的手机要连服务器）：表单里开着也按关着建
-  const draft: Draft = mode === 'local' && rawDraft.aud.on ? { ...rawDraft, aud: { ...rawDraft.aud, on: false } } : rawDraft;
+  // 单机房间不能开观众投票、观众选题（观众的手机要连服务器）：表单里开着也按关着建
+  const draft: Draft = mode === 'local' ? localDraft(rawDraft) : rawDraft;
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);

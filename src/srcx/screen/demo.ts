@@ -7,8 +7,9 @@
  * 场景的状态都是把真的事件按时刻喂进 newDoc / dispatch（规则引擎）得到的，没有手写的状态。
  */
 
-import { nextDeadline, type Emitted, type Event, type Params, type Side, type Speaker, type State } from '../engine/index.ts';
+import { DEFAULT_EVENTS, EVENT_CARDS, nextDeadline, type Emitted, type Event, type EventCard, type Params, type Side, type Speaker, type State } from '../engine/index.ts';
 import { dispatch, newDoc, type RoomDoc, type Roster } from '../room/doc.ts';
+import type { AudienceLive } from '../shared/protocol.ts';
 import type { Feed } from '../transport/host.ts';
 import { portrait } from './demo-portraits.ts';
 import type { Model } from './model.ts';
@@ -120,7 +121,37 @@ interface SceneDef {
   params?: Partial<Params>;
   topics?: string;
   photos?: boolean;
+  /** 观众三选一（方案第 12.1 节）的演示：这一轮 A / B / C 各几票（服务器实况的样子，跟着 Feed 一起给大屏） */
+  pickVotes?: number[];
   script: (s: Script) => Focus;
+}
+
+/** 演示用的观众实况：只有三选一的票数（只开观众选题、不开观众判决） */
+function demoAud(s: State, votes: number[]): AudienceLive {
+  const pk = s.pick && !s.pick.winner ? s.pick : null;
+  const counts: Record<string, number> = {};
+  pk?.cands.forEach((t, i) => (counts[t.id] = votes[i] ?? 0));
+  const p = s.params;
+  return {
+    key: 'DEMO00',
+    win: 'ready',
+    seq: 0,
+    ready: 0,
+    voters: 0,
+    awarded: 0,
+    counted: 0,
+    on: null,
+    needs: [],
+    online: 42,
+    feat: { judge: false, likes: p.topicLikes, pick: p.topicPick, submit: p.topicSubmit },
+    pick: pk ? { round: pk.round, counts, voters: votes.reduce((a, b) => a + b, 0) } : null,
+    pending: 0,
+  };
+}
+
+/** 主持人那边「截止」以后服务器发的定题意图（票数按 A / B / C 给） */
+function pickTopic(votes: number[]): Dyn {
+  return (s) => (s.pick ? { type: 'pickTopic', tally: Object.fromEntries(s.pick.cands.map((t, i) => [t.id, votes[i] ?? 0])) } : null);
 }
 
 /* ------------------------------------------------------------------ 一间本页的房间（和主控台的 LocalHost 一样处理事件） */
@@ -129,6 +160,7 @@ class Room {
   doc: RoomDoc;
   events: Emitted[] = [];
   ctx: Ctx = { vid: 0, rot: 0 };
+  pickVotes: number[] | null;
   constructor(
     def: SceneDef,
     readonly base: number,
@@ -136,6 +168,7 @@ class Room {
     const r = newDoc({ params: def.params, topicsText: def.topics ?? plain, seed: 11, now: base, id: 'DEMO' });
     if (!r.ok) throw new Error(r.message);
     this.doc = { ...r.doc, roster: roster(r.doc.state.params.judgeCount, def.photos ?? true) };
+    this.pickVotes = def.pickVotes ?? null;
   }
   run(ev: Event, at: number): Emitted[] {
     const { doc, result } = dispatch(this.doc, ev, at);
@@ -157,6 +190,7 @@ class Room {
       events: full ? this.events.filter((e) => e.at >= now - KEEP && e.at <= now) : events,
       full,
       offset: 0,
+      ...(this.pickVotes ? { aud: demoAud(d.state, this.pickVotes) } : {}),
     };
   }
 }
@@ -164,6 +198,47 @@ class Room {
 /* ------------------------------------------------------------------ 场景 */
 
 const S = (fn: (s: Script) => Focus, more: Omit<SceneDef, 'script'> = {}): SceneDef => ({ ...more, script: fn });
+
+/* 随机事件（方案第 12.2 节）：每张卡一个揭晓的定格（ev-<卡>），一个生效中的（ev-<卡>-on），几个结束的；ev-alarm 是警报 */
+const EVP: Partial<Params> = { events: { ...DEFAULT_EVENTS, on: true, cards: [...EVENT_CARDS] } };
+const trig = (card: EventCard): Event => ({ type: 'triggerEvent', card });
+/** 卡揭晓的那一刻往后 plus 毫秒（揭晓 = 警报开始 + 2 秒） */
+const REVEAL = (plus: number) => ({ type: 'evReveal', plus });
+const LIVE = (plus: number) => ({ type: 'evLive', plus });
+/** 开赛、正方说一会儿、来几票，然后按 E 出这张卡 */
+function evOpen(s: Script, votes: number, card: EventCard) {
+  s.open().votes(votes, 2200, [1, 3, 2, 5, 4, 6, 7, 1, 2]).wait(1500).do(trig(card));
+  return s;
+}
+const EV_SCENES: Record<string, SceneDef> = {
+  'ev-alarm': S((s) => (evOpen(s, 5, 'swap'), { type: 'evAlarm', plus: 760 }), { params: EVP, topics: withStance }),
+  'ev-alarm2': S((s) => (evOpen(s, 5, 'swap'), { type: 'evAlarm', plus: 1760 }), { params: EVP, topics: withStance }),
+  'ev-swap': S((s) => (evOpen(s, 5, 'swap'), REVEAL(1500)), { params: EVP, topics: withStance }),
+  'ev-swap-on': S((s) => (evOpen(s, 5, 'swap').wait(9000).speak('con').wait(2000).votes(2, 2000), LIVE(9000)), { params: EVP, topics: withStance }),
+  'ev-lock': S((s) => (evOpen(s, 5, 'lock'), REVEAL(1500)), { params: EVP }),
+  'ev-lock-on': S((s) => (evOpen(s, 5, 'lock').wait(9000).votes(1, 0), LIVE(4000)), { params: EVP }),
+  'ev-lock-end': S((s) => (evOpen(s, 5, 'lock').wait(9000).votes(2, 2500), { type: 'evEnd', plus: 700 }), { params: EVP }),
+  'ev-raise': S((s) => (evOpen(s, 7, 'raise'), REVEAL(1500)), { params: EVP }),
+  'ev-raise-on': S((s) => (evOpen(s, 7, 'raise').wait(9000).votes(1, 0), LIVE(3500)), { params: EVP }),
+  'ev-melee': S((s) => (evOpen(s, 4, 'melee'), REVEAL(1500)), { params: EVP }),
+  'ev-melee-on': S((s) => (evOpen(s, 4, 'melee').wait(8000).speak('con'), LIVE(9000)), { params: EVP }),
+  'ev-melee-fast': S((s) => (evOpen(s, 4, 'melee'), { type: 'evFast', plus: 1800 }), { params: EVP }),
+  'ev-platinum': S((s) => (evOpen(s, 3, 'platinum'), REVEAL(1500)), { params: EVP }),
+  'ev-platinum-on': S((s) => (evOpen(s, 3, 'platinum').wait(9000).votes(5, 3500, [1, 2, 1, 3, 2]), LIVE(9000 + 4 * 3500 + 600)), { params: EVP }),
+  'ev-refill': S((s) => (evOpen(s, 6, 'refill'), REVEAL(700)), { params: EVP }),
+  'ev-double': S((s) => (evOpen(s, 4, 'double'), REVEAL(1500)), { params: EVP }),
+  'ev-double-on': S((s) => (evOpen(s, 4, 'double').wait(9000).votes(2, 2500), { type: 'vote', plus: 380 }), { params: EVP }),
+  'ev-aid': S((s) => (s.open().set('con', 100_000).votes(4, 2200).wait(1500).do(trig('aid')), REVEAL(900)), { params: EVP }),
+  'ev-lower': S((s) => (evOpen(s, 4, 'lower'), REVEAL(1500)), { params: EVP }),
+  'ev-lower-on': S((s) => (evOpen(s, 4, 'lower').wait(9000).votes(1, 0), LIVE(4000)), { params: EVP }),
+  'ev-challenge': S((s) => (evOpen(s, 4, 'challenge'), REVEAL(1500)), { params: EVP }),
+  'ev-challenge-on': S((s) => (evOpen(s, 4, 'challenge').wait(9000).votes(2, 4000), LIVE(14000)), { params: EVP }),
+  'ev-challenge-win': S((s) => (evOpen(s, 4, 'challenge').wait(9000).votes(4, 3000), { type: 'evEnd', plus: 900 }), { params: EVP }),
+  'ev-challenge-fail': S((s) => (evOpen(s, 4, 'challenge').wait(9000).votes(1, 0), { type: 'evEnd', plus: 900 }), { params: EVP }),
+  'ev-freeze': S((s) => (s.open().votes(11, 1800).wait(6000).do(trig('freeze')), REVEAL(1500)), { params: EVP }),
+  'ev-freeze-on': S((s) => (s.open().votes(11, 1800).wait(6000).do(trig('freeze')), LIVE(4000)), { params: EVP }),
+  'ev-double-end': S((s) => (evOpen(s, 4, 'double'), { type: 'evEnd', plus: 500 }), { params: EVP }),
+};
 
 export const SCENES: Record<string, SceneDef> = {
   lobby: S(() => 3000),
@@ -288,6 +363,44 @@ export const SCENES: Record<string, SceneDef> = {
     },
     { photos: false },
   ),
+  /* 观众选题（方案第 12.1 节） */
+  pick: S(
+    (s) => {
+      s.wait(1000).do({ type: 'startMatch' });
+      return { type: 'pickStart', plus: 8000 };
+    },
+    { params: { topicPick: true, topicLikes: true }, topics: withStance, pickVotes: [11, 6, 9] },
+  ),
+  picklow: S(
+    (s) => {
+      s.wait(1000).do({ type: 'startMatch' });
+      return { type: 'pickStart', plus: 16600 };
+    },
+    { params: { topicPick: true }, topics: withStance, pickVotes: [12, 7, 13] },
+  ),
+  pickdone: S(
+    (s) => {
+      s.wait(1000).do({ type: 'startMatch' }).wait(20000).do(pickTopic([14, 6, 11]));
+      return { type: 'pickResult', plus: 1600 };
+    },
+    { params: { topicPick: true }, topics: withStance, pickVotes: [14, 6, 11] },
+  ),
+  picktie: S(
+    (s) => {
+      s.wait(1000).do({ type: 'startMatch' }).wait(20000).do(pickTopic([10, 4, 10]));
+      return { type: 'pickResult', plus: 650 };
+    },
+    { params: { topicPick: true }, topics: withStance, pickVotes: [10, 4, 10] },
+  ),
+  audtopic: S(
+    (s) => {
+      s.wait(1000).do({ type: 'startMatch' }).wait(1500).do({ type: 'addTopic', text: '食堂该不该取消辣菜窗口', audience: true, next: true });
+      s.wait(2500).do({ type: 'startTopic' }).wait(1000).speak('pro').wait(1500).votes(3, 2000);
+      return s.t + 1200;
+    },
+    { params: { topicSubmit: true } },
+  ),
+  ...EV_SCENES,
 };
 
 function sortedSteps(def: SceneDef): { steps: Step[]; focus: Focus } {

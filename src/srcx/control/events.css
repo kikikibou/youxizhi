@@ -1,0 +1,299 @@
+/* 主控台的随机事件模块（events.tsx）：流程键那一条上的 E 键帽 + 一块深色玻璃屏。类别色和大屏一致：危机红、机遇金、挑战蓝紫 */
+
+.evm {
+  --ev: #5b656c;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  /* 流程键那一条放不下：随机事件自己占第二行（评委区让出一点高度） */
+  flex: 1 1 100%;
+  order: 10;
+  margin-top: -1px;
+}
+.evm-alarm {
+  --ev: var(--red);
+}
+.evm-crisis {
+  --ev: #ff4a3d;
+}
+.evm-chance {
+  --ev: #ffc23a;
+}
+.evm-challenge {
+  --ev: #8a7bff;
+}
+.evm > .key {
+  flex: none;
+}
+/* 警报响着：E 键帽这时按不了（Esc 取消），但当警报灯用，亮红一明一暗 */
+.evm-alarm > .key.lit-red.is-off .cap {
+  background: linear-gradient(180deg, #ff9184 0, #ff5b4d 55%, #ff4a3d 100%);
+  color: var(--red-ink);
+  box-shadow: var(--capshadow), 0 0 6px 1px rgba(255, 74, 61, 0.55);
+  animation: evm-blink 0.3s steps(2, jump-none) infinite alternate;
+}
+.evm-alarm > .key.lit-red.is-off .hk kbd {
+  background: var(--ink);
+}
+.evm-g {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 4px 4px 4px 8px;
+  padding: 3px;
+}
+.evm-g .gls {
+  display: grid;
+  grid-template-columns: 5px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+  padding: 0 12px 0 0;
+}
+.evm-stripe {
+  align-self: stretch;
+  background: var(--ev);
+  box-shadow: 0 0 8px 1px color-mix(in srgb, var(--ev) 60%, transparent);
+}
+.evm-idle .evm-stripe,
+.evm-ended .evm-stripe {
+  box-shadow: none;
+  opacity: 0.55;
+}
+.evm-alarm .evm-stripe {
+  animation: evm-blink 0.3s steps(2, jump-none) infinite alternate;
+}
+@keyframes evm-blink {
+  to {
+    opacity: 0.25;
+  }
+}
+.evm-tag {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.evm-tag b {
+  padding: 2px 5px;
+  border-radius: 2px;
+  background: var(--ev);
+  color: #14181b;
+  font-family: var(--cn);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  line-height: 1.1;
+}
+.evm-idle .evm-tag b,
+.evm-ended .evm-tag b {
+  background: #3a4247;
+  color: #aeb7bd;
+}
+.evm-tag em {
+  font-family: var(--lat);
+  font-style: normal;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  color: #7f8990;
+}
+.evm-txt {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+.evm-txt b {
+  flex: none;
+  font-family: var(--cn);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--digit);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.evm-idle .evm-txt b,
+.evm-ended .evm-txt b {
+  color: #aeb7bd;
+}
+.evm-txt span {
+  min-width: 0;
+  font-family: var(--sys);
+  font-size: 12.5px;
+  color: #9aa4ab;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.evm-read {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.evm-read b {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--ev);
+  font-variant-numeric: tabular-nums;
+}
+.evm-idle .evm-read b,
+.evm-ended .evm-read b {
+  color: #8a949b;
+}
+.evm-read em {
+  font-family: var(--cn);
+  font-style: normal;
+  font-size: 10px;
+  color: #8a949b;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.evm-bar {
+  position: absolute;
+  left: 5px;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--ev);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--p));
+  opacity: 0.9;
+}
+.pn.cs:has(.evm) {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding-bottom: 4px;
+}
+/* 第一行照旧：告示条按剩下的宽度伸缩，不被挤到下一行 */
+.pn.cs:has(.evm) .ann {
+  flex-basis: 0;
+}
+.evm > .key {
+  min-width: 128px;
+}
+
+/* ------------------------------------------------------------------ 参数表里的「随机事件」 */
+
+/* 开了以后整块罩一层很淡的警报红（和大屏警报同一个意思：这一块会打断比赛） */
+.evf.is-on {
+  background: linear-gradient(180deg, rgba(255, 74, 61, 0.045), rgba(255, 74, 61, 0.015));
+  box-shadow: inset 0 0 0 1px rgba(255, 74, 61, 0.3);
+}
+.evf .inp.num.evf-n {
+  display: inline-block;
+  width: 50px;
+  height: 24px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+.evf .pf-row > .inp.num.evf-n {
+  width: 88px;
+  height: 30px;
+  font-size: 13px;
+}
+.evf-range {
+  grid-column: span 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--lbl);
+  white-space: nowrap;
+}
+.evf-cards {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+.evf-card {
+  --ev: #ff4a3d;
+  padding: 5px 8px 5px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 3px 0 0 #c9cfd3, inset 0 0 0 1px rgba(24, 32, 38, 0.08);
+}
+.evf-chance {
+  --ev: #e7a419;
+}
+.evf-challenge {
+  --ev: #7a6cff;
+}
+.evf-card.is-on {
+  background: #fff;
+  box-shadow: inset 3px 0 0 var(--ev), inset 0 0 0 1px rgba(24, 32, 38, 0.14), 0 1px 1px rgba(24, 32, 38, 0.08);
+}
+.evf-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding-left: 4px;
+}
+.evf-h input {
+  margin: 0;
+  accent-color: var(--engrave);
+}
+.evf-h b {
+  font-family: var(--cn);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--engrave);
+}
+.evf-card:not(.is-on) .evf-h b {
+  color: var(--lbl);
+  font-weight: 500;
+}
+.evf-star {
+  font-size: 11px;
+  color: #c98a00;
+}
+.evf-cat {
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: var(--ev);
+  color: #14181b;
+  font-family: var(--cn);
+  font-style: normal;
+  font-weight: 600;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+}
+.evf-card:not(.is-on) .evf-cat {
+  background: #dfe3e6;
+  color: var(--lbl);
+}
+.evf-chance .evf-cat {
+  background: #ffc23a;
+}
+.evf-bonus {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--lbl);
+  white-space: nowrap;
+}
+.evf-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 5px;
+  margin: 5px 0 1px 24px;
+  font-size: 12px;
+  color: var(--lbl);
+}
+.evf-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.evf-seg + .evf-seg::before {
+  content: '·';
+  margin-right: 1px;
+  color: #a4adb3;
+}

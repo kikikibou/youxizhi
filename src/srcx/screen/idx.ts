@@ -104,9 +104,11 @@ export class Idx {
           const cell = (phase === 'PLAY' ? (e.voteCount as number) : (e.totalCells as number)) - 1;
           if (phase === 'PLAY') {
             this.voteArr[cell] = at + ARR;
+            if (e.x2 && cell > 0) this.voteArr[cell - 1] = at + ARR; // 随机事件「双倍票」：一票亮两格
             running = cell + 1;
           } else {
             this.fuseArr[cell] = at + ARR;
+            if (e.x2 && cell > 0) this.fuseArr[cell - 1] = at + ARR;
           }
           if (seat !== null) this.judgeVoteAt[seat] = at;
           const aud = Number(e.audience) || 0;

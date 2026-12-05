@@ -346,11 +346,11 @@ export function build(stage: HTMLElement, L: Layout): UI {
   const dropY = L.panel === 'anonymous' ? JLY + 18 : JLY - 6;
   if (hasJ) {
     const x0 = Math.min(JRX[0], 960);
-    const x1 = Math.max(JRX[JRX.length - 1], 960, L.aud ? L.aud.rx : 0);
+    const x1 = Math.max(JRX[JRX.length - 1], 960, L.aud?.judge ? L.aud.rx : 0);
     rail(rg, `M${x0},${BUS} H${x1}`);
     for (const x of JRX) rail(rg, `M${x},${BUS} V${dropY}`);
-    // 观众模块的竖光导也接在评委总线上
-    if (L.aud) {
+    // 观众模块的竖光导也接在评委总线上（只开观众选题时模块不出票，不接）
+    if (L.aud?.judge) {
       rail(rg, `M${L.aud.rx},${BUS} V${JLY - 6}`);
       node(rg, L.aud.rx, BUS);
     }
@@ -368,7 +368,7 @@ export function build(stage: HTMLElement, L: Layout): UI {
     node(rg, 960, FY);
     chev(rg, 972, 812, 'u');
     // 不显示评委时没有总线：观众的光从模块上沿直接接到中轴
-    if (L.aud) rail(rg, `M${L.aud.rx},${JLY - 6} V${BUS} H960 V836`);
+    if (L.aud?.judge) rail(rg, `M${L.aud.rx},${JLY - 6} V${BUS} H960 V836`);
   }
   const voteSrc = hasJ ? { x: 960, y: BUS } : { x: 960, y: 834 };
 

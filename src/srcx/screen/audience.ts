@@ -4,6 +4,8 @@
  *   模块的竖光导接在评委总线上，观众票的光从这里跑到票数条（build.ts 的 votePath）。
  * - 入场和抽题时（票数条空着），票数板右半边夹一张大一点的二维码牌，方便台下扫。
  * 人数（准备了几人、投了几人）只有服务器知道，从 AudienceLive 来；张数、开没开、过线票数从引擎状态来（每帧推进的那份）。
+ * 只开了观众选题（方案第 12.1 节，没开观众判决）：模块一直是二维码，读数是在线人数（三选一时是投了几人），二维码牌写「扫码选题」。
+ * 三选一进行中票数板被备选卡片盖住（topicvote.ts，卡片自己带二维码），这块二维码牌先收起来。
  * 只改变了的字和 class；动的只有 transform / opacity（大屏的性能规则，见 style.css 开头）。
  */
 
@@ -31,6 +33,12 @@ export interface AudUI {
   card: HTMLElement;
   cardQr: HTMLElement;
   cardN: HTMLElement;
+  cardH: HTMLElement;
+  cardE: HTMLElement;
+  cardP: HTMLElement;
+  cardL: HTMLElement;
+  /** 开没开观众判决（没开 = 只开了观众选题） */
+  judge: boolean;
   /** 二维码现在画的是哪个链接 */
   qrFor: string;
   ticksFor: string;
@@ -45,7 +53,7 @@ export function buildAudience(stage: HTMLElement, L: Layout): AudUI | null {
   ink(root, g.rx + 62, 860, 'AUDIENCE', { lat: true, fs: 10, dim: true });
 
   const top = JLY - 4;
-  const box = el(root, 'aq-box', `left:${g.gx}px;top:${top}px;width:${g.w}px`);
+  const box = el(root, `aq-box${g.judge ? '' : ' aq-tp'}`, `left:${g.gx}px;top:${top}px;width:${g.w}px`);
   // 左边：二维码（题与题之间）/ 观众票的灯（本题进行中）
   const left = el(box, 'aq-left');
   const qr = el(left, 'aq-qr');
@@ -78,21 +86,37 @@ export function buildAudience(stage: HTMLElement, L: Layout): AudUI | null {
   for (const c of ['tl', 'tr', 'bl', 'br']) el(card, `aq-scr ${c}`);
   const cardQr = el(card, 'aq-card-qr');
   const cardT = el(card, 'aq-card-t');
-  el(cardT, 'aq-card-h', '', 'div').innerHTML = '<b>观众投票</b><span>AUDIENCE VOTE</span>';
-  const tip = el(cardT, 'aq-card-p', '', 'p');
-  tip.append('每道题开始前按「准备投票」，', document.createElement('br'), '开始后听到好内容投 1 票。');
+  const cardHd = el(cardT, 'aq-card-h', '', 'div');
+  const cardH = el(cardHd, '', '', 'b');
+  const cardE = el(cardHd, '', '', 'span');
+  const cardP = el(cardT, 'aq-card-p', '', 'p');
   const cardRow = el(cardT, 'aq-card-r');
-  el(cardRow, 'aq-card-l', '', 'span').textContent = '已准备';
+  const cardL = el(cardRow, 'aq-card-l', '', 'span');
   const cardN = el(cardRow, 'aq-card-n', '', 'b');
   el(cardRow, 'aq-card-u', '', 'span').textContent = '人';
 
-  return { root, box, qr, lamps, cap, num, of, gauge, fill, ticks, st, card, cardQr, cardN, qrFor: '', ticksFor: '' };
+  return { root, box, qr, lamps, cap, num, of, gauge, fill, ticks, st, card, cardQr, cardN, cardH, cardE, cardP, cardL, judge: g.judge, qrFor: '', ticksFor: '' };
+}
+
+/** 二维码牌上的说明：开了哪些观众功能就说哪几句（每句一行） */
+function cardLines(p: State['params'], judge: boolean): string[] {
+  const out: string[] = [];
+  if (judge) out.push('每道题开始前按「准备投票」，', '开始后听到好内容投 1 票。');
+  const more = [p.topicLikes ? '点赞' : '', p.topicPick ? '三选一' : '', p.topicSubmit ? '投稿' : ''].filter(Boolean);
+  if (judge) {
+    if (more.length) out.push(`还能给题目${more.join('、')}。`);
+    return out;
+  }
+  if (p.topicLikes) out.push('给想听的题点赞，赞多的更容易抽到。');
+  if (p.topicPick) out.push('每道题先抽 3 道，大家投票选。');
+  if (p.topicSubmit) out.push('想辩什么题？可以投稿。');
+  return out;
 }
 
 const qrSvg = (text: string) => renderSVG(text, { border: 1, whiteColor: '#FFFFFF', blackColor: '#15191C' });
 
-/** 每帧：v = 推进到现在的状态，live = 服务器最近发来的观众实况 */
-export function renderAudience(A: AudUI | null, v: State, live: AudienceLive | null, roomId: string, lite: boolean) {
+/** 每帧：v = 推进到现在的状态，live = 服务器最近发来的观众实况。hideCard = 三选一的卡片正盖着票数板（topicvote.ts） */
+export function renderAudience(A: AudUI | null, v: State, live: AudienceLive | null, roomId: string, lite: boolean, hideCard = false) {
   if (!A) return;
   const p = v.params;
   const playing = v.phase === 'PLAY' || v.phase === 'BONUS';
@@ -109,9 +133,36 @@ export function renderAudience(A: AudUI | null, v: State, live: AudienceLive | n
   }
 
   // 入场、抽题：票数板上夹一张大二维码牌
-  const showCard = !!url && (v.phase === 'LOBBY' || v.phase === 'DRAW');
+  const showCard = !!url && (v.phase === 'LOBBY' || v.phase === 'DRAW') && !hideCard;
   cls(A.card, 'aq-show', showCard);
-  txt(A.cardN, String(live && live.win === 'ready' ? live.ready : 0));
+  txt(A.cardN, String(A.judge ? (live && live.win === 'ready' ? live.ready : 0) : (live?.online ?? 0)));
+  txt(A.cardH, A.judge ? '观众投票' : '扫码选题');
+  txt(A.cardE, A.judge ? 'AUDIENCE VOTE' : 'AUDIENCE PICKS');
+  txt(A.cardL, A.judge ? '已准备' : '在线');
+  const lines = cardLines(p, A.judge).join('\n');
+  if (A.cardP.dataset.k !== lines) {
+    A.cardP.dataset.k = lines;
+    A.cardP.textContent = '';
+    lines.split('\n').forEach((x, i) => {
+      if (i) A.cardP.appendChild(document.createElement('br'));
+      A.cardP.append(x);
+    });
+  }
+
+  // 只开了观众选题：模块一直放二维码，读数是在线人数；三选一进行中是投了几人
+  if (!A.judge) {
+    cls(A.box, 'is-ready', true);
+    cls(A.box, 'is-topic', false);
+    cls(A.box, 'is-off', false);
+    const pk = v.phase === 'DRAW' && v.pick && !v.pick.winner ? v.pick : null;
+    const pl = pk && live?.pick && live.pick.round === pk.round ? live.pick : null;
+    txt(A.cap, pk ? '三选一 · 已投' : '观众扫码 · 选题');
+    txt(A.num, String(pk ? (pl?.voters ?? 0) : (live?.online ?? 0)));
+    txt(A.of, pk ? '人' : '人在线');
+    const can = [p.topicLikes ? '点赞' : '', p.topicSubmit ? '投稿' : ''].filter(Boolean);
+    txt(A.st, pk ? '扫码投三选一' : can.length ? `扫码${can.join('、')}` : '抽题时扫码投票');
+    return;
+  }
 
   cls(A.box, 'is-ready', win === 'ready');
   cls(A.box, 'is-topic', win !== 'ready');

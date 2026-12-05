@@ -24,9 +24,9 @@
     {
       "name": "srcx-server",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["--dns-result-order=ipv4first", "game/server/node_modules/wrangler/bin/wrangler.js", "dev", "-c", "srcx-server/wrangler.jsonc", "--ip", "127.0.0.1", "--port", "8790"],
-      "port": 8790,
-      "url": "http://127.0.0.1:8790"
+      "runtimeArgs": ["--dns-result-order=ipv4first", "game/server/node_modules/wrangler/bin/wrangler.js", "dev", "-c", "srcx-server/wrangler.jsonc", "--ip", "127.0.0.1", "--port", "18790"],
+      "port": 18790,
+      "url": "http://127.0.0.1:18790"
     },
     {
       "name": "dbtk-server",

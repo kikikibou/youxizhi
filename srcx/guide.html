@@ -35,11 +35,12 @@
             <li><a href="#console"><span class="n">06</span>比赛中：主控台</a></li>
             <li><a href="#keys"><span class="n">07</span>热键表</a></li>
             <li><a href="#judge"><span class="n">08</span>评委手机</a></li>
-            <li><a href="#audience"><span class="n">09</span>观众投票（联网，可选）</a></li>
-            <li><a href="#fix"><span class="n">10</span>出了岔子怎么办</a></li>
-            <li><a href="#logs"><span class="n">11</span>赛后：日志和快照</a></li>
-            <li><a href="#options"><span class="n">12</span>大屏的网址选项</a></li>
-            <li><a href="#network"><span class="n">13</span>现场网络</a></li>
+            <li><a href="#audience"><span class="n">09</span>观众参与（联网，可选）</a></li>
+            <li><a href="#events"><span class="n">10</span>随机事件（可选）</a></li>
+            <li><a href="#fix"><span class="n">11</span>出了岔子怎么办</a></li>
+            <li><a href="#logs"><span class="n">12</span>赛后：日志和快照</a></li>
+            <li><a href="#options"><span class="n">13</span>大屏的网址选项</a></li>
+            <li><a href="#network"><span class="n">14</span>现场网络</a></li>
           </ol>
         </nav>
         <p class="note doc-hint">截图都是演示画面，点开能看大图。</p>
@@ -149,7 +150,7 @@
         </figure>
         <h3>参数</h3>
         <ul>
-          <li>每一项都能改，含义和默认值见<a href="./rules.html#params">赛制介绍第 11 节</a>。</li>
+          <li>每一项都能改，含义和默认值见<a href="./rules.html#params">赛制介绍第 12 节</a>。</li>
           <li>表下面有检查：引信上限不大于过线票数时<b>不能建房</b>；评委人数 × 每格秒数 不大于回票间隔时会提醒，仍然可以建。</li>
           <li>建好以后，在入场阶段（比赛开始前）还能改参数和题库，改完按「应用」。开赛以后只有评委人数能改，而且只能在题与题之间改，下一题生效。</li>
         </ul>
@@ -184,7 +185,7 @@
           <li>大屏只显示，不接受操作。大屏窗口关掉了，主控台再按 <span class="hk"><kbd>B</kbd></span>，马上回到当前画面。</li>
           <li>联网房间的大屏链接带着大屏口令，只在<b>建房的那台电脑</b>上有（「房间 · 座位」里可以复制）。</li>
           <li>大屏不显示评委的入座二维码。</li>
-          <li>想换音量、关声音、开低配模式，见第 12 节。</li>
+          <li>想换音量、关声音、开低配模式，见第 13 节。</li>
         </ul>
       </section>
 
@@ -305,6 +306,10 @@
             <div class="krow"><span class="hk"><kbd>G</kbd></span><span>强制过关：2 秒内按两下</span></div>
             <div class="krow"><span class="hk"><kbd>T</kbd></span><span>改时间：打开对话框，, / . 选哪一方</span></div>
             <div class="krow"><span class="hk"><kbd>Ctrl</kbd><kbd>Z</kbd></span><span>撤销最近一步</span></div>
+            <h3>随机事件（设置里开了才有）</h3>
+            <div class="krow"><span class="hk"><kbd>E</kbd></span><span>手动出一张：警报 2 秒 + 揭晓 6 秒，期间所有钟停</span></div>
+            <div class="krow"><span class="hk"><kbd>Esc</kbd></span><span>警报响着（揭晓之前）时取消这张</span></div>
+            <div class="krow"><span class="hk"><kbd>Ctrl</kbd><kbd>Z</kbd></span><span>警报时 = 取消；揭晓以后 = 撤销这张，恢复它改过的过线、票、时间</span></div>
           </div>
         </div>
       </section>
@@ -355,7 +360,7 @@
       <!-- ============================================================ 09 -->
       <section class="pn doc-sec" id="audience">
         <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
-        <h2 class="doc-h2"><span class="n">09</span>观众投票（联网，可选）<span class="eng-en">Audience</span></h2>
+        <h2 class="doc-h2"><span class="n">09</span>观众参与（联网，可选）<span class="eng-en">Audience</span></h2>
         <p>想让台下的观众也参与，可以在建房时打开「观众投票」。规则见<a href="./rules.html#audience">赛制介绍第 10 节</a>：观众每道题开始前按「准备投票」，题目开始后每人投 1 次，准备的人里投了的到 20% / 40% / 60% 各换一张观众票（默认）。</p>
         <h3>怎么开</h3>
         <ol>
@@ -387,12 +392,84 @@
             <li>一台手机算一个人：换浏览器、清掉网站数据可以多投，这套工具防不住，靠现场秩序。</li>
           </ul>
         </div>
+        <h3>观众选题和投稿</h3>
+        <p>规则见<a href="./rules.html#audience">赛制介绍第 10 节</a>。三项各自开关，也可以不开观众投票、只开这几项。</p>
+        <ol>
+          <li>新建<b>联网</b>房间，参数表「观众投票」下面是「观众选题」：题库点赞、限时三选一、观众投稿，要哪项就选「开」。开了的会露出各自的数字：每人最多点几道、热门加成、倒计时几秒、每人最多投几条。</li>
+          <li>观众用的是同一个观众链接和二维码。只开了这几项、没开观众投票时，大屏的二维码牌写「扫码选题」，评委那排最右边的观众模块只放二维码和在线人数；观众手机上没有「判决」那一页。</li>
+        </ol>
+        <h3>比赛中：三选一</h3>
+        <ul>
+          <li>每次抽题（开赛、Enter 下一题、跳题以后）先开一轮投票：主控台的辩题屏换成三道备选和票数，下面一行是倒计时和几人投了；大屏的票数板上盖着三张备选卡和二维码，辩题屏写「观众正在选题」。</li>
+          <li><b>到点自动定题。</b>Enter 提前截止；R 换一组备选；I 手动输题（这一轮作废）。R 和 I 都能 Ctrl Z 撤销。暂停（P）时倒计时也停。</li>
+          <li>题库只剩 2 道时是二选一，只剩 1 道就直接用它。</li>
+        </ul>
+        <h3>比赛中：审稿和点赞榜</h3>
+        <ul>
+          <li>辩题区右上角有一个「投稿 · 待审 N」键（只开点赞时是「点赞榜」），有待审的投稿就亮琥珀。按一下打开「观众选题」。入场页也有这一块，开赛前就能先审。</li>
+          <li>每条投稿三个键：<b>通过</b>（进题库，抽到时大屏标「观众题」）、<b>下一题用它</b>（抽题阶段按就马上换上，能撤销；别的时候按就是下一次抽题直接用它，不开三选一）、<b>不通过</b>（投稿的人手机上看得到；审过的列表里还能「改成通过」）。</li>
+          <li>点赞榜：赞最多的 10 道，和它们这会儿被抽中的概率。</li>
+          <li>日志里有「三选一第 n 轮」「三选一截止」「三选一结果」「观众投稿进题库」「投稿没通过」这几种。</li>
+        </ul>
+        <div class="pair">
+          <figure class="shot">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/ctl-picks.webp" width="1000" height="587" alt="主控台的「观众选题」：待审的投稿、点赞榜" /></div>
+            <figcaption>主控台的「观众选题」：上面是待审的投稿（通过 / 下一题用它 / 不通过），下面是点赞榜。</figcaption>
+          </figure>
+          <figure class="shot">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/aud-pick.webp" width="540" height="942" alt="观众手机上的三选一：三张备选，已经投了 A" /></div>
+            <figcaption>观众手机的「选题」页：三选一进行中，已经投了 A（截止前点另一张可以改）。下面是题库，每道一个「赞」键。</figcaption>
+          </figure>
+        </div>
       </section>
 
       <!-- ============================================================ 10 -->
+      <section class="pn doc-sec" id="events">
+        <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
+        <h2 class="doc-h2"><span class="n">10</span>随机事件（可选）<span class="eng-en">Random events</span></h2>
+        <p>闯关途中突然响警报、翻开一张事件卡，改一改这道题的规则。规则和每张卡见<a href="./rules.html#events">赛制介绍第 11 节</a>。单机、联网房间都能开。</p>
+        <h3>怎么开</h3>
+        <ol>
+          <li>建房的参数表里找「随机事件」，选「开：随机出卡」。</li>
+          <li><b>每题机会</b>（默认 30%，第 1 关不出）和<b>出现时刻</b>（本题累计发言 45 到 150 秒之间）。</li>
+          <li>下面每张卡一行：勾上的才会抽到。★ 是默认开的 6 张；标「奖励时间可出」的三张，奖励时间里按 <span class="hk"><kbd>E</kbd></span> 能出。勾上的卡会露出自己的数（发言锁定要再拿几票、白金时刻的窗口几秒……），都能改。</li>
+        </ol>
+        <h3>比赛中</h3>
+        <ul>
+          <li>主控台流程键那一条下面多一个「随机事件」模块：左边 <span class="hk"><kbd>E</kbd></span> 键，右边一块屏。平时写「待命」，以及这道题会不会自动出、大约再说多少秒；警报时亮红；揭晓以后是卡名、一句话规则、还剩几秒或拿到几票，下面一条进度。</li>
+          <li><span class="hk"><kbd>E</kbd></span>：马上出一张（第 1 关、频率设成 0 也能出，只抽当时满足条件的卡）。已经有一张在生效时按不了。</li>
+          <li>警报那 2 秒里 <span class="hk"><kbd>Esc</kbd></span>（或 <span class="hk"><kbd>Ctrl</kbd><kbd>Z</kbd></span>）取消：这张不生效，钟接着走，这道题不再自动来。</li>
+          <li>揭晓以后想撤销，按 <span class="hk"><kbd>Ctrl</kbd><kbd>Z</kbd></span>：恢复它改过的过线票数、评委的票、加的时间、多算的票；时间不倒流。</li>
+          <li><b>警报加揭晓一共 8 秒，所有计时自己停着</b>（大屏 HOLD 灯亮），不用按 <span class="hk"><kbd>P</kbd></span>；评委照常能投。</li>
+          <li>发言锁定中，换成另一方的键会被拒绝（提示还差几票）；<span class="hk"><kbd>N</kbd></span> 照常能按，再开口的还得是被锁的一方。</li>
+          <li>日志里每一步都有一行：警报、揭晓（卡名和数字）、短兵相接开始走双倍、解除（原因）、取消、撤销。</li>
+        </ul>
+        <figure class="shot">
+          <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/ctl-ev.webp" width="1000" height="105" alt="主控台的流程键一条：下面是随机事件模块，限时挑战进行中" /></div>
+          <figcaption>主控台流程键那一条：下面一行是随机事件模块。限时挑战进行中：拿到 0 / 4 票，还剩 37.9 秒。</figcaption>
+        </figure>
+        <h3>评委手机上</h3>
+        <ul>
+          <li>辩题屏下面多一块事件牌：警报时整块红色闪、手机震一下；揭晓以后是卡名、一句话规则和读数。</li>
+          <li><b>白金时刻：</b>票用完了投票键也亮着，「不限量」灯亮。投了一票以后，键外面一圈蓝线 3 秒画满，才能再投。</li>
+          <li><b>双倍票：</b>「×2 双倍票」灯亮。<b>立场互换：</b>辩题屏里正反方的立场字对调。</li>
+        </ul>
+        <div class="phones">
+          <figure class="shot shot-phone">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/judge-ev-alarm.webp" width="540" height="1218" alt="评委手机：随机事件警报" /></div>
+            <figcaption>警报：辩题屏下面的事件牌红色闪，1 秒后揭晓。</figcaption>
+          </figure>
+          <figure class="shot shot-phone">
+            <div class="shot-img"><img loading="lazy" decoding="async" src="/src/srcx/home/img/judge-ev-plat.webp" width="540" height="1218" alt="评委手机在白金时刻：票用完了也能投，投票键外一圈冷却线" /></div>
+            <figcaption>白金时刻：3 票都投完了，「不限量」亮着；刚投过一票，键外的蓝线画满才能再投。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- ============================================================ 11 -->
       <section class="pn doc-sec" id="fix">
         <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
-        <h2 class="doc-h2"><span class="n">10</span>出了岔子怎么办<span class="eng-en">Fallbacks</span></h2>
+        <h2 class="doc-h2"><span class="n">11</span>出了岔子怎么办<span class="eng-en">Fallbacks</span></h2>
         <dl class="qa">
           <dt>评委按错了，多投了一票</dt>
           <dd>按 <span class="hk"><kbd>⇧</kbd></span> + 座位号「减票」：撤掉这位评委最近的一票，票退回给他。奖励时间里从引信末尾减一格；剩不到一格时不能减。已经过线的，减票不会退回闯关阶段。评委自己投的票不能用撤销撤掉，只能减票。</dd>
@@ -405,7 +482,7 @@
 
           <dt>主控按错了</dt>
           <dd>
-            <span class="hk"><kbd>Ctrl</kbd><kbd>Z</kbd></span> 撤销最近一步（只保证一步）。能撤的有：跳题、强制过关、代投、手动票、减票、改时间、重抽、手动输题。切换发言方和暂停不算，再按一次就行。
+            <span class="hk"><kbd>Ctrl</kbd><kbd>Z</kbd></span> 撤销最近一步（只保证一步）。能撤的有：跳题、强制过关、代投、手动票、减票、改时间、重抽、手动输题、随机事件。切换发言方和暂停不算，再按一次就行。
             <ul>
               <li>撤销<b>不倒流时间</b>：之后走掉的发言时间、评委之后投的票都保留。</li>
               <li>跳题和强制过关，只能在下一题开始之前撤销。撤销跳题以后，回到原来那道题，发言方是空的，要重新指定；中间新抽出来的那道题算用过。</li>
@@ -436,10 +513,10 @@
         </dl>
       </section>
 
-      <!-- ============================================================ 11 -->
+      <!-- ============================================================ 12 -->
       <section class="pn doc-sec" id="logs">
         <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
-        <h2 class="doc-h2"><span class="n">11</span>赛后：日志和快照<span class="eng-en">Logs</span></h2>
+        <h2 class="doc-h2"><span class="n">12</span>赛后：日志和快照<span class="eng-en">Logs</span></h2>
         <div class="two">
           <div>
             <ul>
@@ -456,10 +533,10 @@
         </div>
       </section>
 
-      <!-- ============================================================ 12 -->
+      <!-- ============================================================ 13 -->
       <section class="pn doc-sec" id="options">
         <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
-        <h2 class="doc-h2"><span class="n">12</span>大屏的网址选项<span class="eng-en">Display options</span></h2>
+        <h2 class="doc-h2"><span class="n">13</span>大屏的网址选项<span class="eng-en">Display options</span></h2>
         <p>在大屏窗口的网址后面加上这些，回车重新打开：</p>
         <table class="tbl">
           <thead>
@@ -480,10 +557,10 @@
         <p>每个提示音什么时候响，可以先在<a href="./sounds.html">音效试听页</a>听一遍。</p>
       </section>
 
-      <!-- ============================================================ 13 -->
+      <!-- ============================================================ 14 -->
       <section class="pn doc-sec" id="network">
         <span class="dz tl" aria-hidden="true"></span><span class="dz tr" aria-hidden="true"></span><span class="dz bl" aria-hidden="true"></span><span class="dz br" aria-hidden="true"></span>
-        <h2 class="doc-h2"><span class="n">13</span>现场网络<span class="eng-en">Network</span></h2>
+        <h2 class="doc-h2"><span class="n">14</span>现场网络<span class="eng-en">Network</span></h2>
         <p class="note">这一节是经验建议，还没在很多现场实测过，看情况用。</p>
         <ul>
           <li><b>赛前试一次</b>：找两台手机，一台用流量、一台连现场 Wi-Fi，评委页在微信里和手机浏览器里各打开一次，投几票，看大屏是不是 1 秒内就有反应。</li>

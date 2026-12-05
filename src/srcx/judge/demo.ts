@@ -6,9 +6,10 @@
  *                              演示里的投票按键是真的，按了就往本页的引擎里投一票。&speed=2 快放。
  * - judge.html?demo=<画面>     停在某个画面，截图用。画面名见 SCENES。
  * - &seat=<n>                  演示用几号座位（默认 3）。
+ * - ?demo=ev-…                 随机事件（方案第 12.2 节）：警报、揭晓、立场互换、白金时刻（冷却圈）、双倍票、发言锁定、限时挑战。
  */
 
-import { apply, createRoom, type Emitted, type Event, type Speaker, type State } from '../engine/index.ts';
+import { apply, createRoom, DEFAULT_EVENTS, EVENT_CARDS, type Emitted, type Event, type EventCard, type Speaker, type State } from '../engine/index.ts';
 import { publicState, type JudgeView } from '../shared/protocol.ts';
 import type { DispatchResult } from '../transport/host.ts';
 import type { ByeCode, Handlers, Source } from './source.ts';
@@ -76,7 +77,25 @@ interface Scene {
   bye?: ByeCode;
   /** 进入画面后自动按一下投票键，服务器的回话是这个（undefined = 照常投进引擎；'never' = 一直不回） */
   tap?: DispatchResult | 'never' | 'real';
+  /** 开随机事件（所有卡都能抽；剧本里用 trig 出卡） */
+  ev?: boolean;
 }
+
+/* 随机事件的画面：正方 7 秒开始发言，8.5 秒主持人出卡，警报 2 秒 + 揭晓 6 秒，16.5 秒起生效 */
+const trig = (card: EventCard): Event => ({ type: 'triggerEvent', card });
+const evAt = (card: EventCard, at: number): Scene => ({ at, cut: 8, ev: true, extra: () => [[8.5, trig(card)]] });
+/** 白金时刻：本座位先把 3 票投完（闯关阶段不回票），出卡以后照样能投，两票之间隔 3 秒 */
+const platAt = (at: number): Scene => ({ at, cut: 17.5, ev: true, extra: () => [[18, trig('platinum')], [27, 'tap']] });
+const EV_SCENES: Record<string, Scene> = {
+  'ev-alarm': { at: 9.5, cut: 8, ev: true, extra: () => [[8.5, trig('swap')]] },
+  'ev-card': evAt('swap', 12),
+  'ev-swap': evAt('swap', 19),
+  'ev-lock': evAt('lock', 20),
+  'ev-double': evAt('double', 21),
+  'ev-challenge': evAt('challenge', 22),
+  'ev-platinum': platAt(28.2),
+  'ev-platinum-ready': platAt(31),
+};
 
 const SCENES: Record<string, Scene> = {
   lobby: { at: 1.5 },
@@ -128,6 +147,7 @@ const SCENES: Record<string, Scene> = {
   'bye-key': { at: 0, bye: 'bad-key' },
   'bye-room': { at: 0, bye: 'no-room' },
   'bye-link': { at: 0, bye: 'bad-request' },
+  ...EV_SCENES,
 };
 
 const BYE_TEXT: Record<ByeCode, string> = {
@@ -152,13 +172,14 @@ export function demoSource(q: URLSearchParams, h: Handlers, tap: { current: (() 
   const o = (i: number): Event => ({ type: 'vote', seat: others[i - 1], voteId: vid() });
 
   let base = Date.now();
-  let state: State = fresh(base, scene?.params);
+  let state: State = fresh(base, scene?.params, !!scene?.ev);
   let timers: ReturnType<typeof setTimeout>[] = [];
   let closed = false;
   const later = (ms: number, fn: () => void) => timers.push(setTimeout(() => !closed && fn(), ms));
 
-  function fresh(at: number, params?: Record<string, number>): State {
-    const r = createRoom({ now: at, seed: 7, topics: TOPICS.map((t) => t[0]), params: { ...params, judgeCount: Math.max(7, seat) } });
+  function fresh(at: number, params?: Record<string, number>, ev = false): State {
+    const events = ev ? { events: { ...DEFAULT_EVENTS, on: true, cards: [...EVENT_CARDS] } } : {};
+    const r = createRoom({ now: at, seed: 7, topics: TOPICS.map((t) => t[0]), params: { ...params, ...events, judgeCount: Math.max(7, seat) } });
     if (!r.ok) throw new Error(r.message);
     return r.state;
   }

@@ -65,6 +65,20 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    title: '随机事件',
+    en: 'RANDOM EVENTS',
+    note: '设置里开了随机事件才会有（方案第 12.2 节）。主持人取消、撤销的不出声。短兵相接里一方的钟开始走双倍时，响一下「时间告急」。',
+    rows: [
+      { cue: 'evAlarm', name: '事件警报', code: 'evAlarm', lamp: 'red', when: '要出一张随机事件卡：大屏红灯转 2 秒、所有钟停。B5 / F#5 两个音来回敲，底下一抖一抖地铺着。' },
+      { cue: 'evCrisis', name: '揭晓 · 危机', code: 'evReveal · crisis', lamp: 'red', when: '翻出一张危机卡（立场互换、发言锁定、门槛上调、短兵相接、白金时刻）：往下走的三个音，底下一沉。' },
+      { cue: 'evChance', name: '揭晓 · 机遇', code: 'evReveal · chance', lamp: 'amber', when: '翻出一张机遇卡（评委回满、双倍票、急救包、门槛下调、引信冻结）：往上走的四个音，带一点亮光。' },
+      { cue: 'evChallenge', name: '揭晓 · 挑战', code: 'evReveal · challenge', lamp: 'blue', when: '翻出限时挑战：停在一个悬着的和弦上，等结果。' },
+      { cue: 'evSuccess', name: '挑战成功', code: 'evEnd · success', lamp: 'green', when: '限时挑战在时间内拿够了票（过线 −2）。' },
+      { cue: 'evFail', name: '挑战失败', code: 'evEnd · fail', lamp: 'red', when: '限时挑战的时间到了还没拿够票（过线 +2）。' },
+      { cue: 'evUnlock', name: '事件解除', code: 'evEnd', lamp: 'white', when: '发言锁定解开、双倍票 / 引信冻结的时间到了：两下很轻的音，像松开一个卡扣。过线时结束的不另外响（过线自己有声音）。' },
+    ],
+  },
+  {
     title: '轻提示',
     en: 'ADVISORY',
     rows: [
@@ -204,6 +218,18 @@ const SEQS: { name: string; note: string; steps: Step[] }[] = [
       [11.4, 'graceTick'],
       [12.4, 'graceLast'],
       [13.4, 'lost'],
+    ],
+  },
+  {
+    name: '随机事件',
+    note: '警报 2 秒 → 揭晓限时挑战 → 挑战成功；再来一张：警报 → 揭晓危机 → 解除',
+    steps: [
+      [0, 'evAlarm'],
+      [2, 'evChallenge'],
+      [5, 'evSuccess'],
+      [8, 'evAlarm'],
+      [10, 'evCrisis'],
+      [13, 'evUnlock'],
     ],
   },
   {

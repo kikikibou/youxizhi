@@ -17,12 +17,12 @@ Cloudflare Worker + Durable Object，一个房间一个 Durable Object。跑的�
 
 ```bash
 # 起本机服务器（也可以用 .claude/launch.json 里的 srcx-server）
-node --dns-result-order=ipv4first game/server/node_modules/wrangler/bin/wrangler.js dev -c srcx-server/wrangler.jsonc --ip 127.0.0.1 --port 8790
+node --dns-result-order=ipv4first game/server/node_modules/wrangler/bin/wrangler.js dev -c srcx-server/wrangler.jsonc --ip 127.0.0.1 --port 18790
 # 另开一个终端跑端到端测试
-node srcx-server/test/flow.mjs http://127.0.0.1:8790
+node srcx-server/test/flow.mjs http://127.0.0.1:18790
 ```
 
-本机开发时，页面（`npm run dev` 起的 Vite）会自动连 `127.0.0.1:8790`（见 `remote.ts` 的 `apiBase`）。网址后面加 `?api=https://srcx.yxzzxy.com` 可以连线上的服务器。
+本机开发时，页面（`npm run dev` 起的 Vite）会自动连 `127.0.0.1:18790`（见 `remote.ts` 的 `apiBase`；端口放在 15000 以上，是因为这台电脑的系统临时端口范围是 1024–15000，代理软件随时可能占掉 8790 这类端口）。网址后面加 `?api=https://srcx.yxzzxy.com` 可以连线上的服务器。
 
 类型检查：先 `cd game/server && npx wrangler types -c ../../srcx-server/wrangler.jsonc ../../srcx-server/worker-configuration.d.ts`，再 `npx tsc -p srcx-server`。
 

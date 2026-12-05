@@ -6,7 +6,7 @@
  *   - 主控台：role=control&key={controlKey}&device={本机编号}
  *   - 大屏：  role=screen&key={screenKey}
  *   - 评委：  role=judge&seat={座位号}&token={座位 token}&device={本机编号}
- *   - 观众：  role=audience&a={观众口令}&device={本机编号}（只在开了观众投票的房间；方案第 11 节）
+ *   - 观众：  role=audience&a={观众口令}&device={本机编号}（只在开了观众功能的房间：观众投票（方案第 11 节）或观众选题（第 12.1 节））
  * 连上后服务器先发 hello，再发一份完整的状态；之后有变化就推。任何时候发 sync 都会收到完整状态（重连即全量）。
  */
 
@@ -40,6 +40,65 @@ export interface AudienceLive {
   needs: number[];
   /** 连着的观众手机 */
   online: number;
+  /** 开了哪些观众功能（方案第 11、12.1 节） */
+  feat: AudienceFeat;
+  /** 限时三选一：这一轮每道备选的票数（题号 → 票数）、一共几人投了；不在三选一时是 null */
+  pick: { round: number; counts: Record<string, number>; voters: number } | null;
+  /** 待审的投稿有几条（只发给主控台；大屏收到的是 0） */
+  pending: number;
+}
+
+export interface AudienceFeat {
+  /** 观众判决（观众票） */
+  judge: boolean;
+  /** 题库点赞 */
+  likes: boolean;
+  /** 限时三选一 */
+  pick: boolean;
+  /** 观众投稿 */
+  submit: boolean;
+}
+
+/** 观众手机上的一道题（题库点赞、三选一用）。开了点赞就等于题库公开（站主 2026-12-03） */
+export interface PoolItem {
+  id: string;
+  text: string;
+  /** 立场字（有的话） */
+  pro?: string;
+  con?: string;
+  /** 观众投稿、审过加进来的题 */
+  aud?: true;
+}
+
+/** 观众手机看到的三选一 */
+export interface PickView {
+  round: number;
+  cands: PoolItem[];
+  /** 每道的票数，和 cands 同序 */
+  counts: number[];
+  voters: number;
+  /** 这一轮一共几秒、还剩几毫秒（收到这条消息时） */
+  secs: number;
+  left: number;
+  paused: boolean;
+  closed: boolean;
+  /** 选出来的题号 */
+  winner: string | null;
+  how: 'votes' | 'tie' | 'random' | null;
+}
+
+/** 一条投稿（主控台的待审列表；观众手机上只看得到自己的） */
+export interface Submission {
+  sid: number;
+  text: string;
+  pro: string;
+  con: string;
+  /** pending 待审；approved 进了题库；next 下一题用它；rejected 没通过 */
+  status: 'pending' | 'approved' | 'next' | 'rejected';
+  /** 投稿时刻（服务器时间） */
+  t: number;
+  /** 进了题库以后的题号 */
+  topic?: string;
 }
 
 /** 观众手机看到的东西：只有实况和几项公开的状态，不给完整状态、不给题库 */
@@ -49,6 +108,8 @@ export interface AudienceView {
   paused: boolean;
   /** 当前的辩题（大屏上也看得到的那道） */
   topic: string | null;
+  /** 当前的辩题是观众投稿的 */
+  topicAud: boolean;
   /** 第几关 / 一共几关 */
   level: number;
   targetLevels: number;
@@ -61,6 +122,15 @@ export interface AudienceView {
   full: boolean;
   /** 比赛名 */
   title: string;
+  /** 观众选题（方案第 12.1 节） */
+  feat: AudienceFeat;
+  /** 每人同时最多点几道 / 每人每场最多投几条稿 */
+  likesPer: number;
+  submitsPer: number;
+  /** 题库（剩下的）有没有变：变了号就重新要（服务器会主动推 pool） */
+  poolRev: number;
+  /** 三选一（不在三选一时是 null） */
+  pick: PickView | null;
 }
 
 /** 这台观众手机自己：对 seq 这一道题准备了没有、投了没有 */
@@ -68,6 +138,12 @@ export interface AudienceMe {
   seq: number;
   ready: boolean;
   voted: boolean;
+  /** 自己点了赞的题号 */
+  likes?: string[];
+  /** 三选一：这一轮自己投给了哪道 */
+  pick?: { round: number; topic: string } | null;
+  /** 自己投过的稿 */
+  subs?: Submission[];
 }
 
 export interface CreateRoomRequest {
@@ -134,7 +210,15 @@ export type ClientMsg =
   /** 观众：准备投票（报名下一道题） */
   | { t: 'ready'; id: number }
   /** 观众：投一票（每人每题 1 次） */
-  | { t: 'avote'; id: number };
+  | { t: 'avote'; id: number }
+  /** 观众：给题库里的一道题点赞 / 取消（on = false） */
+  | { t: 'like'; id: number; topic: string; on: boolean }
+  /** 观众：三选一投给哪道（截止前可以改） */
+  | { t: 'pick'; id: number; topic: string }
+  /** 观众：投稿 */
+  | { t: 'submit'; id: number; text: string; pro?: string; con?: string }
+  /** 主控台：审稿。approve 进题库；next 进题库并且下一题用它；reject 不通过 */
+  | { t: 'sub'; id: number; sid: number; act: 'approve' | 'next' | 'reject' };
 
 /* ------------------------------------------------------------------ 服务器 → 客户端 */
 
@@ -173,6 +257,12 @@ export type ServerMsg =
   | { t: 'aud'; live: AudienceLive }
   /** 观众：看到的东西。me 只在连上、同步、自己按了以后带 */
   | { t: 'audience'; s: number; view: AudienceView; me?: AudienceMe }
+  /** 观众：剩下的题库（开了点赞或投稿的房间；连上时和题库变了时发）。rev 对上 AudienceView.poolRev */
+  | { t: 'pool'; rev: number; topics: PoolItem[] }
+  /** 观众和主控台：每道题的赞数（题号 → 赞数，没赞的不列；每秒最多 1 次） */
+  | { t: 'likes'; likes: Record<string, number> }
+  /** 主控台：投稿列表（待审的在前，连上时和有变化时发） */
+  | { t: 'subs'; items: Submission[] }
   /** 对 intent / roster / takeover / resetSeat / vote 的回话 */
   | { t: 'result'; id: number; ok: boolean; reason?: string; message?: string; warnings?: string[] }
   /** 服务器要断开这条连接（房间不存在、口令不对、座位被别的手机占了……） */

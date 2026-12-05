@@ -13,6 +13,8 @@ import {
   isDown,
   isLowTime,
   lastCellWarning,
+  alarming,
+  eventsOn,
   type Side,
   type State,
 } from '../engine/index.ts';
@@ -22,6 +24,8 @@ import { armId, available, hotkeyLabel, type Action } from './keys.ts';
 import { primaryLabel, secs1, sideName, undoText } from './text.ts';
 import { Digits, Dot, Eng, Glass, Key, Lamp, Panel, type Tone } from './ui.tsx';
 import { AudienceModule } from './audience.tsx';
+import { PickGlass, PickLine, PicksKey } from './topics.tsx';
+import { EventModule } from './events.tsx';
 
 /** 一个操作的键帽：印热键、按状态画亮 / 灰 / 上膛，按下去走 ctl.act（和热键同一条路） */
 export function ActKey(p: {
@@ -134,6 +138,7 @@ function phaseHint(s: State): string {
   const target = s.params.targetLevels;
   switch (s.phase) {
     case 'DRAW':
+      if (s.pick && !s.pick.winner) return s.pick.closed ? '截止了，正在定题…' : '观众在三选一：Enter 提前截止，R 换一组备选，I 手动输题';
       return s.topic ? '抽到新题。Enter 开始本题；不满意 R 重抽，或 I 手动输题' : '题库抽空了：按 I 手动输入一道题';
     case 'PLAY':
       if (inGrace(s)) return '双方都归零：读秒内过线进入奖励时间，否则挑战失败';
@@ -158,6 +163,9 @@ function TopicPanel({ s, doc, ctl }: { s: State; doc: RoomDoc; ctl: Ctl }) {
   const target = s.params.targetLevels;
   const level = Math.min(target, s.phase === 'CLEARED' || s.phase === 'WON' ? s.clearedCount : s.clearedCount + 1);
   const stance = s.topic ? doc.stances[s.topic.id] : undefined;
+  // 观众选题（方案第 12.1 节）：三选一还没定的时候，辩题屏换成三道备选
+  const picking = s.phase === 'DRAW' && !!s.pick && !s.pick.winner;
+  const picksKey = !!ctl.host.net && (s.params.topicSubmit || s.params.topicLikes);
   return (
     <Panel class="tp">
       <div class="tp-h">
@@ -177,11 +185,19 @@ function TopicPanel({ s, doc, ctl }: { s: State; doc: RoomDoc; ctl: Ctl }) {
             题库剩 <b>{s.pool.length}</b>
           </span>
         </span>
+        {picksKey ? <PicksKey ctl={ctl} s={s} /> : null}
       </div>
-      <Glass class="tp-glass">
-        <div class={`tp-text ${s.topic ? '' : 'is-empty'}`}>{s.topic ? s.topic.text : '（还没有题）'}</div>
-        {s.topic?.manual ? <span class="gl-tag">手动输入</span> : null}
-      </Glass>
+      {picking ? (
+        <PickGlass s={s} ctl={ctl} doc={doc} />
+      ) : (
+        <Glass class="tp-glass">
+          <div class={`tp-text ${s.topic ? '' : 'is-empty'}`}>{s.topic ? s.topic.text : '（还没有题）'}</div>
+          {s.topic?.manual ? <span class="gl-tag">手动输入</span> : s.topic?.audience ? <span class="gl-tag">观众题</span> : null}
+        </Glass>
+      )}
+      {picking ? (
+        <PickLine s={s} ctl={ctl} />
+      ) : (
       <div class="tp-st">
         {stance ? (
           <>
@@ -196,6 +212,7 @@ function TopicPanel({ s, doc, ctl }: { s: State; doc: RoomDoc; ctl: Ctl }) {
           <span class="tp-none">这道题没有立场字</span>
         )}
       </div>
+      )}
       <div class="tp-hint">{phaseHint(s)}</div>
       <div class="tp-k">
         <ActKey a={{ kind: 'primary' }} s={s} ctl={ctl} size="l" lit={s.phase === 'CLEARED' ? 'orange' : false} class="tp-primary">
@@ -358,6 +375,13 @@ function ControlStrip({ s, ctl, last }: { s: State; ctl: Ctl; last: LastMsg }) {
           )}
         </span>
       </div>
+      {eventsOn(s) ? (
+        <EventModule s={s}>
+          <ActKey a={{ kind: 'event' }} s={s} ctl={ctl} size="s" lit={alarming(s) ? 'red' : false} title="出一张随机事件（警报响着时 Esc 取消）">
+            随机事件
+          </ActKey>
+        </EventModule>
+      ) : null}
       <Annunciator ctl={ctl} last={last} />
     </Panel>
   );
@@ -390,7 +414,7 @@ function JudgePanel({ s, doc, ctl }: { s: State; doc: RoomDoc; ctl: Ctl }) {
           {net ? '' : '　·　单机模式：没有评委手机，票由主控代投'}
         </span>
       </div>
-      <div class="jg-row" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))${net?.aud ? ' minmax(0, 1.25fr)' : ''}` }}>
+      <div class="jg-row" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))${net?.aud?.feat?.judge !== false && net?.aud ? ' minmax(0, 1.25fr)' : ''}` }}>
         {s.judges.map((j) => {
           const seat = net?.seats.find((x) => x.seat === j.seat);
           return <JudgeModule key={j.seat} seat={j.seat} s={s} name={doc.roster.judges[j.seat - 1]?.name ?? `评委 ${j.seat}`} ctl={ctl} net={seat ?? null} remote={!!net} />;

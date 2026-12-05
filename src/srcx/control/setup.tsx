@@ -9,8 +9,21 @@ import { audienceNeeds, checkParams, DEFAULT_PARAMS, threshold, topicThreshold, 
 import { parseTopics, type Stances } from '../room/doc.ts';
 import { parseClock, secondsText } from './keys.ts';
 import { Eng, Lamp, Panel } from './ui.tsx';
+import { EventsForm, evFromDraft, evToDraft, type EvDraft } from './events.tsx';
 
-type NumKey = Exclude<keyof Params, 'judgePanel' | 'judgingMode' | 'audienceVotes' | 'audienceRatios' | 'audienceMinReady' | 'audienceScope'>;
+/** 参数表上面那一列数字格（白名单：观众投票、观众选题这些另有自己的表单） */
+type NumKey =
+  | 'initialTime'
+  | 'targetLevels'
+  | 'judgeCount'
+  | 'maxVotes'
+  | 'cellSeconds'
+  | 'maxCells'
+  | 'rechargeSeconds'
+  | 'healRate'
+  | 'skipsPerSide'
+  | 'graceSeconds'
+  | 'lowTimeSeconds';
 /** 观众投票（方案第 11 节）的表单：比例按百分数填，一张一格 */
 export interface AudDraft {
   on: boolean;
@@ -19,9 +32,19 @@ export interface AudDraft {
   min: string;
   scope: AudienceScope;
 }
-export type Draft = Record<NumKey, string> & { judgePanel: Params['judgePanel']; aud: AudDraft };
-/** 表单里填得不对的格子：参数名，或者观众投票的 aud.votes / aud.min / aud.r0、aud.r1…… */
-type BadKey = NumKey | `aud.${string}`;
+/** 观众选题（方案第 12.1 节）的表单：三个开关和它们的数 */
+export interface TopicDraft {
+  likes: boolean;
+  per: string;
+  boost: string;
+  pick: boolean;
+  secs: string;
+  submit: boolean;
+  subs: string;
+}
+export type Draft = Record<NumKey, string> & { judgePanel: Params['judgePanel']; aud: AudDraft; tp: TopicDraft; ev: EvDraft };
+/** 表单里填得不对的格子：参数名，或者观众投票的 aud.votes / aud.min / aud.r0、aud.r1……，观众选题的 tp.per / tp.boost / tp.secs / tp.subs */
+type BadKey = NumKey | `aud.${string}` | `tp.${string}` | `ev.${string}`;
 
 const FIELDS: { k: NumKey; cn: string; unit: string; kind: 'clock' | 'int' | 'num' }[] = [
   { k: 'initialTime', cn: '每方时间', unit: '分:秒', kind: 'clock' },
@@ -56,7 +79,24 @@ export function toDraft(p: Params): Draft {
     min: String(p.audienceMinReady ?? DEFAULT_PARAMS.audienceMinReady),
     scope: p.audienceScope ?? DEFAULT_PARAMS.audienceScope,
   };
+  const D = DEFAULT_PARAMS;
+  d.tp = {
+    likes: !!p.topicLikes,
+    per: String(p.likesPerPerson ?? D.likesPerPerson),
+    boost: String(p.likeBoost ?? D.likeBoost),
+    pick: !!p.topicPick,
+    secs: String(p.pickSeconds ?? D.pickSeconds),
+    submit: !!p.topicSubmit,
+    subs: String(p.submitsPerPerson ?? D.submitsPerPerson),
+  };
+  d.ev = evToDraft(p); // 随机事件（方案第 12.2 节）
   return d;
+}
+
+/** 单机房间不能开观众功能（观众的手机要连服务器）：表单里开着也按关着算 */
+export function localDraft(d: Draft): Draft {
+  if (!d.aud.on && !d.tp.likes && !d.tp.pick && !d.tp.submit) return d;
+  return { ...d, aud: { ...d.aud, on: false }, tp: { ...d.tp, likes: false, pick: false, submit: false } };
 }
 
 export const defaultDraft = () => toDraft(DEFAULT_PARAMS);
@@ -106,6 +146,29 @@ export function fromDraft(d: Draft): { params: Params | null; bad: Set<BadKey> }
   p.audienceVotes = votes ?? DEFAULT_PARAMS.audienceVotes;
   p.audienceMinReady = min ?? DEFAULT_PARAMS.audienceMinReady;
   p.audienceRatios = ratios.map((r, i) => r ?? DEFAULT_PARAMS.audienceRatios[i] ?? 1);
+  // 观众选题：同样，关着的功能只记数、不校验
+  const t = d.tp;
+  const num = (x: string, intOnly: boolean) => {
+    const v = x.trim();
+    return (intOnly ? /^\d+$/ : /^\d+(\.\d+)?$/).test(v) ? Number(v) : null;
+  };
+  const per = num(t.per, true);
+  const boost = num(t.boost, false);
+  const secs = num(t.secs, true);
+  const subs = num(t.subs, true);
+  if (t.likes && (per === null || per < 1 || per > 10)) bad.add('tp.per');
+  if (t.likes && (boost === null || boost < 1 || boost > 20)) bad.add('tp.boost');
+  if (t.pick && (secs === null || secs < 5 || secs > 60)) bad.add('tp.secs');
+  if (t.submit && (subs === null || subs < 1 || subs > 20)) bad.add('tp.subs');
+  p.topicLikes = t.likes;
+  p.topicPick = t.pick;
+  p.topicSubmit = t.submit;
+  p.likesPerPerson = per ?? DEFAULT_PARAMS.likesPerPerson;
+  p.likeBoost = boost ?? DEFAULT_PARAMS.likeBoost;
+  p.pickSeconds = secs ?? DEFAULT_PARAMS.pickSeconds;
+  p.submitsPerPerson = subs ?? DEFAULT_PARAMS.submitsPerPerson;
+  // 随机事件（方案第 12.2 节）：单机房间也能开
+  p.events = evFromDraft(d.ev, (k) => bad.add(k));
   return { params: bad.size ? null : p, bad };
 }
 
@@ -247,6 +310,9 @@ export function ParamsPanel({
         ) : null}
       </div>
 
+      <TopicPicksForm draft={draft} setDraft={setDraft} bad={bad} locked={locked} mode={mode} />
+      <EventsForm d={draft.ev} set={(ev) => setDraft({ ...draft, ev })} bad={bad} locked={locked} />
+
       <div class="pf-derived">
         {params ? (
           <>
@@ -272,9 +338,97 @@ export function ParamsPanel({
           </>
         ) : null}
       </div>
-      <CheckLine bad={bad.size > 0} check={mode === 'local' && params ? checkParams({ ...params, judgingMode: 'judges_only' }) : check} />
+      <CheckLine
+        bad={bad.size > 0}
+        check={mode === 'local' && params ? checkParams({ ...params, judgingMode: 'judges_only', topicLikes: false, topicPick: false, topicSubmit: false }) : check}
+      />
       {foot}
     </Panel>
+  );
+}
+
+/** 观众选题（方案第 12.1 节）：放在观众投票下面，同样只在联网房间能开 */
+function TopicPicksForm({
+  draft,
+  setDraft,
+  bad,
+  locked,
+  mode,
+}: {
+  draft: Draft;
+  setDraft: (d: Draft) => void;
+  bad: Set<BadKey>;
+  locked?: boolean;
+  mode?: 'local' | 'remote';
+}) {
+  const t = draft.tp;
+  const set = (x: Partial<TopicDraft>) => setDraft({ ...draft, tp: { ...t, ...x } });
+  const off = locked || mode === 'local';
+  const any = mode !== 'local' && (t.likes || t.pick || t.submit);
+  const sw = (on: boolean, onChange: (v: boolean) => void, offText: string, onText: string) => (
+    <select class="inp" value={on && mode !== 'local' ? 'on' : 'off'} disabled={off} onChange={(e) => onChange((e.target as HTMLSelectElement).value === 'on')}>
+      <option value="off">{offText}</option>
+      <option value="on">{onText}</option>
+    </select>
+  );
+  const numRow = (k: 'per' | 'boost' | 'secs' | 'subs', label: string, unit: string, decimal = false) => (
+    <label class="pf-row pf-tp-sub">
+      <span class="pf-l">{label}</span>
+      <input
+        class={`inp num ${bad.has(`tp.${k}`) ? 'bad' : ''}`}
+        value={t[k]}
+        disabled={locked}
+        inputMode={decimal ? 'decimal' : 'numeric'}
+        onInput={(e) => set({ [k]: (e.target as HTMLInputElement).value })}
+      />
+      <span class="pf-u">{unit}</span>
+    </label>
+  );
+  return (
+    <div class={`pf-aud pf-tp ${any ? 'is-on' : ''}`}>
+      <div class="pf-aud-h">
+        <Eng cn="观众选题" en="TOPIC PICKS" />
+        <span class="pf-tp-tag">{any ? '观众扫码就能参与' : '都不开'}</span>
+      </div>
+      {mode === 'local' ? (
+        <p class="note pf-aud-note">单机房间不能开观众选题：观众的手机要连房间服务器。要开请新建联网房间。</p>
+      ) : (
+        <>
+          <div class="pf">
+            <label class="pf-row">
+              <span class="pf-l">题库点赞</span>
+              {sw(t.likes, (v) => set({ likes: v }), '不开', '开：赞多的题更容易抽到')}
+              <span class="pf-u" />
+            </label>
+            {t.likes ? (
+              <>
+                {numRow('per', '每人最多', '道（同时点赞，可以改，1–10）')}
+                {numRow('boost', '热门加成', '倍（赞最多的那道的抽中权重，没赞的是 1）', true)}
+              </>
+            ) : null}
+            <label class="pf-row">
+              <span class="pf-l">限时三选一</span>
+              {sw(t.pick, (v) => set({ pick: v }), '不开', '开（试验）：抽 3 道，观众投票')}
+              <span class="pf-u" />
+            </label>
+            {t.pick ? numRow('secs', '倒计时', '秒（5–60，跳题以后减半）') : null}
+            <label class="pf-row">
+              <span class="pf-l">观众投稿</span>
+              {sw(t.submit, (v) => set({ submit: v }), '不开', '开：主持人审过才进题库')}
+              <span class="pf-u" />
+            </label>
+            {t.submit ? numRow('subs', '每人最多', '条（每场）') : null}
+          </div>
+          {any ? (
+            <p class="note pf-aud-note">
+              {t.likes ? '开了点赞，剩下的题库在观众手机上公开（辩手也看得到）。' : ''}
+              {t.pick ? '三选一：每次抽题先抽 3 道备选，大屏和手机上同时投，Enter 提前截止、R 换一组；平票在平票的里抽，没人投就随机。' : ''}
+              {t.submit ? '投稿先进主控台的待审列表，没审过的不会上大屏。' : ''}
+            </p>
+          ) : null}
+        </>
+      )}
+    </div>
   );
 }
 
