@@ -233,6 +233,26 @@ export class PoemInk {
     document.documentElement.classList.add('poem-ink');
   }
 
+  /**
+   * Behind the loading screen (World.warmUp): every page's poem drawn and
+   * sent to the GPU now, not in the frame its page first comes in (that frame
+   * took 5 to 15 ms more, in the last part of the flight there). A page out of
+   * sight is still laid out, and its box is the one it will have (only
+   * moved by the entrance); fonts still loading, again once they are in.
+   */
+  prepare(renderer) {
+    const ratio = renderer.getPixelRatio();
+    for (const { parts } of this.pages)
+      for (const p of parts) {
+        if (p.solid) continue;
+        const box = boundsOf(p.el);
+        if (!box.width || !box.height) continue;
+        p.raster(box, ratio);
+        renderer.initTexture(p.tex);
+      }
+    if (document.fonts.status !== 'loaded') document.fonts.ready.then(() => this.prepare(renderer));
+  }
+
   /** The scheme's ink (the poem's colour by day; white by night). */
   setInk(hex) {
     SHARED.uInkDay.value.copy(rgb(hex));

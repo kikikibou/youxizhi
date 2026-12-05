@@ -103,6 +103,21 @@ void main() {
 }
 `;
 
+// Post.hold: no depth written where the mask, read over the 5 × 5 pixels
+// round this one, shows anything of the other time.
+const HOLD_FRAG = /* glsl */ `
+uniform sampler2D tMask;
+uniform vec2 uPx;
+varying vec2 vUv;
+void main() {
+  float m = 0.0;
+  for (int i = -1; i <= 1; i++)
+    for (int j = -1; j <= 1; j++) m = max(m, texture2D(tMask, vUv + vec2(float(i), float(j)) * 1.5 * uPx).r);
+  if (m > 0.0) discard;
+  gl_FragColor = vec4(0.0);
+}
+`;
+
 const VERT = /* glsl */ `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
@@ -455,6 +470,28 @@ export class Post {
     this.size = new THREE.Vector2(2, 2);
     this.masked = false; // (whether the mask holds anything: cleared once the reveal is gone)
     this.other.resolveDepthBuffer = this.mask.resolveDepthBuffer = false;
+    // The other time of day is drawn only where the mask shows it, not in all
+    // of its box (a lamp's cone, the 消遣 page's ribbons: its box is often the
+    // whole screen, and drawing the town a second time over it cost about as
+    // much as the first): drawn before anything else of that pass, this holds
+    // the depth at the near plane wherever the mask (a little grown: the
+    // picture reads the other time with its neighbours' share) is empty, and
+    // the town there fails the depth test before it is painted. It sits in the
+    // town's scene (WorldB), unseen but in that pass: a render of its own
+    // would end with the samples resolved and thrown away (three.js).
+    this.hold = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({
+        vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, -1.0, 1.0); }`,
+        fragmentShader: HOLD_FRAG,
+        uniforms: { tMask: { value: this.mask.texture }, uPx: { value: new THREE.Vector2(0.5, 0.5) } },
+        depthFunc: THREE.AlwaysDepth,
+        colorWrite: false,
+      }),
+    );
+    this.hold.frustumCulled = false;
+    this.hold.renderOrder = -1e9;
+    this.hold.visible = false;
 
     // the site's glow (World.js: an UnrealBloomPass, its last step left out;
     // here its bright pass reads the picture directly, see BRIGHT_FRAG)
@@ -575,8 +612,9 @@ export class Post {
       this.masked = true; // (a fresh target: cleared on the next frame without a reveal)
       this.inkMat.uniforms.tColor.value = this.color.texture;
       this.inkMat.uniforms.tOther.value = this.other.texture;
-      this.inkMat.uniforms.tMask.value = this.mat.uniforms.tMask.value = this.mask.texture;
+      this.inkMat.uniforms.tMask.value = this.mat.uniforms.tMask.value = this.hold.material.uniforms.tMask.value = this.mask.texture;
     }
+    this.hold.material.uniforms.uPx.value.set(1 / w, 1 / h);
     for (const rt of [this.color, this.other, this.mask, this.normal, this.inked]) rt.setSize(w, h);
     this.bloom.setSize(w, h);
     this.brightMat.uniforms.uNormalRes.value.set(w, h);
@@ -660,7 +698,9 @@ export class Post {
       this.other.scissor.copy(beam.box);
       this.other.scissorTest = true;
       r.setRenderTarget(this.other);
+      this.hold.visible = true; // (only where the mask shows it: Post.hold)
       r.render(scene, camera);
+      this.hold.visible = false;
       this.other.scissorTest = false;
       r.shadowMap.autoUpdate = auto;
       beam.main();

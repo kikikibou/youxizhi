@@ -657,6 +657,7 @@ function frame(now) {
 (async () => {
   await world.buildTypography();
   world.warmUp();
+  poemInk.prepare(world.renderer);
   const back = takeBackSpot();
   // (dev only: ?spot=<card> opens that card's close-up on this page at once,
   // landed, for screenshots: ?spot=1#/debate is 大辩题库's bin)

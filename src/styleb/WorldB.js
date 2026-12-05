@@ -299,6 +299,8 @@ export class World {
       winStart: 0,
       started: 0,
       settleUntil: 0,
+      cost: new Map(), // page → its 3D's GPU ms per resolution² (adapt)
+      late: 0, // the last window's share of frames a refresh or more late
       fps: 0,
       frameMs: 0,
       worstMs: 0,
@@ -858,6 +860,7 @@ export class World {
     this.post = new Post(r, { samples: this.msaaSamples });
     this.post.setSize(size.x, size.y);
     this.post.collect(this.scene);
+    this.scene.add(this.post.hold); // (unseen but in the reveal's pass: Post.hold)
     // The lettering, sharp, at the canvas's own resolution (renderText).
     const full = r.getDrawingBufferSize(new THREE.Vector2());
     this.textRT = new THREE.WebGLRenderTarget(full.x, full.y, { type: THREE.HalfFloatType, depthBuffer: false });
@@ -1248,6 +1251,7 @@ export class World {
    */
   setQuality(patch = {}) {
     const q = Object.assign(this.quality, patch);
+    this.perf.cost.clear(); // (each page's cost measured again)
     if ('scale' in patch) {
       if (q.scale === 'auto') this.pixelRatio = this.autoStartRatio;
       this.applyScale();
@@ -1317,6 +1321,14 @@ export class World {
   }
 
   updateSun() {
+    // In a flight the sun turns with the camera every other frame only, on
+    // the frames the shadows are redrawn anyway (update): a redraw every
+    // frame cost the flight more than a millisecond a frame on a slower GPU,
+    // and the turn is too slow to see the steps.
+    if (this.flight && this.frameNo % 2 === 1) {
+      this.sunMoved = false;
+      return;
+    }
     const fwd = this._v.set(0, 0, -1).applyQuaternion(this.baseQuat);
     const yaw = Math.atan2(fwd.x, fwd.z) + Math.PI + 0.85;
     const elev = U.uElev.value;
@@ -1380,6 +1392,9 @@ export class World {
     p.frameMs = sum / win.length;
     p.worstMs = win[win.length - 1];
     const median = win[win.length >> 1];
+    // (the share of frames that came a refresh or more late: adapt)
+    const beat = 1000 / Math.min(60, this.fpsTarget || 60);
+    p.late = win.filter((ms) => ms > beat * 1.15).length / win.length;
     const gpuAvg = p.gpuWin.length ? p.gpuWin.reduce((a, b) => a + b, 0) / p.gpuWin.length : null;
     if (gpuAvg !== null) p.gpuMs = gpuAvg;
     const raw = p.raw.slice().sort((a, b) => a - b);
@@ -1404,11 +1419,27 @@ export class World {
     let why = '';
     if (gpu !== null) {
       const step = Math.min(1.15, top / this.pixelRatio);
-      p.slow = gpu > budget * 1.15 && mean > budget * 1.33 ? p.slow + 1 : 0;
-      p.fast = step > 1.01 && gpu * step * step < budget * 0.85 ? p.fast + 1 : 0;
+      // Late: more than one frame in four a refresh or more late (the motion
+      // stutters), though the GPU's timer reads under the budget: it times the
+      // 3D only, not the browser putting the page together over it, and on a
+      // slower GPU (2026-12-05, the owner's: the 3D 15 to 17 ms a frame at 55
+      // a second on a 165 Hz screen, a third of the frames late, some pages
+      // all) that was the difference. Lowered all the same while the 3D is
+      // most of the frame (not a busy main thread: no help from a lower
+      // resolution there).
+      const late = p.late > 0.25 && gpu > budget * 0.6;
+      p.slow = (gpu > budget * 1.15 && mean > budget * 1.33) || late ? p.slow + 1 : 0;
+      // Each page's 3D costs its own (the 关于 page about half the home
+      // page's): raised on a light page, the next flight to a heavy one and
+      // its landing came late, and it was lowered there, raised again on the
+      // light one…; so raised only as far as the heaviest page lately seen
+      // (its last window, per resolution²: the pixels' share) would still keep up.
+      p.cost.set(this.active, gpu / this.pixelRatio ** 2);
+      const heaviest = Math.max(...p.cost.values()) * this.pixelRatio ** 2;
+      p.fast = step > 1.01 && heaviest * step * step < budget * 0.85 && p.late < 0.08 ? p.fast + 1 : 0;
       if (p.slow >= 3) {
-        next = this.pixelRatio * THREE.MathUtils.clamp(Math.sqrt((budget * 0.9) / gpu), 0.8, 0.93);
-        why = `GPU 每帧 ${gpu.toFixed(1)} ms，平均 ${(1000 / mean).toFixed(0)} fps，偏慢`;
+        next = this.pixelRatio * THREE.MathUtils.clamp(gpu > budget ? Math.sqrt((budget * 0.9) / gpu) : 0.9, 0.8, 0.93);
+        why = `GPU 每帧 ${gpu.toFixed(1)} ms，平均 ${(1000 / mean).toFixed(0)} fps，${Math.round(p.late * 100)}% 的帧晚到`;
         tooSlow();
       } else if (p.fast >= 3) {
         next = this.pixelRatio * step;
@@ -1427,7 +1458,9 @@ export class World {
       }
     }
     next = THREE.MathUtils.clamp(next, this.minPixelRatio, this.maxPixelRatio);
-    if (flying && next > this.pixelRatio) return;
+    // (never in a flight: every target made anew, a frame lost mid-way and
+    // the picture's sharpness changing as it goes; the next window decides)
+    if (flying) return;
     if (Math.abs(next - this.pixelRatio) < 0.03) return;
     this.note(`自动分辨率 ${this.pixelRatio.toFixed(2)} → ${next.toFixed(2)}（${why}）`);
     this.setPixelRatio(next);
@@ -1547,7 +1580,8 @@ export class World {
       }
     }
     // the shadows: redrawn when the sun or a caster moves, else every other frame (the trees sway)
-    if (this.sunMoved || this.shadowDirty || this.frameNo++ % 2 === 0) {
+    const even = this.frameNo++ % 2 === 0;
+    if (this.sunMoved || this.shadowDirty || even) {
       r.shadowMap.needsUpdate = true;
       this.shadowDirty = false;
     }
