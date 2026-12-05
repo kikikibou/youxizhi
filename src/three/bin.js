@@ -212,9 +212,22 @@ export function createBin(mats) {
   const tx0 = -X + 0.02;
   const tx1 = X - 0.02;
   mesh(box([tx0, 0.63, D / 2], [tx1, 0.8, D / 2 + 0.035]), new THREE.MeshStandardMaterial({ color: 0x141614, roughness: 0.5, metalness: 0.3 }));
+  // The screen shows COLS columns of a long strip of the whole ticker, drawn
+  // once (then its first columns again, so it runs round); a step only moves
+  // which part is shown. (It was drawn anew at every step, 17 a second, and
+  // writing an sRGB texture takes the browser's slow way round: on a slower
+  // GPU one frame in three on the debate page came a refresh late,
+  // 2026-12-05.) The strip is folded into rows under 4096 px (a phone's
+  // largest texture), each SEG columns long and starting STEP on from the
+  // last, so any COLS in a row lie whole in it; between rows the screen's
+  // black, which the coarser mipmaps run into.
+  const SEG = Math.floor(4096 / PITCH);
+  const STEP = SEG - COLS;
+  const ROW_H = ROWS * PITCH;
+  const PAD = 32;
   const canvas = document.createElement('canvas');
-  canvas.width = COLS * PITCH;
-  canvas.height = ROWS * PITCH;
+  canvas.width = SEG * PITCH;
+  canvas.height = ROW_H;
   const tctx = canvas.getContext('2d');
   const screenTex = new THREE.CanvasTexture(canvas);
   screenTex.colorSpace = THREE.SRGBColorSpace;
@@ -223,16 +236,16 @@ export function createBin(mats) {
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(sw, (sw * ROWS) / COLS), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
   screen.position.set(0, 0.715, D / 2 + 0.036);
   group.add(screen);
-  // (the unlit dots, drawn once)
+  // (the unlit dots of a row, drawn once)
   const back = document.createElement('canvas');
   back.width = canvas.width;
-  back.height = canvas.height;
+  back.height = ROW_H;
   const bctx = back.getContext('2d');
   bctx.fillStyle = LED.screen;
   bctx.fillRect(0, 0, back.width, back.height);
   bctx.fillStyle = LED.off;
   bctx.beginPath();
-  for (let i = 0; i < COLS; i++) for (let r = 0; r < ROWS; r++) {
+  for (let i = 0; i < SEG; i++) for (let r = 0; r < ROWS; r++) {
     bctx.moveTo(i * PITCH + PITCH / 2 + 2.2, r * PITCH + PITCH / 2);
     bctx.arc(i * PITCH + PITCH / 2, r * PITCH + PITCH / 2, 2.2, 0, Math.PI * 2);
   }
@@ -240,33 +253,51 @@ export function createBin(mats) {
   // (made when first shown; again once the page's Chinese font is in, if it wasn't yet)
   let dots = null;
   const makeDots = () => {
-    dots = tickerDots();
-    shown = -1;
-  };
-  const drawTicker = (shift) => {
-    tctx.drawImage(back, 0, 0);
+    const next = tickerDots();
+    // (the font was in already: the same dots, nothing to draw again)
+    if (dots && next.length === dots.length && next.every((col, i) => col.every((c, r) => c === dots[i][r]))) return;
+    dots = next;
     const n = dots.length;
-    for (const color of [LED.yellow, LED.white]) {
-      // (a soft halo under each lit dot, then its core)
-      for (const [rad, alpha] of [[3, 0.35], [2.3, 1]]) {
-        tctx.globalAlpha = alpha;
-        tctx.fillStyle = color;
-        tctx.beginPath();
-        for (let i = 0; i < COLS; i++) {
-          const col = dots[(i + shift) % n];
-          for (let r = 0; r < ROWS; r++) {
-            if (col[r] !== color) continue;
-            const x = i * PITCH + PITCH / 2;
-            const y = r * PITCH + PITCH / 2;
-            tctx.moveTo(x + rad, y);
-            tctx.arc(x, y, rad, 0, Math.PI * 2);
+    const rows = Math.floor((n - 1) / STEP) + 1;
+    const height = rows * ROW_H + (rows - 1) * PAD;
+    if (canvas.height !== height) {
+      canvas.height = height;
+      screenTex.dispose(); // (a new size: new storage on the GPU, see PoemInk's Part.raster)
+    }
+    tctx.fillStyle = LED.screen;
+    tctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (let k = 0; k < rows; k++) {
+      const y0 = k * (ROW_H + PAD);
+      tctx.drawImage(back, 0, y0);
+      for (const color of [LED.yellow, LED.white]) {
+        // (a soft halo under each lit dot, then its core)
+        for (const [rad, alpha] of [[3, 0.35], [2.3, 1]]) {
+          tctx.globalAlpha = alpha;
+          tctx.fillStyle = color;
+          tctx.beginPath();
+          for (let i = 0; i < SEG; i++) {
+            const col = dots[(k * STEP + i) % n];
+            for (let r = 0; r < ROWS; r++) {
+              if (col[r] !== color) continue;
+              const x = i * PITCH + PITCH / 2;
+              const y = y0 + r * PITCH + PITCH / 2;
+              tctx.moveTo(x + rad, y);
+              tctx.arc(x, y, rad, 0, Math.PI * 2);
+            }
           }
+          tctx.fill();
         }
-        tctx.fill();
       }
     }
     tctx.globalAlpha = 1;
     screenTex.needsUpdate = true;
+    shown = -1;
+  };
+  /** Show the ticker from column `shift` on: the part of the strip that holds it. */
+  const drawTicker = (shift) => {
+    const k = Math.floor(shift / STEP);
+    screenTex.repeat.set((COLS * PITCH) / canvas.width, ROW_H / canvas.height);
+    screenTex.offset.set(((shift - k * STEP) * PITCH) / canvas.width, 1 - (k * (ROW_H + PAD) + ROW_H) / canvas.height);
   };
 
   // The lids, grapefruit: a slab, a narrower step on it, a lip at the front
