@@ -20,12 +20,13 @@ import { TONE_A_GLSL } from '../three/typography.js';
  *    settles into the paper's tooth;
  *  - the lettering, drawn sharp at the screen's own resolution in a pass of
  *    its own (tText; as the site draws it, World.renderText; already in
- *    the site's tone-mapped colours: crispA in WorldB.js), laid in over
- *    the lines;
+ *    the site's tone-mapped colours: crispA in WorldB.js), laid in last,
+ *    over everything below, with the site's own grain and vignette;
  *  - the site's glow (World.js's bloom, with its numbers): round the lights
  *    by night, and a soft haze over the bright parts while the light
  *    changes; under the lettering, as on the site;
- *  - the glow round the lamp's lens, a light grade and a soft vignette.
+ *  - the glow round the lamp's lens, a light grade and a soft vignette
+ *    (on the picture; the lettering keeps the site's colours).
  */
 
 // How bright a light is on the site (its emissive luminance, linear; see
@@ -275,6 +276,8 @@ uniform float uPaper;     // 0: no paper grain or vignette (the site's 颗粒/�
 varying vec2 vUv;
 
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+// (World's finalShader's grain hash, for the lettering)
+float hashA(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 ${TONE_A_GLSL}
 ${UNTONE_GLSL}
 
@@ -360,18 +363,17 @@ void main() {
     col += toneA(x + texture2D(tBloom, vUv).rgb * keep, uToneExp) - toneA(x, uToneExp);
   }
 
-  // the lettering, over the lines
-  vec4 t = texture2D(tText, vUv);
-  col = col * (1.0 - t.a) + t.rgb;
-
-  // the lamp's lens: a soft glow (over the lines, as light is)
+  // the lamp's lens: a soft glow (over the lines, as light is; under the
+  // lettering: its wide halo reached letters the site's own glow hardly
+  // touches, and lit them pale)
   if (uGlowK > 0.0) {
     vec2 d = (vUv * uRes - uGlowPos) / uGlowR;
     float r2 = dot(d, d);
     col += uGlowCol * uGlowK * (exp(-r2) * 0.55 + exp(-r2 * 0.08) * 0.18);
   }
 
-  // the split line (as the site draws it: a thin stroke in the accent)
+  // the split line (as the site draws it: a thin stroke in the accent, under
+  // the lettering)
   if (uSplitOn > 0.0) {
     float aspect = uRes.x / uRes.y;
     vec2 sp = vec2((vUv.x * 2.0 - 1.0) * aspect, vUv.y * 2.0 - 1.0) - uSplitO;
@@ -392,6 +394,15 @@ void main() {
   // vignette
   vec2 v = vUv - 0.5;
   col *= 1.0 - dot(v, v) * 0.22 * (1.0 - uAloof) * uPaper;
+
+  // The lettering, over all that, finished as the site's last pass finishes
+  // it (World's finalShader): its grain and its vignette, which is stronger
+  // than the picture's. (Laid in before the grade, paper, lens glow and the
+  // picture's lighter vignette, the titles came out brighter and redder
+  // than the site's towards the screen's edges, 2026-12-05.)
+  vec4 t = texture2D(tText, vUv);
+  vec3 letters = t.rgb + (hashA(floor(gl_FragCoord.xy)) - 0.5) * 0.03 * uPaper * t.a;
+  col = col * (1.0 - t.a) + letters * (1.0 - dot(v, v) * 0.55 * uPaper);
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
